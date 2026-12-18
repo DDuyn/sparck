@@ -3,7 +3,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,18 +20,18 @@ type Config struct {
 	Sources []SourceConfig `yaml:"sources"`
 	// Classify son las reglas de Clasificación, en orden (gana la primera que
 	// encaja). Vacío = reglas por defecto.
-	Classify []ClassifyRule `yaml:"classify"`
+	Classify []ClassifyRule `yaml:"classify,omitempty"`
 	// Embeddings configura la búsqueda semántica (opcional).
 	Embeddings EmbeddingsConfig `yaml:"embeddings"`
 }
 
 // EmbeddingsConfig configura el Proveedor de embeddings.
 type EmbeddingsConfig struct {
-	Provider  string `yaml:"provider"`    // "none" (por defecto), "ollama" u "openai" (cualquier API compatible)
-	Endpoint  string `yaml:"endpoint"`    // URL base del Proveedor; vacío = la de por defecto del adaptador
-	Model     string `yaml:"model"`       // modelo del Proveedor
-	APIKeyEnv string `yaml:"api_key_env"` // variable de entorno con la clave (nunca la clave en el YAML)
-	BatchSize int    `yaml:"batch_size"`  // Fragmentos por petición al Proveedor
+	Provider  string `yaml:"provider"`              // "none" (por defecto), "ollama" u "openai" (cualquier API compatible)
+	Endpoint  string `yaml:"endpoint,omitempty"`    // URL base del Proveedor; vacío = la de por defecto del adaptador
+	Model     string `yaml:"model,omitempty"`       // modelo del Proveedor
+	APIKeyEnv string `yaml:"api_key_env,omitempty"` // variable de entorno con la clave (nunca la clave en el YAML)
+	BatchSize int    `yaml:"batch_size"`            // Fragmentos por petición al Proveedor
 }
 
 // ClassifyRule asigna un Tipo a las rutas que casan con un glob.
@@ -215,4 +217,77 @@ func (c Config) Validate() error {
 		}
 	}
 	return nil
+}
+
+// Save escribe cfg en path de forma atómica: serializa a un archivo temporal de
+// la misma carpeta y lo renombra sobre el destino, así que un fallo no deja un
+// archivo a medias ni toca el original. Crea la carpeta si no existe. Las rutas
+// se guardan tal como vienen en cfg; los comentarios del archivo anterior se
+// pierden (ver HasComments).
+func Save(path string, cfg Config) (err error) {
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return fmt.Errorf("config: encode: %w", err)
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	tmp, err := os.CreateTemp(dir, ".sparck-*.yaml.tmp")
+	if err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			_ = os.Remove(tmp.Name())
+		}
+	}()
+	if _, err = tmp.Write(data); err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp.Name(), 0o644)
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		return fmt.Errorf("config: save %s: %w", path, err)
+	}
+	return nil
+}
+
+// HasComments indica si el archivo YAML de path tiene comentarios, que Save
+// perdería al reescribirlo. Un archivo que no existe no los tiene.
+func HasComments(path string) (bool, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("config: %w", err)
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return false, fmt.Errorf("config: parse %s: %w", path, err)
+	}
+	return nodeHasComments(&doc), nil
+}
+
+func nodeHasComments(n *yaml.Node) bool {
+	if n == nil {
+		return false
+	}
+	if n.HeadComment != "" || n.LineComment != "" || n.FootComment != "" {
+		return true
+	}
+	for _, c := range n.Content {
+		if nodeHasComments(c) {
+			return true
+		}
+	}
+	return false
 }

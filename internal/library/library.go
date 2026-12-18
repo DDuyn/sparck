@@ -109,6 +109,15 @@ type ConfigFile = config.File
 // creará al primer guardado.
 func FindConfig(s ConfigSearch) (Config, ConfigFile, error) { return config.Find(s) }
 
+// SaveConfig escribe cfg en path de forma atómica (archivo temporal y
+// renombrado) y crea la carpeta si no existe. Los comentarios del archivo
+// anterior se pierden: ConfigHasComments permite avisar antes.
+func SaveConfig(path string, cfg Config) error { return config.Save(path, cfg) }
+
+// ConfigHasComments indica si el archivo de configuración de path tiene
+// comentarios; un archivo que no existe no los tiene.
+func ConfigHasComments(path string) (bool, error) { return config.HasComments(path) }
+
 // IndexReport resume el resultado de indexar.
 type IndexReport = indexer.Report
 
