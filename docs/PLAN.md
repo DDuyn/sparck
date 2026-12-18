@@ -1,0 +1,110 @@
+# Library — Plan de implementación
+
+Biblioteca local de documentación Markdown de proyectos (speckit specs, skills, constitución, docs).
+Navegación cómoda + búsqueda híbrida (texto + semántica). Iteración 2: "bibliotecaria" (RAG con LLM).
+
+## Decisiones cerradas
+
+- **Lenguaje**: Go, un único binario (`library serve` → `http://localhost:7777`).
+- **Ejecución**: local por usuario (clonar repo / `go install`). Sin auth.
+- **Alcance**: solo `.md`.
+- **Storage**: SQLite con `modernc.org/sqlite` (pure Go, sin cgo) + FTS5. Fichero `./.library/index.db`.
+- **Vectores**: guardados como BLOB float32 en SQLite; similitud coseno por fuerza bruta en Go (≈10k chunks, ms).
+- **Frontend**: Go `html/template` + **htmx**, assets embebidos con `embed`. Sin build de Node.
+- **Markdown**: `goldmark` (+ GFM, frontmatter via `goldmark-meta`, ids en headings). Mermaid y resaltado en cliente.
+- **Proveedores**: configurables. Adaptadores `ollama` y `openai` (compatible: OpenAI, Azure OpenAI, LM Studio, GitHub Models) + `none`.
+- **Semántica en MVP**: sí, pero opcional. Si `embeddings.provider: none` → solo FTS. Embeddings se calculan en segundo plano y no bloquean la búsqueda por texto.
+
+## Configuración (`library.yaml`)
+
+```yaml
+server:
+  addr: 127.0.0.1:7777
+index:
+  path: .library/index.db
+sources:
+  - name: planea
+    path: C:/dev/Accem.Planea.AllInOne
+    include: ["**/*.md"]
+    exclude: ["**/node_modules/**", "**/playwright-report/**", "**/bin/**", "**/obj/**", "**/.git/**"]
+classify:            # primera regla que encaje gana; glob sobre ruta relativa
+  - { pattern: "**/constitution*.md", type: constitution }
+  - { pattern: "specs/*/spec.md",     type: spec }
+  - { pattern: "specs/*/plan.md",     type: plan }
+  - { pattern: "specs/*/tasks.md",    type: tasks }
+  - { pattern: "specs/**",            type: spec-artifact }
+  - { pattern: "**/skills/**",        type: skill }
+  - { pattern: "**/*",                type: doc }
+embeddings:
+  provider: ollama   # ollama | openai | none
+  model: nomic-embed-text
+  endpoint: http://localhost:11434
+  api_key_env: ""    # p.ej. OPENAI_API_KEY (nunca la key en claro)
+  batch_size: 32
+chat:                # iteración 2
+  provider: none
+```
+
+## Estructura
+
+```
+cmd/library/main.go            # CLI: serve | index | search "<q>"
+internal/config/               # carga + validación yaml, defaults
+internal/source/               # walk + include/exclude + watcher (fsnotify, debounce)
+internal/classify/             # reglas glob → tipo; extrae spec id/slug de specs/<id>-<slug>/
+internal/mdparse/              # goldmark: título, frontmatter, chunks por heading (breadcrumb + anchor)
+internal/store/                # SQLite: schema, migraciones, upsert incremental por hash
+internal/embed/                # interfaz Embedder + ollama, openai, none
+internal/search/               # FTS (bm25) + vector (coseno) + fusión RRF, filtros
+internal/web/                  # handlers, templates, static (htmx, css, mermaid)
+internal/indexer/              # orquesta: source → classify → parse → store → embed (cola async)
+```
+
+## Modelo de datos
+
+- `documents(id, source, rel_path, type, title, spec_id, frontmatter_json, hash, mtime, indexed_at)`
+- `chunks(id, doc_id, ord, heading_path, anchor, content, token_estimate)`
+- `chunks_fts` (FTS5, content=chunks: heading_path, content; tokenizer `unicode61 remove_diacritics 2`)
+- `embeddings(chunk_id, model, dim, vector BLOB)` — si cambia `model`, se invalidan.
+- `links(from_doc, to_doc)` — enlaces relativos entre .md para backlinks.
+
+Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos con solape pequeño. El texto embebido = `título doc › heading path\n\ncontenido`.
+
+## Búsqueda
+
+1. FTS5 `bm25()` top 50.
+2. Si hay embeddings: embed de la query, coseno sobre todos los vectores, top 50.
+3. Fusión RRF (k=60). Agrupar por documento en la UI mostrando el mejor chunk + snippet resaltado.
+4. Filtros: source, type, spec_id. Búsqueda en vivo con htmx (`hx-trigger="input changed delay:250ms"`).
+
+## UX / Frontend
+
+- Layout 3 zonas: sidebar (árbol por source → tipo → carpeta), contenido, panel derecho (TOC + backlinks).
+- Barra de búsqueda global con atajo `/` o `Ctrl+K`; resultados como lista con badges de tipo, breadcrumb y snippet.
+- Click en resultado → abre doc y hace scroll al anchor del chunk.
+- Páginas: `/` (inicio: fuentes, contadores por tipo, recientes), `/doc/{source}/{path}`, `/search?q=`, `/specs` (índice de specs por id).
+- Arquitectura front: templates por `layout` + `partials` (fragmentos que htmx reemplaza); los handlers devuelven parcial si `HX-Request`, página completa si no (URLs navegables y deep-linkables, `hx-push-url`).
+- CSS propio ligero (variables, modo claro/oscuro). Sin frameworks pesados.
+- Estado de indexación visible (n docs, embeddings pendientes) vía polling htmx.
+
+## Iteraciones
+
+**Iteración 1 (MVP)** — en este orden, con tests en cada paso:
+1. Scaffold: `go mod init`, CLI, config + validación.
+2. Walk + classify + mdparse (tests con fixtures en `testdata/`).
+3. Store SQLite + indexado incremental por hash; comando `library index`.
+4. FTS search + comando `library search` (verificar contra AllInOne).
+5. Web: layout, árbol, visor de doc, búsqueda htmx.
+6. Embeddings (ollama/openai/none) en cola async + búsqueda híbrida RRF.
+7. Watcher fsnotify con debounce → reindex incremental.
+8. README con instalación y config.
+
+**Iteración 2** — Bibliotecaria: `chat` provider, endpoint `/ask` con streaming (SSE), recupera top-k chunks con la búsqueda híbrida, prompt que obliga a citar `archivo › sección`, citas clicables.
+
+## Criterios de aceptación MVP
+
+- Indexa `C:/dev/Accem.Planea.AllInOne` (~1000 md) en < 10 s sin embeddings.
+- Reindex sin cambios < 1 s (hash).
+- Buscar "prestaciones" devuelve specs relevantes con snippet y salto a sección.
+- Con Ollama configurado, "reglas sobre baja de personas" encuentra `16652-baja-logica-persona-entrada` aunque no coincidan palabras.
+- `go test ./...` verde; `go vet` limpio; compila en Windows sin cgo.
