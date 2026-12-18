@@ -3,7 +3,6 @@
 package config
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,6 +91,55 @@ func Load(path string) (Config, error) {
 	return cfg.WithDefaults(), nil
 }
 
+// Search indica dónde buscar el archivo de configuración.
+type Search struct {
+	Explicit string // -config ruta; si se da, es la única que se mira
+	WorkDir  string // carpeta actual; vacío = "."
+	UserDir  string // carpeta de usuario de Sparck; vacío = os.UserConfigDir()/sparck
+}
+
+// File es el archivo de configuración que se usa.
+type File struct {
+	Path   string // dónde está o, si no existe, dónde se creará al primer guardado
+	Exists bool
+}
+
+// ConfigFileName es el nombre del archivo de configuración.
+const ConfigFileName = "sparck.yaml"
+
+// Find resuelve el archivo de configuración (-config, carpeta actual, carpeta
+// de usuario, en ese orden) y lo carga. Si no existe ninguno, devuelve la
+// configuración por defecto sin Fuentes, con el índice en la carpeta de
+// usuario, y File{Exists: false}.
+func Find(s Search) (Config, File, error) {
+	if s.Explicit != "" {
+		cfg, err := Load(s.Explicit)
+		return cfg, File{Path: s.Explicit, Exists: err == nil}, err
+	}
+	workDir := s.WorkDir
+	if workDir == "" {
+		workDir = "."
+	}
+	userDir := s.UserDir
+	if userDir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return Config{}, File{}, fmt.Errorf("config: user config dir: %w", err)
+		}
+		userDir = filepath.Join(base, "sparck")
+	}
+	for _, dir := range []string{workDir, userDir} {
+		p := filepath.Join(dir, ConfigFileName)
+		if _, err := os.Stat(p); err == nil {
+			cfg, err := Load(p)
+			return cfg, File{Path: p, Exists: err == nil}, err
+		}
+	}
+	p := filepath.Join(userDir, ConfigFileName)
+	cfg := Config{Index: IndexConfig{Path: resolve(userDir, defaultIndexPath)}}
+	return cfg.WithDefaults(), File{Path: p}, nil
+}
+
 func resolve(base, p string) string {
 	if p == "" || filepath.IsAbs(p) {
 		return p
@@ -145,9 +193,6 @@ func mergeUnique(base, extra []string) []string {
 func (c Config) Validate() error {
 	if c.Embeddings.BatchSize < 0 {
 		return fmt.Errorf("config: embeddings.batch_size must not be negative, got %d", c.Embeddings.BatchSize)
-	}
-	if len(c.Sources) == 0 {
-		return errors.New("config: at least one source is required")
 	}
 	seen := map[string]bool{}
 	for i, s := range c.Sources {

@@ -97,6 +97,18 @@ func Spec(id string) Filter { return func(f *model.Filters) { f.SpecID = id } }
 // LoadConfig lee un library.yaml (ver config.Load).
 func LoadConfig(path string) (Config, error) { return config.Load(path) }
 
+// ConfigSearch indica dónde buscar el archivo de configuración (ver FindConfig).
+type ConfigSearch = config.Search
+
+// ConfigFile es el archivo de configuración en uso (ver FindConfig).
+type ConfigFile = config.File
+
+// FindConfig resuelve y carga la configuración: -config, sparck.yaml en la
+// carpeta actual y sparck.yaml en la carpeta de usuario, en ese orden. Sin
+// ninguno, devuelve los valores por defecto sin Fuentes y el archivo donde se
+// creará al primer guardado.
+func FindConfig(s ConfigSearch) (Config, ConfigFile, error) { return config.Find(s) }
+
 // IndexReport resume el resultado de indexar.
 type IndexReport = indexer.Report
 

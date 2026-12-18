@@ -18,7 +18,6 @@ func TestOpenRejectsInvalidConfig(t *testing.T) {
 		sources []library.SourceConfig
 		wantMsg string
 	}{
-		{"sin fuentes", nil, "at least one source"},
 		{"fuente sin nombre", []library.SourceConfig{{Path: src}}, "name"},
 		{"fuente sin ruta", []library.SourceConfig{{Name: "a"}}, "path"},
 		{"ruta inexistente", []library.SourceConfig{{Name: "a", Path: filepath.Join(src, "no-existe")}}, "does not exist"},
