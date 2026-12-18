@@ -1,6 +1,6 @@
 # Library
 
-Biblioteca local de documentación Markdown con búsqueda híbrida (texto + semántica). Go + SQLite + htmx. Ver `docs/PLAN.md`.
+Biblioteca local de documentación Markdown con búsqueda híbrida (texto + semántica). Go + SQLite + htmx. Ver `docs/PLAN.md` y, para la arquitectura y los patrones, `docs/ARCHITECTURE.md`.
 
 ## Forma de trabajo
 
