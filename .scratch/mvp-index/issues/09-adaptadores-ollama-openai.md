@@ -4,11 +4,11 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Adaptador `ollama` (endpoint configurable, por defecto local).
-- [ ] Adaptador `openai` para APIs compatibles (endpoint configurable).
-- [ ] Clave leída de la variable indicada en `api_key_env`; nunca del YAML.
-- [ ] Proveedor desconocido o variable de clave vacía cuando es necesaria → error claro al abrir.
-- [ ] Errores HTTP del Proveedor se propagan para que la búsqueda degrade a FTS.
-- [ ] Tests contra un `httptest.Server` que simula cada API (petición, lotes, errores).
+- [x] Adaptador `ollama` (endpoint configurable, por defecto local).
+- [x] Adaptador `openai` para APIs compatibles (endpoint configurable).
+- [x] Clave leída de la variable indicada en `api_key_env`; nunca del YAML.
+- [x] Proveedor desconocido o variable de clave vacía cuando es necesaria → error claro al abrir.
+- [x] Errores HTTP del Proveedor se propagan para que la búsqueda degrade a FTS.
+- [x] Tests contra un `httptest.Server` que simula cada API (petición, lotes, errores).

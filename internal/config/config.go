@@ -26,9 +26,11 @@ type Config struct {
 
 // EmbeddingsConfig configura el Proveedor de embeddings.
 type EmbeddingsConfig struct {
-	Provider  string `yaml:"provider"`   // "none" (por defecto) desactiva la semántica
-	Model     string `yaml:"model"`      // modelo del Proveedor
-	BatchSize int    `yaml:"batch_size"` // Fragmentos por petición al Proveedor
+	Provider  string `yaml:"provider"`    // "none" (por defecto), "ollama" u "openai" (cualquier API compatible)
+	Endpoint  string `yaml:"endpoint"`    // URL base del Proveedor; vacío = la de por defecto del adaptador
+	Model     string `yaml:"model"`       // modelo del Proveedor
+	APIKeyEnv string `yaml:"api_key_env"` // variable de entorno con la clave (nunca la clave en el YAML)
+	BatchSize int    `yaml:"batch_size"`  // Fragmentos por petición al Proveedor
 }
 
 // ClassifyRule asigna un Tipo a las rutas que casan con un glob.

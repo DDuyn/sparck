@@ -5,6 +5,7 @@ package library
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 
 	"path"
@@ -130,7 +131,13 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	embedder := o.embedder
 	if embedder == nil {
 		var err error
-		embedder, err = embed.New(embed.Settings{Provider: cfg.Embeddings.Provider, Model: cfg.Embeddings.Model})
+		embedder, err = embed.New(embed.Settings{
+			Provider: cfg.Embeddings.Provider,
+			Endpoint: cfg.Embeddings.Endpoint,
+			Model:    cfg.Embeddings.Model,
+			APIKey:   os.Getenv(cfg.Embeddings.APIKeyEnv),
+			KeyEnv:   cfg.Embeddings.APIKeyEnv,
+		})
 		if err != nil {
 			return nil, err
 		}
