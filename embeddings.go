@@ -55,52 +55,33 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 	if st.Documents, st.Chunks, err = l.store.Counts(ctx); err != nil {
 		return Status{}, err
 	}
-	if l.embedder == nil {
+	if l.queue == nil {
 		return st, nil
 	}
-	name := l.embedder.Model()
-	st.Embeddings = EmbeddingsStatus{Enabled: true, Model: name}
-	if st.Embeddings.Embedded, err = l.store.CountEmbedded(ctx, name); err != nil {
+	p, err := l.queue.Progress(ctx)
+	if err != nil {
 		return Status{}, err
 	}
-	if st.Embeddings.Pending, err = l.store.CountPending(ctx, name); err != nil {
-		return Status{}, err
-	}
-	if e := l.queue.Err(); e != nil {
-		st.Embeddings.Error = e.Error()
+	st.Embeddings = EmbeddingsStatus{Enabled: true, Model: p.Model, Embedded: p.Embedded, Pending: p.Pending}
+	if p.Err != nil {
+		st.Embeddings.Error = p.Err.Error()
 	}
 	return st, nil
 }
 
-// WaitEmbeddings espera a que no queden Fragmentos sin embedding. Devuelve nil
-// enseguida si no hay Proveedor, y el error del Proveedor si falla (los
-// pendientes se reintentan en el siguiente Index). Index no espera a los
+// WaitEmbeddings calcula los embeddings pendientes y espera a que terminen.
+// Devuelve nil enseguida si no hay Proveedor, y el error del Proveedor si falla
+// (los pendientes se reintentan en el siguiente Index). Index no espera a los
 // embeddings: se calculan en segundo plano; esto es para quien necesite
 // esperarlos (la CLI al terminar, los tests).
 func (l *Library) WaitEmbeddings(ctx context.Context) error {
-	if l.embedder == nil {
+	if l.queue == nil {
 		return nil
 	}
-	l.queue.Kick()
-	tick := time.NewTicker(10 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		pending, err := l.store.CountPending(ctx, l.embedder.Model())
-		if err != nil {
-			return err
-		}
-		if pending == 0 {
-			return nil
-		}
-		if err := l.queue.Err(); err != nil {
-			return fmt.Errorf("embeddings: %w", err)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-tick.C:
-		}
+	if err := l.queue.Wait(ctx); err != nil {
+		return fmt.Errorf("embeddings: %w", err)
 	}
+	return nil
 }
 
 // searchCandidates es el nº de Fragmentos que aporta cada lista (texto y

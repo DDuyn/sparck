@@ -337,7 +337,7 @@ func TestAProviderThatPanicsDoesNotTakeTheProcessDown(t *testing.T) {
 	defer cancel()
 	err := lib.WaitEmbeddings(ctx)
 
-	if err == nil || !strings.Contains(err.Error(), "pánico") {
+	if err == nil || !strings.Contains(err.Error(), "panicked") {
 		t.Fatalf("WaitEmbeddings err = %v, want un error que diga que el Proveedor entró en pánico", err)
 	}
 	if got := searchPaths(t, lib, "zafiro"); len(got) != 9 {

@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 )
 
 // Embedder convierte textos en vectores. Los vectores de un mismo modelo son
@@ -57,26 +56,4 @@ func New(s Settings) (Embedder, error) {
 		return newOpenAI(s), nil
 	}
 	return nil, fmt.Errorf("embeddings: unknown provider %q", s.Provider)
-}
-
-// breadcrumbSep separa los niveles de la ruta de encabezados (el mismo que usa
-// el troceado de Markdown).
-const breadcrumbSep = " › "
-
-// Text construye el texto que se embebe de un Fragmento: "título › ruta de
-// encabezados", una línea en blanco y el contenido. Si la ruta ya empieza por el
-// título (lo habitual: el título es el H1), no se repite; si no hay ruta, va
-// solo el título.
-func Text(title, breadcrumb, content string) string {
-	head := breadcrumb
-	switch {
-	case head == "":
-		head = title
-	case title != "" && head != title && !strings.HasPrefix(head, title+breadcrumbSep):
-		head = title + breadcrumbSep + head
-	}
-	if content == "" {
-		return head
-	}
-	return head + "\n\n" + content
 }
