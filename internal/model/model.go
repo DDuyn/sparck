@@ -105,6 +105,14 @@ type ChunkVector struct {
 	Vector  []float32
 }
 
+// ChunkEmbedding es el vector calculado para un Fragmento, junto con el
+// Fragmento tal como se leyó: al guardarlo se comprueba que no haya cambiado
+// mientras el Proveedor calculaba.
+type ChunkEmbedding struct {
+	Chunk  PendingChunk
+	Vector []float32
+}
+
 // PendingChunk es un Fragmento que aún no tiene embedding, con lo necesario
 // para construir el texto que se embebe.
 type PendingChunk struct {

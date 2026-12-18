@@ -2,12 +2,16 @@ package tests
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/DDuyn-ENC/library"
 )
@@ -191,3 +195,168 @@ func kitServer(t *testing.T) func(method, path string, headers ...string) *httpt
 func countResults(body string) int { return strings.Count(body, `<article class="result"`) }
 
 func removeFile(dir, name string) error { return os.Remove(filepath.Join(dir, name)) }
+
+// concepts son los "sinónimos" del embedder falso: cada grupo es una dimensión
+// del vector, de modo que dos textos se parecen si usan palabras del mismo
+// grupo aunque no compartan ninguna. Las palabras van sin tildes y en minúsculas.
+var concepts = [][]string{
+	{"dinero", "cobros", "cobro", "facturacion", "pagos", "mensual"},
+	{"login", "contrasena", "usuario", "sesion", "acceso"},
+	{"desplegar", "despliegue", "deploy", "publicar"},
+}
+
+// fakeEmbedder es un library.Embedder determinista y sin red.
+type fakeEmbedder struct {
+	model   string
+	gate    chan struct{} // si no es nil, Embed espera a que se cierre (o a que se cancele el contexto)
+	entered chan struct{} // recibe un aviso la primera vez que se llama a Embed
+	fail    atomic.Bool
+	panics  atomic.Bool
+
+	mu      sync.Mutex
+	batches [][]string // los textos de cada llamada a Embed, en orden
+}
+
+func newFake(model string) *fakeEmbedder {
+	return &fakeEmbedder{model: model, entered: make(chan struct{}, 1)}
+}
+
+func (f *fakeEmbedder) Model() string { return f.model }
+
+func (f *fakeEmbedder) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	select {
+	case f.entered <- struct{}{}:
+	default:
+	}
+	if f.gate != nil {
+		select {
+		case <-f.gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if f.panics.Load() {
+		panic("el proveedor se ha roto")
+	}
+	if f.fail.Load() {
+		return nil, errors.New("el proveedor no responde")
+	}
+	f.mu.Lock()
+	f.batches = append(f.batches, append([]string(nil), texts...))
+	f.mu.Unlock()
+
+	out := make([][]float32, len(texts))
+	for i, text := range texts {
+		v := make([]float32, len(concepts))
+		for _, word := range words(text) {
+			for dim, group := range concepts {
+				for _, g := range group {
+					if word == g {
+						v[dim]++
+					}
+				}
+			}
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+// calls devuelve los lotes recibidos hasta ahora.
+func (f *fakeEmbedder) calls() [][]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([][]string(nil), f.batches...)
+}
+
+func (f *fakeEmbedder) reset() {
+	f.mu.Lock()
+	f.batches = nil
+	f.mu.Unlock()
+}
+
+// documentTexts devuelve todos los textos embebidos, sin distinguir lotes.
+func (f *fakeEmbedder) texts() []string {
+	var all []string
+	for _, b := range f.calls() {
+		all = append(all, b...)
+	}
+	return all
+}
+
+func words(s string) []string {
+	s = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ñ", "n").Replace(strings.ToLower(s))
+	return strings.FieldsFunc(s, func(r rune) bool { return r < 'a' || r > 'z' })
+}
+
+// openSemantic abre e indexa un fixture con el embedder falso e. No espera a
+// que terminen los embeddings.
+func openSemantic(t *testing.T, fixture string, e library.Embedder, mutate ...func(*library.Config)) *library.Library {
+	t.Helper()
+	src, _ := filepath.Abs(filepath.Join("testdata", fixture))
+	cfg := library.Config{
+		Index:   library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources: []library.SourceConfig{{Name: "kit", Path: src}},
+	}
+	for _, m := range mutate {
+		m(&cfg)
+	}
+	lib, err := library.Open(cfg, library.WithEmbedder(e))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { lib.Close() })
+	mustIndex(t, lib)
+	return lib
+}
+
+func waitEmbeddings(t *testing.T, lib *library.Library) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := lib.WaitEmbeddings(ctx); err != nil {
+		t.Fatalf("WaitEmbeddings: %v", err)
+	}
+}
+
+func status(t *testing.T, lib *library.Library) library.Status {
+	t.Helper()
+	st, err := lib.Status(context.Background())
+	if err != nil {
+		t.Fatalf("Status: %v", err)
+	}
+	return st
+}
+
+func searchPaths(t *testing.T, lib *library.Library, q string, filters ...library.Filter) []string {
+	t.Helper()
+	res, err := lib.Search(context.Background(), q, filters...)
+	if err != nil {
+		t.Fatalf("Search(%q): %v", q, err)
+	}
+	return paths(res)
+}
+
+const facturacion = "kit:specs/002-facturacion-mensual/spec.md"
+
+// tempLibrarySemantic abre una biblioteca vacía sobre una carpeta temporal con un
+// embedder falso y un tamaño de lote.
+type semanticLib struct {
+	*library.Library
+	fake *fakeEmbedder
+}
+
+func tempLibrarySemantic(t *testing.T, fake *fakeEmbedder, batchSize int) (*semanticLib, string) {
+	t.Helper()
+	dir := t.TempDir()
+	lib, err := library.Open(library.Config{
+		Index:      library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources:    []library.SourceConfig{{Name: "s", Path: dir}},
+		Embeddings: library.EmbeddingsConfig{BatchSize: batchSize},
+	}, library.WithEmbedder(fake))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { lib.Close() })
+	return &semanticLib{Library: lib, fake: fake}, dir
+}

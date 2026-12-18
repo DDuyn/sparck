@@ -50,8 +50,10 @@ func (s *Store) CountEmbedded(ctx context.Context, modelName string) (int, error
 }
 
 // SaveEmbeddings guarda los vectores del modelo dado, en una sola transacción;
-// un Fragmento que ya tenía vector (de cualquier modelo) lo sustituye.
-func (s *Store) SaveEmbeddings(ctx context.Context, modelName string, vectors []model.ChunkVector) error {
+// un Fragmento que ya tenía vector (de cualquier modelo) lo sustituye. Un
+// vector cuyo Fragmento ya no existe, o cambió de contenido mientras se
+// calculaba, se descarta (y el Fragmento, si existe, sigue pendiente).
+func (s *Store) SaveEmbeddings(ctx context.Context, modelName string, items []model.ChunkEmbedding) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -62,8 +64,9 @@ func (s *Store) SaveEmbeddings(ctx context.Context, modelName string, vectors []
 		return err
 	}
 	defer stmt.Close()
-	for _, v := range vectors {
-		if _, err := stmt.ExecContext(ctx, v.ChunkID, modelName, len(v.Vector), encodeVector(v.Vector)); err != nil {
+	for _, it := range items {
+		if _, err := stmt.ExecContext(ctx, it.Chunk.ID, modelName, len(it.Vector), encodeVector(it.Vector),
+			it.Chunk.Content, it.Chunk.Breadcrumb); err != nil {
 			return err
 		}
 	}

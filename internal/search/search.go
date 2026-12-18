@@ -81,7 +81,7 @@ type Scored struct {
 // que no se parece en nada no es un resultado.
 func Nearest(query []float32, candidates []model.ChunkVector, k int) []Scored {
 	qn := norm(query)
-	if qn == 0 {
+	if qn == 0 || k <= 0 {
 		return nil
 	}
 	var out []Scored

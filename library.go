@@ -12,6 +12,7 @@ import (
 	"github.com/DDuyn-ENC/library/internal/classify"
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/embed"
+	"github.com/DDuyn-ENC/library/internal/indexer"
 	"github.com/DDuyn-ENC/library/internal/mdparse"
 	"github.com/DDuyn-ENC/library/internal/model"
 	"github.com/DDuyn-ENC/library/internal/render"
@@ -110,7 +111,8 @@ type Library struct {
 	cfg        Config
 	store      *store.Store
 	classifier classify.Classifier
-	embeds     *embedQueue // nil si la búsqueda semántica está desactivada
+	embedder   Embedder            // nil si la búsqueda semántica está desactivada
+	queue      *indexer.EmbedQueue // el cálculo de embeddings en segundo plano (nil si no hay embedder)
 }
 
 // Open valida la configuración y abre (o crea) el índice. Si hay un Proveedor
@@ -145,17 +147,17 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{cfg: cfg, store: st, classifier: cls}
+	l := &Library{cfg: cfg, store: st, classifier: cls, embedder: embedder}
 	if embedder != nil {
-		l.embeds = newEmbedQueue(embedder, st, cfg.Embeddings.BatchSize)
+		l.queue = indexer.NewEmbedQueue(embedder, st, cfg.Embeddings.BatchSize)
 	}
 	return l, nil
 }
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
 func (l *Library) Close() error {
-	if l.embeds != nil {
-		l.embeds.shutdown()
+	if l.queue != nil {
+		l.queue.Shutdown()
 	}
 	return l.store.Close()
 }
@@ -225,8 +227,8 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	if err := batch.Commit(); err != nil {
 		return IndexReport{}, err
 	}
-	if l.embeds != nil {
-		l.embeds.kick() // los Documentos nuevos o modificados tienen Fragmentos sin vector
+	if l.queue != nil {
+		l.queue.Kick() // los Documentos nuevos o modificados tienen Fragmentos sin vector
 	}
 	return rep, nil
 }
@@ -250,7 +252,7 @@ func (l *Library) Search(ctx context.Context, query string, filters ...Filter) (
 	if err != nil {
 		return nil, err
 	}
-	if l.embeds == nil || strings.TrimSpace(query) == "" {
+	if l.embedder == nil || strings.TrimSpace(query) == "" {
 		return search.GroupByDocument(text), nil
 	}
 	semantic := l.semanticHits(ctx, query, f)
