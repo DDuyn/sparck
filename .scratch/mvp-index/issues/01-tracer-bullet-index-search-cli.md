@@ -6,12 +6,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] Módulo Go inicializado; compila sin cgo (SQLite pure-Go) en Windows/macOS/Linux.
-- [ ] CLI con subcomandos `index` y `search`, y flag para la ruta de configuración.
-- [ ] La configuración aplica defaults (dirección del servidor, ruta del índice, include `**/*.md`, exclusiones típicas: `.git`, `node_modules`, `bin`, `obj`).
-- [ ] Configuración inválida falla al abrir con mensaje claro: Fuente sin ruta, ruta inexistente, nombres de Fuente duplicados.
-- [ ] Solo se indexan `.md` que encajan con include y no con exclude.
-- [ ] Búsqueda de texto completo insensible a mayúsculas y tildes ("configuracion" encuentra "configuración").
-- [ ] `library search` imprime Fuente, ruta relativa y puntuación de cada resultado.
-- [ ] Tests de integración (TDD) sobre la fachada `library` con fixtures temporales e índice SQLite temporal.
-- [ ] Fixtures ficticios en `testdata/` con estructura speckit típica (constitución, `specs/<id>-<slug>/`, skills, docs), sin referencias a proyectos reales.
+- [x] Módulo Go inicializado; compila sin cgo (SQLite pure-Go) en Windows/macOS/Linux.
+- [x] CLI con subcomandos `index` y `search`, y flag para la ruta de configuración.
+- [x] La configuración aplica defaults (dirección del servidor, ruta del índice, include `**/*.md`, exclusiones típicas: `.git`, `node_modules`, `bin`, `obj`).
+- [x] Configuración inválida falla al abrir con mensaje claro: Fuente sin ruta, ruta inexistente, nombres de Fuente duplicados.
+- [x] Solo se indexan `.md` que encajan con include y no con exclude.
+- [x] Búsqueda de texto completo insensible a mayúsculas y tildes ("configuracion" encuentra "configuración").
+- [x] `library search` imprime Fuente, ruta relativa y puntuación de cada resultado.
+- [x] Tests de integración (TDD) sobre la fachada `library` con fixtures temporales e índice SQLite temporal.
+- [x] Fixtures ficticios en `testdata/` con estructura speckit típica (constitución, `specs/<id>-<slug>/`, skills, docs), sin referencias a proyectos reales.
