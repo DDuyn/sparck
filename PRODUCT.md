@@ -47,7 +47,8 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 | `embeddings.provider` | `none` | `none`, `ollama` u `openai`. |
 | `embeddings.model` | — | Obligatorio si hay Proveedor. |
 | `embeddings.endpoint` | según el Proveedor | `http://localhost:11434` (Ollama), `https://api.openai.com/v1` (OpenAI). |
-| `embeddings.api_key_env` | — | **Nombre** de la variable de entorno con la clave; la clave nunca va en el YAML. |
+| `embeddings.api_key_env` | — | **Nombre** de la variable de entorno con la clave; la clave nunca va en el YAML. Si la variable tiene valor, gana sobre `api_key_ref`. |
+| `embeddings.api_key_ref` | — | **Nombre** de una clave guardada en `credentials.json` (carpeta de usuario, `~/.config/sparck/` en macOS y Linux, `%AppData%\sparck` en Windows). Es lo que escribe la interfaz al pegar una clave. Si la clave no existe en el archivo, la configuración es inválida. |
 | `embeddings.batch_size` | `32` | Fragmentos por petición al Proveedor. |
 
 Una configuración inválida hace fallar el arranque con un mensaje que nombra el campo.
@@ -56,6 +57,10 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 
 **Guardar.** La configuración se escribe entera de forma atómica (archivo temporal y renombrado) y se crea la carpeta si no existe; volver a cargar el archivo da la misma configuración. Los comentarios de un archivo escrito a mano se pierden al guardar: la fachada permite saber de antemano si el archivo los tiene.
 
+**Secretos.** Las claves pegadas en la interfaz van a `credentials.json` (JSON `nombre → clave`), con permisos `0600` y escritura atómica; el YAML solo guarda el nombre (`api_key_ref`). Orden de resolución de la clave: variable de entorno de `api_key_env` (si tiene valor), clave `api_key_ref` de `credentials.json`. Ninguna respuesta HTTP contiene una clave: la interfaz solo muestra sus últimos 4 caracteres (y nada si la clave es corta). Guardar una clave nueva con el mismo nombre se aplica al Proveedor en el siguiente `Reconfigure`.
+
+**Probar el Proveedor.** La fachada ofrece `TestEmbeddings(cfg, clave)` (embebe un texto corto) y `EmbeddingModels(cfg, clave)` (Ollama: modelos instalados, `GET /api/tags`; compatibles con OpenAI: `GET /models`), sin tocar la configuración vigente. Los fallos se distinguen con `errors.Is`: `ErrUnreachable` (sin conexión), `ErrUnauthorized` (401/403, clave inválida), `ErrModelNotFound` (404, o 400 que menciona el modelo) y `ErrNoModelList` (el Proveedor no publica la lista). `CanListModels(cfg)` dice si el Proveedor puede listar; GitHub Models no (su endpoint de inferencia no publica `/models`).
+
 ### Web
 
 | Ruta | Contenido |
@@ -63,6 +68,10 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 | `GET /` | Inicio: Fuentes con contadores por Tipo y Documentos recientes. Sin Fuentes redirige (`303`) a `/welcome`. |
 | `GET /welcome`, `POST /welcome` | Bienvenida: pide la carpeta del proyecto (el nombre se propone a partir de ella). Al guardar, escribe la configuración, la aplica con `Reconfigure` y redirige a `/`. Con Fuentes ya configuradas, `GET` redirige a `/`. |
 | `GET /settings`, `POST /settings` | Ajustes: muestra el archivo de configuración en uso (y avisa si tiene comentarios, que se perderían al guardar) y permite ver, añadir, editar (`include`/`exclude`) y quitar Fuentes. Campos repetidos por fila (`name`, `path`, `include`, `exclude`); `action=add` añade una fila vacía sin guardar, `remove=<fila>` quita esa fila y guarda. Los errores de validación salen en castellano junto al campo (`422`); nada se escribe si hay alguno. Las rutas se guardan absolutas. |
+| `POST /settings/embeddings` | Guarda el Proveedor de embeddings: `preset` (`none`, `github`, `openai`, `ollama` u `other`), `endpoint` (solo `ollama` y `other`), `model`, `api_key` (en blanco conserva la guardada) y `api_key_env`. Cada opción fija su adaptador y su endpoint: `github` = `openai` sobre `https://models.github.ai/inference`; `openai` = `openai` con el endpoint por defecto; `other` pide endpoint. Valida antes de escribir nada (`422`, errores junto al campo: modelo, dirección, clave); guarda la clave en `credentials.json`, escribe el YAML con `api_key_ref: embeddings`, aplica con `Reconfigure` y responde `HX-Trigger: sparck:refresh-status`. |
+| `GET /settings/embeddings/fields?preset=` | Parcial con los campos de una opción (se pide al cambiarla). `github` explica cómo crear el token fine-grained con `models:read` (enlace a GitHub) y que con Copilot Business los límites son más altos. |
+| `POST /settings/embeddings/test` | «Probar conexión»: parcial con el resultado en castellano (funciona, sin conexión, clave rechazada, modelo inexistente, otro error). No guarda nada y nunca repite la clave. |
+| `POST /settings/embeddings/models` | «Listar modelos»: parcial con un `<datalist>` de modelos. Solo se ofrece donde `CanListModels`; GitHub Models sugiere sus modelos de embeddings. |
 | `GET /settings/preview?row=&path=&include=&exclude=&name=` | Parcial que se pide al escribir una ruta: si existe, si es una carpeta y cuántos `.md` encontraría; si el nombre está vacío, lo propone (swap fuera de banda). |
 | `GET /doc/<Fuente>/<ruta>` | El Documento renderizado (`DocRoute`); `#<ancla>` salta a un Fragmento. |
 | `GET /search?q=&source=&type=&spec=` | Resultados de búsqueda (como mucho 50 pintados, más el total). |

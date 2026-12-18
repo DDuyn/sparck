@@ -95,7 +95,11 @@ Restringe una búsqueda por Fuente, Tipo o id de spec. Si se pasan varios, se co
 
 **Proveedor** · Código: `Embedder`, `embedding.New`
 El servicio que convierte textos en vectores: `ollama`, `openai` (o cualquier API compatible) o `none` (desactivado). Se elige en `embeddings.provider`; los tests inyectan uno falso con `WithEmbedder`.
+Opciones preparadas de la interfaz (`preset`, solo en la web): Ninguno, GitHub Models, OpenAI, Ollama y Otro compatible con OpenAI; cada una es una configuración de los adaptadores `ollama` u `openai`.
 _Evitar_: modelo (el modelo es una propiedad del Proveedor).
+
+**Credencial** · Código: `api_key_ref`, `SaveCredential`, `credentials.json`
+Una clave de API guardada fuera del YAML, con nombre, en la carpeta de usuario. El YAML solo la referencia por su nombre; la interfaz solo muestra sus últimos caracteres.
 
 **Modelo** · Código: `Embedder.Model()`
 Identifica los vectores. Los vectores de modelos distintos no son comparables: si cambia el modelo, los anteriores se descartan y se recalculan.

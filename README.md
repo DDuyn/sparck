@@ -105,7 +105,21 @@ embeddings:
   api_key_env: OPENAI_API_KEY   # variable de entorno que contiene la clave
 ```
 
-La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el YAML. Un servidor sin autenticación (por ejemplo LM Studio) solo necesita `endpoint` y `model`. Si cambias de modelo, los vectores se recalculan. Los embeddings se calculan en segundo plano; si el Proveedor no responde, la búsqueda sigue funcionando por texto.
+La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el YAML. Si la pegas en la interfaz, se guarda en `credentials.json` (permisos `0600`, en la carpeta de usuario de Sparck) y el YAML solo la nombra con `api_key_ref`; si hay variable de entorno, esta tiene prioridad. Un servidor sin autenticación (por ejemplo LM Studio) solo necesita `endpoint` y `model`. Si cambias de modelo, los vectores se recalculan. Los embeddings se calculan en segundo plano; si el Proveedor no responde, la búsqueda sigue funcionando por texto.
+
+#### Desde la interfaz
+
+En **Ajustes → Búsqueda semántica** eliges el Proveedor entre opciones preparadas (Ninguno, GitHub Models, OpenAI, Ollama y Otro compatible con OpenAI), que rellenan el endpoint y piden solo lo necesario. «Probar conexión» embebe un texto corto y te dice si funciona o por qué no (sin conexión, clave rechazada, modelo inexistente), y «Listar modelos» ofrece los que publica el Proveedor (Ollama y los compatibles que tengan `/models`). Al guardar se aplica sin reiniciar y los vectores se recalculan en segundo plano.
+
+**GitHub Models (con Copilot).** Es la opción para quien tiene GitHub Copilot: usa la API oficial de GitHub Models, con tu cuenta. Crea un [token fine-grained](https://github.com/settings/personal-access-tokens/new) con el permiso `models:read` y pégalo en la interfaz. El acceso es gratuito con límites de uso; con Copilot Business los límites son más altos. Equivale a:
+
+```yaml
+embeddings:
+  provider: openai
+  endpoint: https://models.github.ai/inference
+  model: openai/text-embedding-3-small
+  api_key_ref: embeddings
+```
 
 ## Uso
 
