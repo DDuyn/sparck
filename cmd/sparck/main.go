@@ -19,10 +19,26 @@ import (
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	e := &env{Stdout: os.Stdout, Stderr: os.Stderr}
+	e.Serve = e.serve
+	os.Exit(e.run(os.Args[1:]))
 }
 
-const usage = `uso: sparck [-config sparck.yaml] <comando> [argumentos]
+// env reúne lo que la CLI toma del entorno, para poder sustituirlo en los tests.
+type env struct {
+	WorkDir string // carpeta actual; vacío = "."
+	UserDir string // carpeta de usuario de Sparck; vacío = os.UserConfigDir()/sparck
+	Stdout  io.Writer
+	Stderr  io.Writer
+	// Serve indexa y sirve la web en addr hasta que se cancela ctx.
+	Serve func(ctx context.Context, lib *library.Library, addr string) error
+}
+
+const noSourcesMsg = "no hay carpetas configuradas; ejecuta `sparck serve` para configurarlas desde el navegador"
+
+const usage = `uso: sparck [-config sparck.yaml] [comando] [argumentos]
+
+sin comando equivale a serve.
 
 comandos:
   serve                          indexa y sirve la biblioteca en el navegador
@@ -35,20 +51,20 @@ filtros de search:
   -spec <id>         solo los documentos de esa spec (p. ej. 001)
 `
 
-func run(args []string, stdout, stderr io.Writer) int {
+func (e *env) run(args []string) int {
+	stdout, stderr := e.Stdout, e.Stderr
 	fs := flag.NewFlagSet("sparck", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	cfgPath := fs.String("config", "sparck.yaml", "ruta del archivo de configuración")
+	cfgPath := fs.String("config", "", "ruta del archivo de configuración (por defecto: sparck.yaml en la carpeta actual o en la de usuario)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	rest := fs.Args()
-	if len(rest) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+	cmd := "serve"
+	if len(rest) > 0 {
+		cmd = rest[0]
+		rest = rest[1:]
 	}
-
-	cmd := rest[0]
 	if cmd != "index" && cmd != "search" && cmd != "serve" {
 		fmt.Fprintf(stderr, "comando desconocido %q\n\n%s", cmd, usage)
 		return 2
@@ -61,7 +77,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		src := sf.String("source", "", "solo esa Fuente")
 		typ := sf.String("type", "", "solo ese Tipo")
 		spec := sf.String("spec", "", "solo esa spec")
-		if err := sf.Parse(rest[1:]); err != nil {
+		if err := sf.Parse(rest); err != nil {
 			return 2
 		}
 		query = strings.Join(sf.Args(), " ")
@@ -80,9 +96,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	cfg, err := library.LoadConfig(*cfgPath)
+	cfg, _, err := library.FindConfig(library.ConfigSearch{Explicit: *cfgPath, WorkDir: e.WorkDir, UserDir: e.UserDir})
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	if len(cfg.Sources) == 0 && cmd != "serve" {
+		fmt.Fprintln(stderr, "error:", noSourcesMsg)
 		return 1
 	}
 	lib, err := library.Open(cfg)
@@ -95,7 +115,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	switch cmd {
 	case "serve":
-		if err := serve(ctx, lib, cfg.Server.Addr, stdout, stderr); err != nil {
+		if err := e.Serve(ctx, lib, cfg.Server.Addr); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return 1
 		}
@@ -174,7 +194,8 @@ func waitForEmbeddings(ctx context.Context, lib *library.Library, stdout, stderr
 
 // serve indexa las Fuentes y sirve la web en addr hasta que el proceso recibe
 // Ctrl+C, también durante la indexación inicial.
-func serve(ctx context.Context, lib *library.Library, addr string, stdout, stderr io.Writer) error {
+func (e *env) serve(ctx context.Context, lib *library.Library, addr string) error {
+	stdout, stderr := e.Stdout, e.Stderr
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 
