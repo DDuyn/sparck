@@ -6,7 +6,6 @@ package library
 import (
 	"context"
 	"fmt"
-	"os"
 	"sync"
 
 	"github.com/dduyn/sparck/internal/classify"
@@ -129,6 +128,9 @@ type Library struct {
 	cfg        Config
 	classifier classify.Classifier
 	injected   bool // el Proveedor vigente viene de WithEmbedder, no de cfg
+	credGen    int  // se incrementa al guardar un secreto
+	appliedGen int  // credGen con el que se construyó el Proveedor vigente
+	credsPath  string
 
 	searcher   *retrieval.Searcher
 	embeddings *indexer.Embeddings // el Proveedor vigente y su cola de embeddings
@@ -148,7 +150,8 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	o := collect(opts)
-	embedder, err := newEmbedder(cfg, o)
+	credsPath := credentialsPath(o)
+	embedder, err := newEmbedder(cfg, o, credsPath)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +164,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	l := &Library{
-		cfg: cfg, store: st, classifier: cls, injected: o.embedder != nil,
+		cfg: cfg, store: st, classifier: cls, injected: o.embedder != nil, credsPath: credsPath,
 		searcher:   retrieval.New(st, embedder),
 		embeddings: indexer.NewEmbeddings(st),
 	}
@@ -307,17 +310,15 @@ func (s indexStore) Begin(ctx context.Context) (indexer.Batch, error) {
 
 // newEmbedder devuelve el Proveedor que pide la configuración, o el que se
 // inyecte con WithEmbedder; nil si la semántica está desactivada.
-func newEmbedder(cfg Config, o options) (Embedder, error) {
+func newEmbedder(cfg Config, o options, credsPath string) (Embedder, error) {
 	if o.embedder != nil {
 		return o.embedder, nil
 	}
-	return embedding.New(embedding.Settings{
-		Provider: cfg.Embeddings.Provider,
-		Endpoint: cfg.Embeddings.Endpoint,
-		Model:    cfg.Embeddings.Model,
-		APIKey:   os.Getenv(cfg.Embeddings.APIKeyEnv),
-		KeyEnv:   cfg.Embeddings.APIKeyEnv,
-	})
+	s, err := embeddingSettings(cfg.Embeddings, "", credsPath)
+	if err != nil {
+		return nil, err
+	}
+	return embedding.New(s)
 }
 
 // newClassifier construye el clasificador de las reglas de cfg.
@@ -350,15 +351,15 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 		return IndexReport{}, err
 	}
 	o := collect(opts)
-	embedder, err := newEmbedder(cfg, o)
+	embedder, err := newEmbedder(cfg, o, l.credsPath)
 	if err != nil {
 		return IndexReport{}, err
 	}
 	var embedErr error
 	rep, err := l.indexer.Reconfigure(ctx, cfg.Sources, cls, func() {
 		l.mu.Lock()
-		changed := o.embedder != nil || l.injected || l.cfg.Embeddings != cfg.Embeddings
-		l.cfg, l.classifier, l.injected = cfg, cls, o.embedder != nil
+		changed := o.embedder != nil || l.injected || l.cfg.Embeddings != cfg.Embeddings || l.appliedGen != l.credGen
+		l.cfg, l.classifier, l.injected, l.appliedGen = cfg, cls, o.embedder != nil, l.credGen
 		l.mu.Unlock()
 		if changed {
 			l.searcher.SetEmbedder(embedder)

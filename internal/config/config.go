@@ -30,7 +30,8 @@ type EmbeddingsConfig struct {
 	Provider  string `yaml:"provider"`              // "none" (por defecto), "ollama" u "openai" (cualquier API compatible)
 	Endpoint  string `yaml:"endpoint,omitempty"`    // URL base del Proveedor; vacío = la de por defecto del adaptador
 	Model     string `yaml:"model,omitempty"`       // modelo del Proveedor
-	APIKeyEnv string `yaml:"api_key_env,omitempty"` // variable de entorno con la clave (nunca la clave en el YAML)
+	APIKeyEnv string `yaml:"api_key_env,omitempty"` // variable de entorno con la clave (nunca la clave en el YAML); tiene prioridad sobre api_key_ref
+	APIKeyRef string `yaml:"api_key_ref,omitempty"` // nombre de la clave en credentials.json (nunca la clave en el YAML)
 	BatchSize int    `yaml:"batch_size"`            // Fragmentos por petición al Proveedor
 }
 

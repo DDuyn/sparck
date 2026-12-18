@@ -10,7 +10,14 @@ type Embedder = embedding.Embedder
 type Option func(*options)
 
 type options struct {
-	embedder Embedder
+	embedder  Embedder
+	credsPath string
+}
+
+// WithCredentialsFile indica dónde se guardan los secretos (credentials.json).
+// Sin ella se usa la carpeta de usuario de Sparck.
+func WithCredentialsFile(path string) Option {
+	return func(o *options) { o.credsPath = path }
 }
 
 // WithEmbedder usa e como Proveedor de embeddings en lugar del que indique la
