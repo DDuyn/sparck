@@ -1,6 +1,6 @@
 // Package mdparse extrae de un documento Markdown su frontmatter YAML, su
-// título y sus Fragmentos (secciones delimitadas por encabezados). Es puro: no
-// toca disco ni base de datos.
+// título, sus Fragmentos (secciones delimitadas por encabezados) y sus enlaces a
+// otros Documentos. Es puro: no toca disco ni base de datos.
 package mdparse
 
 import (
@@ -18,12 +18,14 @@ type Meta struct {
 	Title       string
 	Frontmatter map[string]any // nunca nil
 	Chunks      []model.Chunk
+	Links       []string // rutas de los .md de la misma Fuente a los que enlaza (ver ResolveLink)
 }
 
-// Parse lee el frontmatter, el título y los Fragmentos de content. El título es,
+// Parse lee el frontmatter, el título, los Fragmentos y los enlaces de content,
+// el Documento que vive en docPath (ruta relativa a su Fuente). El título es,
 // por orden, el frontmatter `title`, el primer H1 fuera de bloques de código o
-// el nombre de fileName sin extensión.
-func Parse(content, fileName string) Meta {
+// el nombre del archivo sin extensión.
+func Parse(content, docPath string) Meta {
 	fm, body := SplitFrontmatter(content)
 
 	lines := splitLines(body)
@@ -43,9 +45,14 @@ func Parse(content, fileName string) Meta {
 		}
 	}
 	if title == "" {
-		title = strings.TrimSuffix(path.Base(fileName), path.Ext(fileName))
+		title = strings.TrimSuffix(path.Base(docPath), path.Ext(docPath))
 	}
-	return Meta{Title: title, Frontmatter: fm, Chunks: buildChunks(lines, fenced, hs)}
+	return Meta{
+		Title:       title,
+		Frontmatter: fm,
+		Chunks:      buildChunks(lines, fenced, hs),
+		Links:       links(body, docPath),
+	}
 }
 
 // SplitFrontmatter separa un bloque YAML inicial delimitado por líneas "---" del

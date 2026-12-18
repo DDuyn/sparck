@@ -9,8 +9,6 @@ import (
 	"strings"
 	"sync"
 
-	"path"
-
 	"github.com/DDuyn-ENC/library/internal/classify"
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/embed"
@@ -215,10 +213,10 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 			default:
 				rep.Added++
 			}
-			meta := mdparse.Parse(d.Content, path.Base(d.Path))
+			meta := mdparse.Parse(d.Content, d.Path)
 			d.Type, d.SpecID, d.SpecSlug = c.Type, c.SpecID, c.SpecSlug
 			d.Title, d.Frontmatter, d.Chunks = meta.Title, meta.Frontmatter, meta.Chunks
-			d.Links = render.Links(d.Content, d.Path)
+			d.Links = meta.Links
 			return batch.Replace(ctx, d)
 		}
 		warn := func(rel string, err error) {

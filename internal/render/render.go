@@ -5,9 +5,6 @@ package render
 import (
 	"bytes"
 	"net/url"
-	"path"
-	"slices"
-	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -103,34 +100,10 @@ func (h headingIDs) Generate(value []byte, _ ast.NodeKind) []byte {
 
 func (h headingIDs) Put(value []byte) { h.anchors.Reserve(string(value)) }
 
-// resolveLink resuelve un enlace relativo a un .md de la misma Fuente y devuelve
-// la ruta del Documento destino (relativa a la Fuente) y el enlace ya parseado
-// (para conservar su ancla y su query). No resuelve los enlaces externos, los
-// que solo llevan ancla, los que no apuntan a un .md ni los que salen de la
-// Fuente (no hay Documento al que enlazar).
-func resolveLink(dest, docPath string) (target string, u *url.URL, ok bool) {
-	u, err := url.Parse(dest)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.Path == "" {
-		return "", nil, false
-	}
-	if !strings.HasSuffix(strings.ToLower(u.Path), ".md") {
-		return "", nil, false
-	}
-	if strings.HasPrefix(u.Path, "/") {
-		target = path.Clean(strings.TrimPrefix(u.Path, "/")) // desde la raíz de la Fuente
-	} else {
-		target = path.Join(path.Dir(docPath), u.Path)
-	}
-	if target == "." || target == ".." || strings.HasPrefix(target, "../") {
-		return "", nil, false
-	}
-	return target, u, true
-}
-
 // rewriteLink convierte un enlace relativo a un .md de la misma Fuente en la
 // ruta de la app que lo muestra, conservando el ancla (#...).
 func rewriteLink(dest, source, docPath string) (string, bool) {
-	target, u, ok := resolveLink(dest, docPath)
+	target, u, ok := mdparse.ResolveLink(dest, docPath)
 	if !ok {
 		return "", false
 	}
@@ -139,30 +112,4 @@ func rewriteLink(dest, source, docPath string) (string, bool) {
 		route += "?" + u.RawQuery
 	}
 	return route + (&url.URL{Fragment: u.Fragment}).String(), true // "" o "#ancla" escapada
-}
-
-// Links devuelve las rutas de los .md de la misma Fuente a los que enlaza el
-// Documento docPath, sin repetir y ordenadas. Solo cuentan los enlaces de
-// verdad: ni imágenes ni lo que esté dentro de código. Un enlace al propio
-// Documento no cuenta.
-func Links(content, docPath string) []string {
-	_, body := mdparse.SplitFrontmatter(content)
-	src := []byte(body)
-	doc := markdown.Parser().Parse(text.NewReader(src))
-
-	seen := map[string]bool{}
-	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if link, ok := n.(*ast.Link); ok && entering {
-			if target, _, ok := resolveLink(string(link.Destination), docPath); ok && target != docPath {
-				seen[target] = true
-			}
-		}
-		return ast.WalkContinue, nil
-	})
-	out := make([]string, 0, len(seen))
-	for target := range seen {
-		out = append(out, target)
-	}
-	slices.Sort(out)
-	return out
 }
