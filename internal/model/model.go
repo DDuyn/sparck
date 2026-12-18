@@ -2,6 +2,14 @@
 // ningún otro paquete del proyecto.
 package model
 
+import (
+	"errors"
+	"net/url"
+)
+
+// ErrNotFound indica que el Documento pedido no está en el índice.
+var ErrNotFound = errors.New("not found")
+
 // Document es un archivo Markdown de una Fuente, con sus metadatos.
 type Document struct {
 	Source  string // nombre de la Fuente
@@ -83,4 +91,38 @@ type Hit struct {
 type ChunkHit struct {
 	Hit        Hit
 	RawSnippet string
+}
+
+// DocRoute es la ruta de la app que muestra un Documento: /doc/<Fuente>/<ruta>,
+// con cada parte escapada. La usan quien enlaza a Documentos (árbol,
+// renderizador) y quien los sirve (web), para que no puedan divergir.
+func DocRoute(source, path string) string {
+	return (&url.URL{Path: "/doc/" + source + "/" + path}).EscapedPath()
+}
+
+// TOCEntry es una entrada del índice de contenidos de un Documento.
+type TOCEntry struct {
+	Level int    // nivel del encabezado, 1–6
+	Text  string // texto plano del encabezado
+	ID    string // id del encabezado en el HTML renderizado
+}
+
+// NodeKind es el tipo de un nodo del árbol de navegación.
+type NodeKind string
+
+// Tipos de nodo, de fuera adentro: Fuente → Tipo → carpetas → Documento.
+const (
+	NodeSource NodeKind = "source"
+	NodeType   NodeKind = "type"
+	NodeFolder NodeKind = "folder"
+	NodeDoc    NodeKind = "doc"
+)
+
+// TreeNode es un nodo del árbol de navegación.
+type TreeNode struct {
+	Kind     NodeKind
+	Name     string // Fuente, Tipo, carpeta (a/b/c si se compactó una cadena) o título del Documento
+	Source   string // Fuente a la que pertenece
+	Path     string // ruta relativa del Documento (solo NodeDoc)
+	Children []*TreeNode
 }

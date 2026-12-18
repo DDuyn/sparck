@@ -1,0 +1,3 @@
+{{define "tree"}}{{if .Tree}}<nav class="tree"><ul>{{range .Tree}}{{template "treenode" .}}{{end}}</ul></nav>{{else}}<p class="muted">No hay documentos indexados.</p>{{end}}{{end}}
+
+{{define "treenode"}}{{if eq .Kind "doc"}}<li class="node-doc"><a href="{{.Href}}" title="{{.Path}}"{{if .Active}} aria-current="page"{{end}}>{{.Name}}</a></li>{{else}}<li><details class="node-{{.Kind}}"{{if .Open}} open{{end}}><summary>{{.Name}}</summary><ul>{{range .Children}}{{template "treenode" .}}{{end}}</ul></details></li>{{end}}{{end}}

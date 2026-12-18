@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -132,6 +133,9 @@ func (c Config) Validate() error {
 		}
 		if s.Path == "" {
 			return fmt.Errorf("config: source %q: path is required", s.Name)
+		}
+		if strings.Contains(s.Name, "/") {
+			return fmt.Errorf("config: source %q: name must not contain %q (it is part of document URLs)", s.Name, "/")
 		}
 		if seen[s.Name] {
 			return fmt.Errorf("config: duplicate source name %q", s.Name)

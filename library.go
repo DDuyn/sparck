@@ -13,9 +13,11 @@ import (
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/mdparse"
 	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/library/internal/render"
 	"github.com/DDuyn-ENC/library/internal/search"
 	"github.com/DDuyn-ENC/library/internal/source"
 	"github.com/DDuyn-ENC/library/internal/store"
+	"github.com/DDuyn-ENC/library/internal/tree"
 )
 
 // Tipos de configuración y resultado, reexportados para los llamadores.
@@ -29,7 +31,36 @@ type (
 	Result       = model.Hit
 	// Span es un tramo de un snippet: contexto o término coincidente.
 	Span = model.Span
+	// TreeNode es un nodo del árbol de navegación (ver Tree).
+	TreeNode = model.TreeNode
+	// TOCEntry es una entrada del índice de contenidos de un Documento.
+	TOCEntry = model.TOCEntry
 )
+
+// Tipos de nodo del árbol de navegación.
+const (
+	NodeSource = model.NodeSource
+	NodeType   = model.NodeType
+	NodeFolder = model.NodeFolder
+	NodeDoc    = model.NodeDoc
+)
+
+// ErrNotFound se devuelve cuando el Documento pedido no está en el índice.
+var ErrNotFound = model.ErrNotFound
+
+// Document es un Documento listo para mostrar: metadatos, HTML renderizado e
+// índice de contenidos.
+type Document struct {
+	Source      string
+	Path        string
+	Type        string
+	Title       string
+	SpecID      string
+	SpecSlug    string
+	Frontmatter map[string]any // vacío si no hay
+	HTML        string         // cuerpo renderizado, sin el frontmatter; no incluye HTML crudo del Markdown
+	TOC         []TOCEntry
+}
 
 // Filter acota una búsqueda; se combinan todos los que se pasen (AND).
 type Filter func(*model.Filters)
@@ -182,4 +213,43 @@ func underAny(key model.DocKey, roots []model.DocKey) bool {
 		}
 	}
 	return false
+}
+
+// Tree devuelve el árbol de navegación: Fuente → Tipo → carpetas → Documento.
+// Las Fuentes salen en el orden de la configuración y los Tipos en el de las
+// reglas de Clasificación.
+func (l *Library) Tree(ctx context.Context) ([]*TreeNode, error) {
+	docs, err := l.store.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sources := make([]string, len(l.cfg.Sources))
+	for i, s := range l.cfg.Sources {
+		sources[i] = s.Name
+	}
+	return tree.Build(docs, sources, l.classifier.Types()), nil
+}
+
+// Doc devuelve un Documento con su Markdown renderizado y su índice de
+// contenidos, o ErrNotFound si no está indexado.
+func (l *Library) Doc(ctx context.Context, source, relPath string) (Document, error) {
+	d, err := l.store.Get(ctx, model.DocKey{Source: source, Path: relPath})
+	if err != nil {
+		return Document{}, err
+	}
+	res, err := render.Render(d.Content, d.Source, d.Path)
+	if err != nil {
+		return Document{}, fmt.Errorf("render %s:%s: %w", source, relPath, err)
+	}
+	return Document{
+		Source:      d.Source,
+		Path:        d.Path,
+		Type:        d.Type,
+		Title:       d.Title,
+		SpecID:      d.SpecID,
+		SpecSlug:    d.SpecSlug,
+		Frontmatter: d.Frontmatter,
+		HTML:        res.HTML,
+		TOC:         res.TOC,
+	}, nil
 }

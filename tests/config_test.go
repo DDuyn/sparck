@@ -22,6 +22,7 @@ func TestOpenRejectsInvalidConfig(t *testing.T) {
 		{"fuente sin nombre", []library.SourceConfig{{Path: src}}, "name"},
 		{"fuente sin ruta", []library.SourceConfig{{Name: "a"}}, "path"},
 		{"ruta inexistente", []library.SourceConfig{{Name: "a", Path: filepath.Join(src, "no-existe")}}, "does not exist"},
+		{"nombre con barra (rompería las URLs)", []library.SourceConfig{{Name: "a/b", Path: src}}, "/"},
 		{"nombres duplicados", []library.SourceConfig{{Name: "a", Path: src}, {Name: "a", Path: src}}, "duplicate"},
 	}
 	for _, tc := range cases {

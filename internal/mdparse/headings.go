@@ -82,7 +82,7 @@ func fencedLines(lines []string) []bool {
 // subrayados (setext) de una sola línea; los subrayados de varias líneas no.
 func scanHeadings(lines []string, fenced []bool) []heading {
 	var hs []heading
-	anchors := newAnchors()
+	anchors := NewAnchors()
 	for i, line := range lines {
 		if fenced[i] {
 			continue
@@ -96,11 +96,11 @@ func scanHeadings(lines []string, fenced []bool) []heading {
 				level = 2
 			}
 		}
-		text := plainText(raw)
+		text := PlainText(raw)
 		if level == 0 || text == "" {
 			continue
 		}
-		hs = append(hs, heading{level: level, text: text, anchor: anchors.next(text), start: i, end: end})
+		hs = append(hs, heading{level: level, text: text, anchor: anchors.Next(raw), start: i, end: end})
 	}
 	return hs
 }
@@ -123,27 +123,31 @@ func isSetextText(lines []string, fenced []bool, i int) bool {
 	return !strings.ContainsRune("#>-+*|<", rune(s[0])) && !orderedListItem.MatchString(s)
 }
 
-// plainText quita las marcas inline más comunes de un texto de encabezado:
+// PlainText quita las marcas inline más comunes de un texto de encabezado:
 // enlaces (se queda el texto), código y énfasis.
-func plainText(s string) string {
+func PlainText(s string) string {
 	s = inlineLink.ReplaceAllString(s, "$1")
 	s = strings.NewReplacer("`", "", "*", "").Replace(s)
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// anchors genera ids de encabezado únicos dentro de un documento: minúsculas,
-// espacios a guiones y sin puntuación (conserva letras Unicode, dígitos, "-" y
-// "_"). Un id repetido recibe el sufijo -1, -2…; un encabezado sin caracteres
-// válidos se llama "heading". Es el esquema de GitHub, y el renderizador debe
-// usar este mismo generador para que las anclas de los Fragmentos coincidan.
-type anchors struct {
+// Anchors genera ids de encabezado únicos dentro de un documento: sobre el
+// texto plano del encabezado, minúsculas, espacios a guiones y sin puntuación
+// (conserva letras Unicode, dígitos, "-" y "_"). Un id repetido recibe el
+// sufijo -1, -2…; un encabezado sin caracteres válidos se llama "heading". Es
+// el esquema de GitHub. El renderizador usa este mismo generador para que los
+// ids del HTML coincidan con las anclas de los Fragmentos.
+type Anchors struct {
 	used map[string]bool
 }
 
-func newAnchors() *anchors { return &anchors{used: map[string]bool{}} }
+// NewAnchors crea un generador para un documento.
+func NewAnchors() *Anchors { return &Anchors{used: map[string]bool{}} }
 
-func (a *anchors) next(text string) string {
-	base := slug(text)
+// Next devuelve el id del siguiente encabezado, a partir de su texto tal como
+// está escrito en el Markdown (con sus marcas inline).
+func (a *Anchors) Next(raw string) string {
+	base := slug(PlainText(raw))
 	id := base
 	for i := 1; a.used[id]; i++ {
 		id = base + "-" + strconv.Itoa(i)
@@ -152,6 +156,8 @@ func (a *anchors) next(text string) string {
 	return id
 }
 
+// Reserve marca un id como usado (p. ej. uno puesto a mano en el documento).
+func (a *Anchors) Reserve(id string) { a.used[id] = true }
 func slug(text string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(strings.TrimSpace(text)) {

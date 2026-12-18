@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -124,6 +125,45 @@ func (s *Store) Indexed(ctx context.Context) (map[model.DocKey]model.Indexed, er
 		out[k] = ix
 	}
 	return out, rows.Err()
+}
+
+// List devuelve todos los Documentos indexados sin su contenido ni Fragmentos
+// (Source, Path, Type, Title, SpecID y SpecSlug), para construir el árbol de
+// navegación.
+func (s *Store) List(ctx context.Context) ([]model.Document, error) {
+	rows, err := s.db.QueryContext(ctx, query("list_documents"))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.Document
+	for rows.Next() {
+		var d model.Document
+		if err := rows.Scan(&d.Source, &d.Path, &d.Type, &d.Title, &d.SpecID, &d.SpecSlug); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// Get devuelve un Documento con su contenido y metadatos (sin Fragmentos), o
+// model.ErrNotFound si no está indexado.
+func (s *Store) Get(ctx context.Context, k model.DocKey) (model.Document, error) {
+	d := model.Document{Source: k.Source, Path: k.Path}
+	var fm string
+	err := s.db.QueryRowContext(ctx, query("get_document"), k.Source, k.Path).
+		Scan(&d.Content, &d.Type, &d.Title, &d.SpecID, &d.SpecSlug, &fm)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.Document{}, model.ErrNotFound
+	}
+	if err != nil {
+		return model.Document{}, err
+	}
+	if err := json.Unmarshal([]byte(fm), &d.Frontmatter); err != nil || d.Frontmatter == nil {
+		d.Frontmatter = map[string]any{}
+	}
+	return d, nil
 }
 
 // Batch agrupa escrituras en una única transacción atómica.

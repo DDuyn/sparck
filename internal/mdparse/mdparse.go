@@ -24,8 +24,7 @@ type Meta struct {
 // por orden, el frontmatter `title`, el primer H1 fuera de bloques de código o
 // el nombre de fileName sin extensión.
 func Parse(content, fileName string) Meta {
-	content = strings.TrimPrefix(content, "\uFEFF") // BOM
-	fm, body := splitFrontmatter(content)
+	fm, body := SplitFrontmatter(content)
 
 	lines := splitLines(body)
 	fenced := fencedLines(lines)
@@ -49,10 +48,12 @@ func Parse(content, fileName string) Meta {
 	return Meta{Title: title, Frontmatter: fm, Chunks: buildChunks(lines, fenced, hs)}
 }
 
-// splitFrontmatter separa un bloque YAML inicial delimitado por líneas "---".
-// Si no hay bloque, o no es YAML válido, devuelve un mapa vacío y el texto
-// completo. Un bloque vacío ("---" y "---" seguidas) se quita igualmente.
-func splitFrontmatter(content string) (map[string]any, string) {
+// SplitFrontmatter separa un bloque YAML inicial delimitado por líneas "---" del
+// resto del documento (también quita un BOM inicial). Si no hay bloque, o no es
+// YAML válido, devuelve un mapa vacío y el texto completo. Un bloque vacío
+// ("---" y "---" seguidas) se quita igualmente.
+func SplitFrontmatter(content string) (map[string]any, string) {
+	content = strings.TrimPrefix(content, "\uFEFF") // BOM
 	empty := map[string]any{}
 	lines := strings.Split(content, "\n")
 	if len(lines) == 0 || strings.TrimRight(lines[0], " \t\r") != "---" {

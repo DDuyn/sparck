@@ -64,6 +64,20 @@ func New(rules []Rule) (Classifier, error) {
 
 var specDir = regexp.MustCompile(`(?:^|/)specs/(\d+)-([^/]+)/`)
 
+// Types devuelve los Tipos que pueden salir de las reglas, en orden de primera
+// aparición, más "doc" (el Tipo de lo que ninguna regla clasifica).
+func (c Classifier) Types() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range append(append([]Rule(nil), c.rules...), Rule{Type: TypeDoc}) {
+		if !seen[r.Type] {
+			seen[r.Type] = true
+			out = append(out, r.Type)
+		}
+	}
+	return out
+}
+
 // Classify clasifica una ruta relativa. Sin regla que case, el Tipo es "doc".
 func (c Classifier) Classify(relPath string) Classification {
 	out := Classification{Type: TypeDoc}

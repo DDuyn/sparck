@@ -3,13 +3,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"time"
 
 	"github.com/DDuyn-ENC/library"
+	"github.com/DDuyn-ENC/library/internal/web"
 )
 
 func main() {
@@ -19,6 +24,7 @@ func main() {
 const usage = `uso: library [-config library.yaml] <comando> [argumentos]
 
 comandos:
+  serve                          indexa y sirve la biblioteca en el navegador
   index                          indexa las Fuentes configuradas
   search [filtros] <consulta>    busca texto en el índice
 
@@ -42,7 +48,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	cmd := rest[0]
-	if cmd != "index" && cmd != "search" {
+	if cmd != "index" && cmd != "search" && cmd != "serve" {
 		fmt.Fprintf(stderr, "comando desconocido %q\n\n%s", cmd, usage)
 		return 2
 	}
@@ -87,17 +93,24 @@ func run(args []string, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 
 	switch cmd {
+	case "serve":
+		rep, err := lib.Index(ctx)
+		if err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		printReport(stdout, stderr, rep)
+		if err := serve(ctx, lib, cfg.Server.Addr, stdout); err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
 	case "index":
 		rep, err := lib.Index(ctx)
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "añadidos %d, modificados %d, borrados %d, sin cambios %d\n",
-			rep.Added, rep.Modified, rep.Deleted, rep.Unchanged)
-		for _, w := range rep.Warnings {
-			fmt.Fprintln(stderr, "aviso:", w)
-		}
+		printReport(stdout, stderr, rep)
 	case "search":
 		results, err := lib.Search(ctx, query, filters...)
 		if err != nil {
@@ -136,4 +149,39 @@ func renderSnippet(spans []library.Span) string {
 		}
 	}
 	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+func printReport(stdout, stderr io.Writer, rep library.IndexReport) {
+	fmt.Fprintf(stdout, "añadidos %d, modificados %d, borrados %d, sin cambios %d\n",
+		rep.Added, rep.Modified, rep.Deleted, rep.Unchanged)
+	for _, w := range rep.Warnings {
+		fmt.Fprintln(stderr, "aviso:", w)
+	}
+}
+
+// serve sirve la web en addr hasta que el proceso recibe Ctrl+C.
+func serve(ctx context.Context, lib *library.Library, addr string, stdout io.Writer) error {
+	handler, err := web.New(lib)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
+
+	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	fmt.Fprintf(stdout, "escuchando en http://%s (Ctrl+C para salir)\n", addr)
+
+	select {
+	case err := <-errc:
+		return err // no pudo arrancar (p. ej. el puerto está ocupado)
+	case <-ctx.Done():
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

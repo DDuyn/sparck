@@ -1,0 +1,14 @@
+{{define "title"}}{{.Doc.Title}} · Library{{end}}
+
+{{define "page"}}<div id="page" class="page">
+<main id="content">
+<header class="doc-meta">
+<p class="crumbs"><span class="badge badge-{{.Doc.Type}}">{{.Doc.Type}}</span> <span class="source">{{.Doc.Source}}</span> <span class="path">{{.Doc.Path}}</span></p>
+{{if .Frontmatter}}<details class="frontmatter"><summary>Metadatos</summary><dl>{{range .Frontmatter}}<dt>{{.Key}}</dt><dd>{{.Value}}</dd>{{end}}</dl></details>{{end}}
+</header>
+<article class="markdown-body">{{.HTML}}</article>
+</main>
+<aside class="toc-wrap">
+{{if .Doc.TOC}}<nav id="toc" aria-label="En esta página"><h2>En esta página</h2><ul>{{range .Doc.TOC}}<li class="toc-l{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ul></nav>{{else}}<nav id="toc" aria-label="En esta página"></nav>{{end}}
+</aside>
+</div>{{end}}

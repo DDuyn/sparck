@@ -1,0 +1,28 @@
+{{define "layout"}}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{/* htmx descarta por defecto las respuestas 4xx/5xx: las páginas de error también se deben mostrar. */ -}}
+<meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":".*","swap":true}]}'>
+<title>{{template "title" .}}</title>
+<link rel="stylesheet" href="/static/vendor/highlight.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/vendor/htmx.min.js" defer></script>
+<script src="/static/vendor/highlight.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+{{/* Los enlaces del cuerpo navegan con htmx: reemplazan solo #page y actualizan la URL. Sin JavaScript son enlaces normales. */ -}}
+<body hx-boost="true" hx-target="#page" hx-swap="outerHTML">
+<header class="topbar"><a class="brand" href="/">Library</a></header>
+<div class="layout">
+<aside id="tree" aria-label="Documentos">{{if .ShowTree}}{{template "tree" .}}{{end}}</aside>
+{{template "page" .}}
+</div>
+</body>
+</html>
+{{end}}
+
+{{/* Lo que devuelve una petición de htmx: el título (htmx lo aplica a la pestaña) y la página. */ -}}
+{{define "fragment"}}<title>{{template "title" .}}</title>
+{{template "page" .}}{{end}}

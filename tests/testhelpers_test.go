@@ -145,3 +145,19 @@ func searchDoc(t *testing.T, lib *library.Library, q, path string) library.Resul
 	}
 	return found[0]
 }
+
+// openFixture abre e indexa testdata/<name> como una Fuente llamada name.
+func openFixture(t *testing.T, name string) *library.Library {
+	t.Helper()
+	src, _ := filepath.Abs(filepath.Join("testdata", name))
+	lib, err := library.Open(library.Config{
+		Index:   library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources: []library.SourceConfig{{Name: name, Path: src}},
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { lib.Close() })
+	mustIndex(t, lib)
+	return lib
+}
