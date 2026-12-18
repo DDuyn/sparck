@@ -1,6 +1,6 @@
 # Spec: Uso sin conocimientos técnicos — instalación y configuración desde la interfaz
 
-Status: needs-triage
+Status: ready-for-agent
 
 Origen: `.scratch/backlog.md` (punto 1). Parte del MVP (`.scratch/mvp-index/spec.md`).
 
