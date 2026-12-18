@@ -16,10 +16,9 @@ import (
 )
 
 const (
-	githubModelsEndpoint = "https://models.github.ai/inference"
-	ollamaEndpoint       = "http://localhost:11434"
-	openAIHost           = "api.openai.com"
-	probeTimeout         = 30 * time.Second
+	ollamaEndpoint = "http://localhost:11434"
+	openAIHost     = "api.openai.com"
+	probeTimeout   = 30 * time.Second
 )
 
 // preset es una opción preparada del Proveedor: rellena el endpoint y define qué
@@ -40,7 +39,7 @@ type preset struct {
 
 var presets = []preset{
 	{Value: "none", Label: "Ninguno (solo búsqueda por texto)", Provider: "none"},
-	{Value: "github", Label: "GitHub Models (recomendada con Copilot)", Provider: "openai", Endpoint: githubModelsEndpoint,
+	{Value: "github", Label: "GitHub Models (recomendada con Copilot)", Provider: "openai", Endpoint: library.GitHubModelsEndpoint,
 		Model: "openai/text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "github-models",
 		Suggestions: []string{"openai/text-embedding-3-small", "openai/text-embedding-3-large"}},
 	{Value: "openai", Label: "OpenAI", Provider: "openai", Model: "text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "openai"},
@@ -69,7 +68,7 @@ func presetOf(c library.EmbeddingsConfig) string {
 	switch {
 	case c.Endpoint == "" || (err == nil && u.Hostname() == openAIHost):
 		return "openai"
-	case err == nil && u.Hostname() == "models.github.ai":
+	case err == nil && library.IsGitHubModels(c.Endpoint):
 		return "github"
 	}
 	return "other"
@@ -95,7 +94,7 @@ type embeddingsView struct {
 	Saved       bool
 }
 
-func (s *server) embeddingsView(c library.EmbeddingsConfig) *embeddingsView {
+func (s *server) viewFromConfig(c library.EmbeddingsConfig) *embeddingsView {
 	p, _ := findPreset(presetOf(c))
 	v := s.newEmbeddingsView(p)
 	v.Endpoint, v.Model, v.KeyEnv = c.Endpoint, c.Model, c.APIKeyEnv
@@ -215,7 +214,7 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	v := s.embeddingsView(cfg.Embeddings)
+	v := s.viewFromConfig(cfg.Embeddings)
 	v.Saved = true
 	w.Header().Set("HX-Trigger", statusRefreshEvent)
 	s.renderSettingsWith(w, r, http.StatusOK, v)
@@ -248,7 +247,7 @@ type probeView struct {
 }
 
 func (s *server) embeddingsTest(w http.ResponseWriter, r *http.Request) {
-	f, ok := s.probeForm(w, r, "embedding-test")
+	f, ok := s.probeForm(w, r, "embedding-test", true)
 	if !ok {
 		return
 	}
@@ -262,7 +261,7 @@ func (s *server) embeddingsTest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) embeddingsModels(w http.ResponseWriter, r *http.Request) {
-	f, ok := s.probeForm(w, r, "embedding-models")
+	f, ok := s.probeForm(w, r, "embedding-models", false)
 	if !ok {
 		return
 	}
@@ -283,21 +282,24 @@ func pluralModels(n int) string {
 	return strconv.Itoa(n) + " modelos disponibles."
 }
 
-// probeForm lee el formulario de una prueba. El modelo solo es obligatorio para
-// probar la conexión; listar modelos no lo necesita.
-func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string) (embeddingsForm, bool) {
+// fieldOrder es el orden de los campos del formulario, para mostrar siempre el
+// mismo error cuando hay varios.
+var fieldOrder = []string{"preset", "endpoint", "model", "key"}
+
+// probeForm lee el formulario de una prueba y, si no sirve, responde con tmpl y
+// el primer error. Probar la conexión valida los campos (validate); listar
+// modelos no los necesita.
+func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string, validate bool) (embeddingsForm, bool) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "formulario no válido", http.StatusBadRequest)
 		return embeddingsForm{}, false
 	}
 	f, ok := s.readEmbeddings(r)
-	if ok && tmpl == "embedding-models" {
-		delete(f.view.Errors, "model")
-	} else if ok {
+	if ok && validate {
 		f.validate(false)
 	}
-	if !ok || len(f.view.Errors) > 0 {
-		for _, msg := range f.view.Errors {
+	for _, field := range fieldOrder {
+		if msg := f.view.Errors[field]; msg != "" {
 			s.renderPartial(w, tmpl, probeView{Kind: "warn", Message: msg})
 			return f, false
 		}

@@ -85,6 +85,12 @@ var (
 	ErrNoModelList   = embedding.ErrNoModelList
 )
 
+// GitHubModelsEndpoint es el endpoint de inferencia de GitHub Models.
+const GitHubModelsEndpoint = embedding.GitHubModelsEndpoint
+
+// IsGitHubModels indica si endpoint es de GitHub Models.
+func IsGitHubModels(endpoint string) bool { return embedding.IsGitHubModels(endpoint) }
+
 // CanListModels indica si el Proveedor de c sabe listar sus modelos; si no, la
 // interfaz no debe ofrecer el control.
 func CanListModels(c EmbeddingsConfig) bool {

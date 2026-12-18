@@ -124,7 +124,7 @@ type IndexReport = indexer.Report
 type Library struct {
 	store *store.Store
 
-	mu         sync.RWMutex // protege cfg, classifier e injected, que Reconfigure cambia
+	mu         sync.RWMutex // protege cfg, classifier, injected, credGen y appliedGen
 	cfg        Config
 	classifier classify.Classifier
 	injected   bool // el Proveedor vigente viene de WithEmbedder, no de cfg

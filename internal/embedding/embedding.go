@@ -89,9 +89,16 @@ type modelLister interface {
 	Models(ctx context.Context) ([]string, error)
 }
 
-// githubModelsHost es el servidor de GitHub Models: su endpoint de inferencia
-// no publica /models (el catálogo está en otra ruta).
-const githubModelsHost = "models.github.ai"
+// GitHubModelsEndpoint es el endpoint de inferencia de GitHub Models, compatible
+// con OpenAI. No publica /models (el catálogo está en otra ruta).
+const GitHubModelsEndpoint = "https://models.github.ai/inference"
+
+// IsGitHubModels indica si endpoint es de GitHub Models.
+func IsGitHubModels(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	g, _ := url.Parse(GitHubModelsEndpoint)
+	return err == nil && u.Hostname() == g.Hostname()
+}
 
 // CanListModels indica si el Proveedor de s ofrece listar sus modelos; si no,
 // la interfaz oculta el control.
@@ -100,8 +107,7 @@ func CanListModels(s Settings) bool {
 	case "ollama":
 		return true
 	case "openai":
-		u, err := url.Parse(s.Endpoint)
-		return err != nil || u.Hostname() != githubModelsHost
+		return !IsGitHubModels(s.Endpoint)
 	}
 	return false
 }

@@ -218,7 +218,7 @@ func countText(p library.SourcePreview) string {
 func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status int, page string, view *settingsView) {
 	view.File = s.configFile.Path
 	if page == "settings" && view.Embeddings == nil {
-		view.Embeddings = s.embeddingsView(s.lib.Config().Embeddings)
+		view.Embeddings = s.viewFromConfig(s.lib.Config().Embeddings)
 	}
 	if s.configFile.Path != "" {
 		has, err := library.ConfigHasComments(s.configFile.Path)
