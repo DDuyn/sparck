@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 	"unicode/utf8"
 
 	"github.com/bmatcuk/doublestar/v4"
@@ -60,7 +61,12 @@ func Walk(src config.SourceConfig, visit func(model.Document) error, warn func(p
 			return nil
 		}
 		sum := sha256.Sum256(data)
+		var modTime time.Time
+		if info, err := d.Info(); err == nil {
+			modTime = info.ModTime()
+		}
 		return visit(model.Document{
+			ModTime: modTime,
 			Source:  src.Name,
 			Path:    rel,
 			Content: string(data),

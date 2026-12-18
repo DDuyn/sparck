@@ -5,6 +5,7 @@ package model
 import (
 	"errors"
 	"net/url"
+	"time"
 )
 
 // ErrNotFound indica que el Documento pedido no está en el índice.
@@ -23,6 +24,8 @@ type Document struct {
 	SpecSlug    string         // slug de spec
 	Frontmatter map[string]any // frontmatter YAML (vacío si no hay)
 	Chunks      []Chunk        // Fragmentos del Documento, en orden
+	Links       []string       // rutas (en la misma Fuente) de los .md a los que enlaza, sin repetir
+	ModTime     time.Time      // última modificación del archivo
 }
 
 // Chunk (Fragmento) es una porción de un Documento: la unidad que indexa y
@@ -125,4 +128,48 @@ type TreeNode struct {
 	Source   string // Fuente a la que pertenece
 	Path     string // ruta relativa del Documento (solo NodeDoc)
 	Children []*TreeNode
+}
+
+// DocRef identifica un Documento y lo describe lo justo para enlazarlo.
+type DocRef struct {
+	Source string
+	Path   string
+	Type   string
+	Title  string
+}
+
+// SpecGroup agrupa los Documentos de una spec (specs/<id>-<slug>/...): su spec,
+// su plan, sus tareas y demás artefactos.
+type SpecGroup struct {
+	Source string
+	ID     string
+	Slug   string
+	Title  string   // el de su documento de Tipo "spec"; si no hay, el del primer artefacto
+	Docs   []DocRef // por orden de Tipo (el de las reglas de Clasificación) y ruta
+}
+
+// TypeCount es el nº de Documentos de un Tipo.
+type TypeCount struct {
+	Type  string
+	Count int
+}
+
+// SourceSummary resume una Fuente: cuántos Documentos tiene, por Tipo.
+type SourceSummary struct {
+	Name  string
+	Docs  int
+	Types []TypeCount
+}
+
+// Recent es un Documento con la fecha de modificación de su archivo.
+type Recent struct {
+	DocRef
+	ModTime time.Time
+}
+
+// Overview es la vista general de la biblioteca: sus Fuentes y lo último que
+// se ha modificado.
+type Overview struct {
+	Sources []SourceSummary
+	Recent  []Recent
 }

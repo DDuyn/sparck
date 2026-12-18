@@ -3,7 +3,18 @@
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="home">
 <h1>Biblioteca</h1>
-{{if and .ShowTree (not .Tree)}}<p>No hay documentos indexados. Revisa las Fuentes de <code>library.yaml</code> y ejecuta <code>library index</code>.</p>
-{{else}}<p>Elige un documento del árbol para leerlo.</p>{{end}}
+{{if .Empty}}<p class="empty">No hay documentos indexados. Revisa las Fuentes de <code>library.yaml</code> y ejecuta <code>library index</code>.</p>{{end}}
+<div class="source-cards">
+{{range .Summaries}}<section class="source-card">
+<h2>{{.Name}}</h2>
+<p class="muted">{{.Docs}} documento{{if ne .Docs 1}}s{{end}}</p>
+<ul class="type-counts">{{range .Types}}<li><span class="badge badge-{{.Type}}">{{.Type}}</span> <span class="n">{{.Count}}</span></li>{{end}}</ul>
+</section>
+{{end}}</div>
+{{if .Recent}}<section class="recent-docs">
+<h2>Modificados recientemente</h2>
+<ul class="recent">{{range .Recent}}<li><a href="{{.Href}}">{{.Title}}</a> <span class="badge badge-{{.Type}}">{{.Type}}</span> <span class="muted">{{.Source}} · <time datetime="{{.ModTime.UTC.Format "2006-01-02T15:04:05Z"}}">{{.ModTime.Format "2006-01-02 15:04"}}</time></span></li>
+{{end}}</ul>
+</section>{{end}}
 </main>
 </div>{{end}}

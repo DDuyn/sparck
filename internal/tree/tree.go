@@ -1,6 +1,7 @@
-// Package tree construye el árbol de navegación (Fuente → Tipo → carpetas →
-// Documento) a partir de la lista de Documentos. Es puro: no toca disco ni base
-// de datos.
+// Package tree construye las vistas de navegación a partir de la lista de
+// Documentos: el árbol (Fuente → Tipo → carpetas → Documento), las specs
+// agrupadas por id y la vista general con contadores y recientes. Es puro: no
+// toca disco ni base de datos.
 package tree
 
 import (

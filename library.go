@@ -35,6 +35,18 @@ type (
 	TreeNode = model.TreeNode
 	// TOCEntry es una entrada del índice de contenidos de un Documento.
 	TOCEntry = model.TOCEntry
+	// DocRef identifica un Documento y lo describe lo justo para enlazarlo.
+	DocRef = model.DocRef
+	// SpecGroup agrupa los Documentos de una spec (ver Specs).
+	SpecGroup = model.SpecGroup
+	// Overview es la vista general de la biblioteca (ver Overview).
+	Overview = model.Overview
+	// SourceSummary resume una Fuente: Documentos totales y por Tipo.
+	SourceSummary = model.SourceSummary
+	// TypeCount es el nº de Documentos de un Tipo.
+	TypeCount = model.TypeCount
+	// Recent es un Documento con la fecha de modificación de su archivo.
+	Recent = model.Recent
 )
 
 // Tipos de nodo del árbol de navegación.
@@ -64,6 +76,7 @@ type Document struct {
 	Frontmatter map[string]any // vacío si no hay
 	HTML        string         // cuerpo renderizado, sin el frontmatter; no incluye HTML crudo del Markdown
 	TOC         []TOCEntry
+	Backlinks   []DocRef // Documentos de la misma Fuente que enlazan a este, por ruta
 }
 
 // Filter acota una búsqueda; se combinan todos los que se pasen (AND).
@@ -160,6 +173,7 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 			meta := mdparse.Parse(d.Content, path.Base(d.Path))
 			d.Type, d.SpecID, d.SpecSlug = c.Type, c.SpecID, c.SpecSlug
 			d.Title, d.Frontmatter, d.Chunks = meta.Title, meta.Frontmatter, meta.Chunks
+			d.Links = render.Links(d.Content, d.Path)
 			return batch.Replace(ctx, d)
 		}
 		warn := func(rel string, err error) {
@@ -227,11 +241,7 @@ func (l *Library) Tree(ctx context.Context) ([]*TreeNode, error) {
 	if err != nil {
 		return nil, err
 	}
-	sources := make([]string, len(l.cfg.Sources))
-	for i, s := range l.cfg.Sources {
-		sources[i] = s.Name
-	}
-	return tree.Build(docs, sources, l.classifier.Types()), nil
+	return tree.Build(docs, l.sourceNames(), l.classifier.Types()), nil
 }
 
 // Doc devuelve un Documento con su Markdown renderizado y su índice de
@@ -245,7 +255,12 @@ func (l *Library) Doc(ctx context.Context, source, relPath string) (Document, er
 	if err != nil {
 		return Document{}, fmt.Errorf("render %s:%s: %w", source, relPath, err)
 	}
+	backlinks, err := l.store.Backlinks(ctx, model.DocKey{Source: source, Path: relPath})
+	if err != nil {
+		return Document{}, err
+	}
 	return Document{
+		Backlinks:   backlinks,
 		Source:      d.Source,
 		Path:        d.Path,
 		Type:        d.Type,
@@ -256,4 +271,36 @@ func (l *Library) Doc(ctx context.Context, source, relPath string) (Document, er
 		HTML:        res.HTML,
 		TOC:         res.TOC,
 	}, nil
+}
+
+// Specs devuelve las specs de la biblioteca (los Documentos que viven en
+// specs/<id>-<slug>/), cada una con sus artefactos: spec, plan, tareas… Salen
+// por Fuente, en el orden de la configuración, y por id.
+func (l *Library) Specs(ctx context.Context) ([]SpecGroup, error) {
+	docs, err := l.store.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return tree.Specs(docs, l.sourceNames(), l.classifier.Types()), nil
+}
+
+// recentDocs es el nº de Documentos recientes que incluye Overview.
+const recentDocs = 10
+
+// Overview devuelve la vista general: por cada Fuente configurada, sus
+// Documentos por Tipo, y los últimos Documentos modificados.
+func (l *Library) Overview(ctx context.Context) (Overview, error) {
+	docs, err := l.store.List(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	return tree.Summarize(docs, l.sourceNames(), l.classifier.Types(), recentDocs), nil
+}
+
+func (l *Library) sourceNames() []string {
+	names := make([]string, len(l.cfg.Sources))
+	for i, s := range l.cfg.Sources {
+		names[i] = s.Name
+	}
+	return names
 }

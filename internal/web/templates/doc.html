@@ -7,6 +7,7 @@
 {{if .Frontmatter}}<details class="frontmatter"><summary>Metadatos</summary><dl>{{range .Frontmatter}}<dt>{{.Key}}</dt><dd>{{.Value}}</dd>{{end}}</dl></details>{{end}}
 </header>
 <article class="markdown-body">{{.HTML}}</article>
+{{if .Backlinks}}<section id="backlinks" aria-label="Enlazado desde"><h2>Enlazado desde</h2><ul>{{range .Backlinks}}<li><a href="{{.Href}}">{{.Title}}</a> <span class="path">{{.Path}}</span></li>{{end}}</ul></section>{{end}}
 </main>
 <aside class="toc-wrap">
 {{if .Doc.TOC}}<nav id="toc" aria-label="En esta página"><h2>En esta página</h2><ul>{{range .Doc.TOC}}<li class="toc-l{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ul></nav>{{else}}<nav id="toc" aria-label="En esta página"></nav>{{end}}

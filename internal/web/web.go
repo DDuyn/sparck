@@ -30,6 +30,8 @@ type Library interface {
 	Tree(ctx context.Context) ([]*library.TreeNode, error)
 	Doc(ctx context.Context, source, relPath string) (library.Document, error)
 	Search(ctx context.Context, query string, filters ...library.Filter) ([]library.Result, error)
+	Specs(ctx context.Context) ([]library.SpecGroup, error)
+	Overview(ctx context.Context) (library.Overview, error)
 }
 
 func init() {
@@ -47,7 +49,7 @@ type server struct {
 // New construye el manejador HTTP de la web sobre lib.
 func New(lib Library) (http.Handler, error) {
 	s := &server{lib: lib, pages: map[string]*template.Template{}}
-	for _, page := range []string{"doc", "home", "search", "notfound", "error"} {
+	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error"} {
 		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
@@ -63,6 +65,7 @@ func New(lib Library) (http.Handler, error) {
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /doc/{source}/{path...}", s.doc)
 	mux.HandleFunc("GET /search", s.search)
+	mux.HandleFunc("GET /specs", s.specs)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 	mux.HandleFunc("/", s.notFound) // cualquier otra ruta
 	return mux, nil
@@ -93,6 +96,12 @@ type pageData struct {
 	Doc         *library.Document
 	HTML        template.HTML // Doc.HTML: lo genera el renderizador sin HTML crudo del Markdown
 	Frontmatter []keyValue
+
+	Summaries []library.SourceSummary // inicio: resumen por Fuente
+	Recent    []recentView            // inicio: modificados recientemente
+	Empty     bool                    // inicio: no hay ningún documento indexado
+	Specs     []specView
+	Backlinks []docLink // documento: quién lo enlaza
 
 	Message string // páginas de error
 }
@@ -169,12 +178,6 @@ func facets(nodes []*library.TreeNode) (sources, types []string) {
 	return sources, types
 }
 
-func (s *server) home(w http.ResponseWriter, r *http.Request) {
-	data := &pageData{}
-	s.withTree(r, data, "", "")
-	s.render(w, r, http.StatusOK, "home", data)
-}
-
 func (s *server) doc(w http.ResponseWriter, r *http.Request) {
 	source, relPath := r.PathValue("source"), r.PathValue("path")
 	d, err := s.lib.Doc(r.Context(), source, relPath)
@@ -191,6 +194,7 @@ func (s *server) doc(w http.ResponseWriter, r *http.Request) {
 		// d.HTML sale del renderizador, que no emite HTML crudo del Markdown.
 		HTML:        template.HTML(d.HTML),
 		Frontmatter: frontmatterRows(d.Frontmatter),
+		Backlinks:   docLinks(d.Backlinks),
 	}
 	s.withTree(r, data, d.Source, d.Path)
 	s.render(w, r, http.StatusOK, "doc", data)

@@ -1,0 +1,15 @@
+{{define "title"}}Specs · Library{{end}}
+
+{{define "page"}}<div id="page" class="page page-single">
+<main id="content" class="specs">
+<h1>Specs</h1>
+{{if not .Specs}}<p class="empty">No hay specs. Una spec es una carpeta <code>specs/&lt;id&gt;-&lt;slug&gt;/</code> con sus documentos (spec, plan, tareas…).</p>
+{{else}}{{range .Specs}}<article class="spec">
+<h2><span class="spec-id">{{.ID}}</span> {{.Title}}</h2>
+<p class="meta"><span class="slug">{{.Slug}}</span> <span class="muted">· {{.Source}}</span></p>
+<ul class="artifacts">{{range .Docs}}<li><span class="badge badge-{{.Type}}">{{.Type}}</span> <a href="{{.Href}}">{{.Title}}</a> <span class="path">{{.Path}}</span></li>
+{{end}}</ul>
+</article>
+{{end}}{{end}}
+</main>
+</div>{{end}}

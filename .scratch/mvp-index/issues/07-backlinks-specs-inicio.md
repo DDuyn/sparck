@@ -6,8 +6,8 @@
 
 **Status:** ready-for-agent
 
-- [ ] Enlaces relativos entre `.md` registrados al indexar; se actualizan al reindexar y al borrar.
-- [ ] Panel de backlinks en la vista de Documento.
-- [ ] Página de specs agrupadas por id con enlaces a cada artefacto (fachada `Specs`).
-- [ ] Página de inicio con Fuentes, contadores por Tipo y recientes.
-- [ ] Tests de integración (fachada) para enlaces/backlinks y specs; tests HTTP para las páginas.
+- [x] Enlaces relativos entre `.md` registrados al indexar; se actualizan al reindexar y al borrar.
+- [x] Panel de backlinks en la vista de Documento.
+- [x] Página de specs agrupadas por id con enlaces a cada artefacto (fachada `Specs`).
+- [x] Página de inicio con Fuentes, contadores por Tipo y recientes.
+- [x] Tests de integración (fachada) para enlaces/backlinks y specs; tests HTTP para las páginas.

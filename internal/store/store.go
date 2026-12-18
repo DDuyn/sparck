@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -128,8 +129,8 @@ func (s *Store) Indexed(ctx context.Context) (map[model.DocKey]model.Indexed, er
 }
 
 // List devuelve todos los Documentos indexados sin su contenido ni Fragmentos
-// (Source, Path, Type, Title, SpecID y SpecSlug), para construir el árbol de
-// navegación.
+// (Source, Path, Type, Title, SpecID, SpecSlug y ModTime), para construir las
+// vistas de navegación.
 func (s *Store) List(ctx context.Context) ([]model.Document, error) {
 	rows, err := s.db.QueryContext(ctx, query("list_documents"))
 	if err != nil {
@@ -139,9 +140,11 @@ func (s *Store) List(ctx context.Context) ([]model.Document, error) {
 	var out []model.Document
 	for rows.Next() {
 		var d model.Document
-		if err := rows.Scan(&d.Source, &d.Path, &d.Type, &d.Title, &d.SpecID, &d.SpecSlug); err != nil {
+		var mtime int64
+		if err := rows.Scan(&d.Source, &d.Path, &d.Type, &d.Title, &d.SpecID, &d.SpecSlug, &mtime); err != nil {
 			return nil, err
 		}
+		d.ModTime = time.Unix(mtime, 0)
 		out = append(out, d)
 	}
 	return out, rows.Err()
@@ -166,6 +169,25 @@ func (s *Store) Get(ctx context.Context, k model.DocKey) (model.Document, error)
 	return d, nil
 }
 
+// Backlinks devuelve los Documentos de la misma Fuente que enlazan al de la
+// clave k, por ruta.
+func (s *Store) Backlinks(ctx context.Context, k model.DocKey) ([]model.DocRef, error) {
+	rows, err := s.db.QueryContext(ctx, query("backlinks"), k.Source, k.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.DocRef
+	for rows.Next() {
+		var r model.DocRef
+		if err := rows.Scan(&r.Source, &r.Path, &r.Type, &r.Title); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // Batch agrupa escrituras en una única transacción atómica.
 type Batch struct {
 	tx *sql.Tx
@@ -180,8 +202,8 @@ func (s *Store) Begin(ctx context.Context) (*Batch, error) {
 	return &Batch{tx: tx}, nil
 }
 
-// Replace inserta el Documento y sus Fragmentos, o sustituye todo lo que tenía
-// la misma Fuente y ruta.
+// Replace inserta el Documento con sus Fragmentos y enlaces, o sustituye todo lo
+// que tenía la misma Fuente y ruta.
 func (b *Batch) Replace(ctx context.Context, d model.Document) error {
 	fm := []byte("{}")
 	if d.Frontmatter != nil {
@@ -190,14 +212,21 @@ func (b *Batch) Replace(ctx context.Context, d model.Document) error {
 			return fmt.Errorf("store: frontmatter of %s: %w", d.Path, err)
 		}
 	}
-	if _, err := b.tx.ExecContext(ctx, query("delete_chunks"), d.Source, d.Path); err != nil {
-		return err
+	for _, q := range []string{"delete_chunks", "delete_links"} {
+		if _, err := b.tx.ExecContext(ctx, query(q), d.Source, d.Path); err != nil {
+			return err
+		}
 	}
 	var id int64
 	err := b.tx.QueryRowContext(ctx, query("upsert_document"),
-		d.Source, d.Path, d.Content, d.Hash, d.Type, d.Title, d.SpecID, d.SpecSlug, string(fm)).Scan(&id)
+		d.Source, d.Path, d.Content, d.Hash, d.Type, d.Title, d.SpecID, d.SpecSlug, string(fm), d.ModTime.Unix()).Scan(&id)
 	if err != nil {
 		return err
+	}
+	for _, target := range d.Links {
+		if _, err := b.tx.ExecContext(ctx, query("insert_link"), id, target); err != nil {
+			return err
+		}
 	}
 	stmt, err := b.tx.PrepareContext(ctx, query("insert_chunk"))
 	if err != nil {
@@ -212,10 +241,12 @@ func (b *Batch) Replace(ctx context.Context, d model.Document) error {
 	return nil
 }
 
-// Delete elimina el Documento y sus Fragmentos del índice.
+// Delete elimina el Documento, sus Fragmentos y sus enlaces del índice.
 func (b *Batch) Delete(ctx context.Context, k model.DocKey) error {
-	if _, err := b.tx.ExecContext(ctx, query("delete_chunks"), k.Source, k.Path); err != nil {
-		return err
+	for _, q := range []string{"delete_chunks", "delete_links"} {
+		if _, err := b.tx.ExecContext(ctx, query(q), k.Source, k.Path); err != nil {
+			return err
+		}
 	}
 	_, err := b.tx.ExecContext(ctx, query("delete_document"), k.Source, k.Path)
 	return err
