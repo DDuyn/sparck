@@ -66,6 +66,7 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 - Toda vista tiene su URL y funciona al recargar o compartir. Con la cabecera `HX-Request` se devuelve solo el fragmento de página.
 - Un Documento inexistente o una ruta desconocida dan `404` con un mensaje claro; otros métodos distintos de GET/HEAD, `405`; un fallo interno, `500` sin detalles.
 - El HTML crudo del Markdown no se sirve.
+- **Protección frente a otras webs**: una petición con `Host` distinto de `server.addr` (o de `localhost`/`127.0.0.1`/`[::1]` con el mismo puerto) recibe `403` (DNS rebinding). Una petición que no es `GET`/`HEAD`/`OPTIONS` exige `Origin` (o, si falta, `Referer`) propio; sin él, o con uno ajeno, `403` (CSRF).
 - Atajos: `/` o `Ctrl/Cmd+K` enfocan la búsqueda y `Esc` la suelta. Modo claro y oscuro.
 
 ### Búsqueda

@@ -130,6 +130,7 @@ La web no es una SPA. Cada ruta devuelve HTML renderizado en el servidor con `ht
 - Si la petición trae la cabecera `HX-Request`, se devuelve solo el fragmento de página. Si no, la página completa. Así toda vista tiene URL propia y funciona al recargar o compartir: es mejora progresiva sobre hipermedia [13].
 - El indicador de estado se refresca solo, con sondeo de htmx cada 4 s.
 - Plantillas, CSS y JS van incrustados con `go:embed`: no hay build de Node.
+- Un middleware (`internal/web/protect.go`) envuelve todas las rutas. Rechaza con `403` cualquier `Host` que no sea `server.addr` (ni sus alias de bucle local con el mismo puerto), contra el DNS rebinding, y cualquier petición que modifica (no `GET`/`HEAD`/`OPTIONS`) sin `Origin` o `Referer` propio, contra el CSRF. `web.New` recibe por eso la dirección en la que escucha el servidor.
 
 ## 4. Flujos
 

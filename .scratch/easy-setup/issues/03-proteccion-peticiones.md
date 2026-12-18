@@ -4,10 +4,10 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Middleware en `internal/web` aplicado a todas las rutas.
-- [ ] `Host` distinto de la dirección configurada (o de `localhost`/`127.0.0.1` con el mismo puerto) → `403`.
-- [ ] Petición que modifica sin `Origin`/`Referer`, o con uno ajeno → `403`; con el propio → pasa.
-- [ ] Tests HTTP con `httptest`: `GET` normal pasa; `POST` con `Origin` ajeno, sin `Origin` y con `Host` ajeno se rechazan; `POST` con el `Origin` propio pasa.
-- [ ] Documentado en `PRODUCT.md` (contrato web) y en `docs/ARCHITECTURE.md`.
+- [x] Middleware en `internal/web` aplicado a todas las rutas.
+- [x] `Host` distinto de la dirección configurada (o de `localhost`/`127.0.0.1` con el mismo puerto) → `403`.
+- [x] Petición que modifica sin `Origin`/`Referer`, o con uno ajeno → `403`; con el propio → pasa.
+- [x] Tests HTTP con `httptest`: `GET` normal pasa; `POST` con `Origin` ajeno, sin `Origin` y con `Host` ajeno se rechazan; `POST` con el `Origin` propio pasa.
+- [x] Documentado en `PRODUCT.md` (contrato web) y en `docs/ARCHITECTURE.md`.
