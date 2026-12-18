@@ -1,0 +1,12 @@
+#!/bin/sh
+# Antes de cada push ejecuta las mismas comprobaciones que el CI; si alguna
+# falla, el push se cancela y no llega código roto a main.
+# Se activa una vez por clon con: git config core.hooksPath .githooks
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+if ! "$root/scripts/check.sh"; then
+	echo
+	echo "pre-push: checks failed, push aborted. Fix them and push again."
+	exit 1
+fi

@@ -99,9 +99,11 @@ En la web, `/` o `Ctrl/Cmd+K` llevan a la búsqueda. Los resultados se actualiza
 ## Desarrollo
 
 ```sh
-go test ./...   # toda la suite
-go vet ./...
+scripts/check.sh                         # gofmt, go vet y go test -race: lo mismo que el CI
+git config core.hooksPath .githooks      # una vez por clon: activa el hook pre-push
 ```
+
+El hook `pre-push` ejecuta `scripts/check.sh` antes de cada push y lo cancela si algo falla, para que no llegue código roto a `main`. El CI de GitHub Actions (`.github/workflows/ci.yml`) repite esas comprobaciones en cada push a `main` y en cada pull request, y compila el binario sin cgo para Linux, macOS y Windows (amd64 y arm64).
 
 - Arquitectura: [docs/adr/](docs/adr/). La fachada `library` compone los módulos de `internal/`; la orquestación vive en `internal/indexer` (escritura) e `internal/retrieval` (búsqueda).
 - Plan y modelo de datos: [docs/PLAN.md](docs/PLAN.md).
