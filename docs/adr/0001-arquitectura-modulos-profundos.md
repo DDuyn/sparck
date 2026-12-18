@@ -1,6 +1,6 @@
 # ADR 0001: Arquitectura en módulos profundos, SQL embebido y política de tests
 
-Estado: aceptado. Completado y corregido por el [ADR 0002](0002-orquestacion-en-indexer-y-retrieval.md): orquestación en `indexer` y `retrieval`, `embed` renombrado a `embedding`, `cmd/` puede importar `internal/web`.
+Estado: aceptado. Completado y corregido por el [ADR 0002](0002-orquestacion-en-indexer-y-retrieval.md): orquestación en `indexer` y `retrieval`, `embed` renombrado a `embedding`, `cmd/` puede importar `internal/web`. La fachada se mueve a `internal/library` en el [ADR 0003](0003-aplicacion-no-libreria.md).
 
 ## Contexto
 

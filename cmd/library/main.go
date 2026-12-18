@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DDuyn-ENC/library"
+	"github.com/DDuyn-ENC/library/internal/library"
 	"github.com/DDuyn-ENC/library/internal/web"
 )
 

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/DDuyn-ENC/library"
+	"github.com/DDuyn-ENC/library/internal/library"
 )
 
 func TestDefaultClassificationAssignsTypeAndSpecID(t *testing.T) {

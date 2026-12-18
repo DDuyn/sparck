@@ -1,5 +1,6 @@
-// Package library es la fachada pública: abre un índice, indexa Fuentes de
-// Markdown y busca sobre ellas. La CLI y la web solo usan este paquete.
+// Package library es la fachada de la aplicación y su raíz de composición:
+// abre un índice, indexa Fuentes de Markdown y busca sobre ellas. La CLI y la
+// web solo usan este paquete (ver docs/adr/0003-aplicacion-no-libreria.md).
 package library
 
 import (

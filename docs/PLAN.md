@@ -47,10 +47,10 @@ chat:                # iteración 2
 
 ## Estructura
 
-Ver `docs/adr/0001-arquitectura-modulos-profundos.md` (reglas de dependencia, acceso a SQL, política de tests) y `docs/adr/0002-orquestacion-en-indexer-y-retrieval.md` (la fachada como raíz de composición, orquestación en `indexer` y `retrieval`, idioma del código).
+Ver `docs/adr/0001-arquitectura-modulos-profundos.md` (reglas de dependencia, acceso a SQL, política de tests) `docs/adr/0002-orquestacion-en-indexer-y-retrieval.md` (la fachada como raíz de composición, orquestación en `indexer` y `retrieval`, idioma del código) y `docs/adr/0003-aplicacion-no-libreria.md` (la fachada vive en `internal/library`).
 
 ```
-library.go (raíz)              # fachada pública y raíz de composición: Open, Index, Search, Doc, Tree, Specs, Overview, Status, Watch
+internal/library/              # fachada y raíz de composición: Open, Index, Search, Doc, Tree, Specs, Overview, Status, Watch
 cmd/library/main.go            # CLI fina: flags + llamadas a la fachada; monta internal/web
 internal/model/                # tipos de dominio puros (Document, Chunk, DocType, Filters); no depende de nadie
 internal/config/               # carga + validación yaml, defaults

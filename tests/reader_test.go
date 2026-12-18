@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DDuyn-ENC/library"
+	"github.com/DDuyn-ENC/library/internal/library"
 )
 
 // dumpTree pinta el árbol con una línea por nodo, sangrada por nivel.

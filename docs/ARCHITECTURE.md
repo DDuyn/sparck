@@ -1,6 +1,6 @@
 # Arquitectura
 
-Documento técnico de Library: cómo está construida, qué patrones usa y por qué, y en qué fuentes se apoya cada decisión. Las decisiones vinculantes están en los ADR ([0001](adr/0001-arquitectura-modulos-profundos.md), [0002](adr/0002-orquestacion-en-indexer-y-retrieval.md)); el vocabulario, en el [glosario](../GLOSSARY.md); los contratos de producto, en [PRODUCT.md](../PRODUCT.md). Las referencias numeradas [n] están al final.
+Documento técnico de Library: cómo está construida, qué patrones usa y por qué, y en qué fuentes se apoya cada decisión. Las decisiones vinculantes están en los ADR ([0001](adr/0001-arquitectura-modulos-profundos.md), [0002](adr/0002-orquestacion-en-indexer-y-retrieval.md), [0003](adr/0003-aplicacion-no-libreria.md)); el vocabulario, en el [glosario](../GLOSSARY.md); los contratos de producto, en [PRODUCT.md](../PRODUCT.md). Las referencias numeradas [n] están al final.
 
 ## 1. Visión general
 
@@ -27,12 +27,12 @@ Tres flujos de trabajo:
 
 ## 2. Estructura del código
 
-El proyecto sigue la disposición estándar de un módulo Go con un comando y paquetes internos [1]: el paquete raíz es la API pública, `cmd/library` es el ejecutable, e `internal/` contiene lo que ningún otro módulo puede importar (el compilador lo impide) [2].
+Library es una aplicación, no una librería (ADR 0003). Por eso sigue la disposición estándar de Go para un módulo que solo ofrece comandos [1]: `cmd/library` es el ejecutable y todo lo demás vive en `internal/`, que ningún otro módulo puede importar (el compilador lo impide) [2]. El módulo no exporta ningún paquete importable.
 
 ```
-library (raíz)        fachada pública y raíz de composición
 cmd/library           CLI: flags → fachada; monta la web
 internal/
+  library             fachada de la aplicación y raíz de composición
   web                 HTTP + html/template + htmx; solo conoce la fachada
   indexer             orquesta la escritura: Indexer y EmbedQueue
   retrieval           orquesta la búsqueda híbrida
@@ -52,7 +52,7 @@ internal/
 
 ```mermaid
 flowchart TD
-    cmd[cmd/library] --> lib[library<br/>fachada]
+    cmd[cmd/library] --> lib[internal/library<br/>fachada]
     cmd --> web
     web --> lib
     lib --> indexer & retrieval & store & embedding & config & classify & tree & render

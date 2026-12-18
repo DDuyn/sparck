@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DDuyn-ENC/library"
+	"github.com/DDuyn-ENC/library/internal/library"
 )
 
 // openBasic abre una biblioteca sobre testdata/basic con índice temporal.

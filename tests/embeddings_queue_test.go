@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DDuyn-ENC/library"
+	"github.com/DDuyn-ENC/library/internal/library"
 )
 
 func TestIndexingAndSearchingDoNotWaitForEmbeddings(t *testing.T) {

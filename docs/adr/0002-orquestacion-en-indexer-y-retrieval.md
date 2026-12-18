@@ -1,6 +1,6 @@
 # ADR 0002: La orquestación sale de la fachada; código en inglés
 
-Estado: aceptado. Completa y corrige el [ADR 0001](0001-arquitectura-modulos-profundos.md).
+Estado: aceptado. Completa y corrige el [ADR 0001](0001-arquitectura-modulos-profundos.md). La fachada se mueve del paquete raíz a `internal/library` en el [ADR 0003](0003-aplicacion-no-libreria.md).
 
 ## Contexto
 

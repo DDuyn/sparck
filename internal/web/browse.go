@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/DDuyn-ENC/library"
+	"github.com/DDuyn-ENC/library/internal/library"
 )
 
 // docLink es un Documento listo para enlazar.
