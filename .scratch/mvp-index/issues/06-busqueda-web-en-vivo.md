@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] Barra de búsqueda global con atajos `/` y `Ctrl+K`.
-- [ ] Resultados en vivo vía htmx con debounce (~250 ms).
-- [ ] Resultados muestran badge de Tipo, título, breadcrumb y snippet resaltado.
-- [ ] Filtros por Fuente, Tipo e id de spec.
-- [ ] Pulsar un resultado abre el Documento en el ancla del Fragmento.
-- [ ] Ruta de búsqueda deep-linkable (consulta y filtros en la URL); funciona al recargar.
-- [ ] Mensaje claro cuando no hay resultados.
-- [ ] Tests HTTP: página completa vs parcial, resultados, filtros, enlaces con ancla.
+- [x] Barra de búsqueda global con atajos `/` y `Ctrl+K`.
+- [x] Resultados en vivo vía htmx con debounce (~250 ms).
+- [x] Resultados muestran badge de Tipo, título, breadcrumb y snippet resaltado.
+- [x] Filtros por Fuente, Tipo e id de spec.
+- [x] Pulsar un resultado abre el Documento en el ancla del Fragmento.
+- [x] Ruta de búsqueda deep-linkable (consulta y filtros en la URL); funciona al recargar.
+- [x] Mensaje claro cuando no hay resultados.
+- [x] Tests HTTP: página completa vs parcial, resultados, filtros, enlaces con ancla.

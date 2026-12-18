@@ -42,8 +42,69 @@ a:hover { text-decoration: underline; }
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
+.topbar { gap: 16px; }
 .brand { font-weight: 600; font-size: 18px; color: var(--fg); }
 .brand:hover { text-decoration: none; }
+
+/* --- Búsqueda --- */
+#searchform { position: relative; flex: 1; max-width: 760px; display: flex; gap: 8px; align-items: center; }
+#q {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-soft);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+}
+#q:focus { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--bg); }
+.filters summary {
+  cursor: pointer;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  list-style: none;
+  user-select: none;
+}
+.filters summary::-webkit-details-marker { display: none; }
+.filters[open] summary { background: var(--accent-soft); border-color: var(--accent); }
+.filters-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  min-width: 240px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(31, 35, 40, .15);
+  font-size: 14px;
+}
+.filters-panel label { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; }
+.filters-panel select, .filters-panel input {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.results .prompt, .results .empty, .results .count { color: var(--muted); }
+.result { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.result h2 { margin: 0 0 4px; font-size: 18px; }
+.result .meta { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.result .path { font-family: var(--mono); }
+.result .breadcrumb { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.result .snippet { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+mark { background: #fff1a8; color: inherit; border-radius: 2px; padding: 0 1px; }
+kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--bg-soft); font: 12px var(--mono); }
 
 /* --- Layout de tres zonas: árbol | contenido | TOC --- */
 .layout {

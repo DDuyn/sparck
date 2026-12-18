@@ -63,10 +63,53 @@
     });
   }
 
+  // --- Salto a la sección: htmx no resuelve anclas con letras no ASCII --------
+  function scrollToHash() {
+    if (!location.hash) return;
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (el) el.scrollIntoView();
+  }
+
+  // --- Búsqueda: al volver atrás, la caja refleja la URL --------------------------
+  // htmx restaura una instantánea del DOM, y esta no incluye lo que el usuario
+  // escribió (solo el valor con el que se pintó la página).
+  function syncSearchBox() {
+    var form = document.getElementById("searchform");
+    if (!form || location.pathname !== "/search") return;
+    var params = new URLSearchParams(location.search);
+    ["q", "source", "type", "spec"].forEach(function (name) {
+      if (form.elements[name]) form.elements[name].value = params.get(name) || "";
+    });
+    var filters = form.querySelector("details.filters");
+    if (filters) filters.open = params.has("source") || params.has("type") || params.has("spec");
+  }
+
+  // --- Atajos: "/" y Ctrl/Cmd+K enfocan la búsqueda; Esc la suelta -----------
+  document.addEventListener("keydown", function (e) {
+    var q = document.getElementById("q");
+    if (!q) return;
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    var slash = e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey;
+    var ctrlK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";
+    if (slash || ctrlK) {
+      e.preventDefault();
+      q.focus();
+      q.select();
+    } else if (e.key === "Escape" && document.activeElement === q) {
+      q.blur();
+    }
+  });
+
   document.addEventListener("DOMContentLoaded", function () {
     window.htmx.onLoad(enhance); // se ejecuta en la carga inicial y tras cada swap
     syncTree();
   });
-  document.addEventListener("htmx:afterSettle", syncTree);
-  document.addEventListener("htmx:historyRestore", syncTree);
+  document.addEventListener("htmx:afterSettle", function () {
+    syncTree();
+    scrollToHash();
+  });
+  document.addEventListener("htmx:historyRestore", function () {
+    syncTree();
+    syncSearchBox();
+  });
 })();

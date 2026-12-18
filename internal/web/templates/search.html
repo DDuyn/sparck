@@ -1,0 +1,16 @@
+{{define "title"}}{{if .Query.Q}}{{.Query.Q}} · Búsqueda · Library{{else}}Búsqueda · Library{{end}}{{end}}
+
+{{define "page"}}<div id="page" class="page page-single">
+<main id="content" class="results">
+{{if not .Query.Q}}<p class="prompt">Escribe en la barra de búsqueda para buscar en la biblioteca. Atajos: <kbd>/</kbd> o <kbd>Ctrl</kbd>+<kbd>K</kbd>.</p>
+{{else if not .Results}}<p class="empty">No hay resultados para «{{.Query.Q}}».{{if .Query.HasFilters}} Prueba a quitar los filtros.{{end}}</p>
+{{else}}<p class="count">{{if gt .Total (len .Results)}}Mostrando los {{len .Results}} primeros de {{.Total}} documentos para «{{.Query.Q}}». Afina la búsqueda o usa los filtros.{{else}}{{.Total}} documento{{if ne .Total 1}}s{{end}} para «{{.Query.Q}}».{{end}}</p>
+{{range .Results}}<article class="result">
+<h2><a href="{{.Href}}">{{.Title}}</a></h2>
+<p class="meta"><span class="badge badge-{{.Type}}">{{.Type}}</span> <span class="source">{{.Source}}</span> <span class="path">{{.Path}}</span>{{if .SpecID}} <span class="spec">spec {{.SpecID}}</span>{{end}}</p>
+{{if .Breadcrumb}}<p class="breadcrumb">{{.Breadcrumb}}</p>{{end}}
+{{with .Snippet}}<p class="snippet">{{range .}}{{if .Match}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</p>{{end}}
+</article>
+{{end}}{{end}}
+</main>
+</div>{{end}}

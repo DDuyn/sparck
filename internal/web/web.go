@@ -16,6 +16,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -29,6 +30,7 @@ var assets embed.FS
 type Library interface {
 	Tree(ctx context.Context) ([]*library.TreeNode, error)
 	Doc(ctx context.Context, source, relPath string) (library.Document, error)
+	Search(ctx context.Context, query string, filters ...library.Filter) ([]library.Result, error)
 }
 
 func init() {
@@ -46,7 +48,7 @@ type server struct {
 // New construye el manejador HTTP de la web sobre lib.
 func New(lib Library) (http.Handler, error) {
 	s := &server{lib: lib, pages: map[string]*template.Template{}}
-	for _, page := range []string{"doc", "home", "notfound", "error"} {
+	for _, page := range []string{"doc", "home", "search", "notfound", "error"} {
 		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
@@ -61,6 +63,7 @@ func New(lib Library) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /doc/{source}/{path...}", s.doc)
+	mux.HandleFunc("GET /search", s.search)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 	mux.HandleFunc("/", s.notFound) // cualquier otra ruta
 	return mux, nil
@@ -81,6 +84,12 @@ func noListing(next http.Handler) http.Handler {
 type pageData struct {
 	ShowTree bool
 	Tree     []*treeView
+	Sources  []string // Fuentes y Tipos disponibles, para los filtros de la barra de búsqueda
+	Types    []string
+
+	Query   searchQuery
+	Results []resultView
+	Total   int // resultados totales; Results puede tener menos (ver maxResults)
 
 	Doc         *library.Document
 	HTML        template.HTML // Doc.HTML: lo genera el renderizador sin HTML crudo del Markdown
@@ -142,6 +151,23 @@ func (s *server) withTree(r *http.Request, data *pageData, activeSource, activeP
 	}
 	data.ShowTree = true
 	data.Tree, _ = buildTreeView(nodes, activeSource, activePath)
+	data.Sources, data.Types = facets(nodes)
+}
+
+// facets devuelve las Fuentes y los Tipos presentes en el árbol, sin repetir y
+// en el orden en que aparecen.
+func facets(nodes []*library.TreeNode) (sources, types []string) {
+	seen := map[string]bool{}
+	for _, src := range nodes {
+		sources = append(sources, src.Name)
+		for _, typ := range src.Children {
+			if !seen[typ.Name] {
+				seen[typ.Name] = true
+				types = append(types, typ.Name)
+			}
+		}
+	}
+	return sources, types
 }
 
 func (s *server) home(w http.ResponseWriter, r *http.Request) {
@@ -169,6 +195,104 @@ func (s *server) doc(w http.ResponseWriter, r *http.Request) {
 	}
 	s.withTree(r, data, d.Source, d.Path)
 	s.render(w, r, http.StatusOK, "doc", data)
+}
+
+// maxResults es el nº máximo de resultados que se pintan: una búsqueda muy
+// amplia no debe devolver cientos de KB de HTML mientras se escribe.
+const maxResults = 50
+
+// searchQuery es la consulta de búsqueda tal como viene en la URL.
+type searchQuery struct {
+	Q, Source, Type, Spec string
+}
+
+func parseSearchQuery(r *http.Request) searchQuery {
+	v := r.URL.Query()
+	trim := func(k string) string { return strings.TrimSpace(v.Get(k)) }
+	return searchQuery{Q: trim("q"), Source: trim("source"), Type: trim("type"), Spec: trim("spec")}
+}
+
+// HasFilters indica si hay algún filtro activo.
+func (q searchQuery) HasFilters() bool { return q.Source != "" || q.Type != "" || q.Spec != "" }
+
+func (q searchQuery) filters() []library.Filter {
+	var fs []library.Filter
+	if q.Source != "" {
+		fs = append(fs, library.Source(q.Source))
+	}
+	if q.Type != "" {
+		fs = append(fs, library.OfType(q.Type))
+	}
+	if q.Spec != "" {
+		fs = append(fs, library.Spec(q.Spec))
+	}
+	return fs
+}
+
+// URL es la dirección canónica de la búsqueda: sin parámetros vacíos.
+func (q searchQuery) URL() string {
+	v := url.Values{}
+	for k, val := range map[string]string{"q": q.Q, "source": q.Source, "type": q.Type, "spec": q.Spec} {
+		if val != "" {
+			v.Set(k, val)
+		}
+	}
+	if len(v) == 0 {
+		return "/search"
+	}
+	return "/search?" + v.Encode()
+}
+
+// resultView es un resultado de búsqueda listo para pintar.
+type resultView struct {
+	Title      string
+	Type       string
+	Source     string
+	Path       string
+	SpecID     string
+	Breadcrumb string
+	Href       string // el documento, con el ancla de la sección que coincide
+	Snippet    []library.Span
+}
+
+func (s *server) search(w http.ResponseWriter, r *http.Request) {
+	q := parseSearchQuery(r)
+	data := &pageData{Query: q}
+	if q.Q != "" {
+		hits, err := s.lib.Search(r.Context(), q.Q, q.filters()...)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		data.Total = len(hits)
+		if len(hits) > maxResults {
+			hits = hits[:maxResults]
+		}
+		for _, h := range hits {
+			data.Results = append(data.Results, resultView{
+				Title:      h.Title,
+				Type:       h.Type,
+				Source:     h.Source,
+				Path:       h.Path,
+				SpecID:     h.SpecID,
+				Breadcrumb: h.Breadcrumb,
+				Href:       library.DocRoute(h.Source, h.Path) + (&url.URL{Fragment: h.Anchor}).String(),
+				Snippet:    h.Snippet,
+			})
+		}
+	}
+	s.withTree(r, data, "", "")
+	if isPartial(r) {
+		// La URL de cada búsqueda la fija el servidor: la primera desde otra
+		// página añade una entrada al historial y las siguientes la reemplazan,
+		// para que el botón atrás no recorra cada tecla pulsada.
+		if cur, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && cur.Path == "/search" {
+			w.Header().Set("HX-Replace-Url", q.URL())
+		} else {
+			w.Header().Set("HX-Push-Url", q.URL())
+		}
+	}
+	s.render(w, r, http.StatusOK, "search", data)
 }
 
 // notFound atiende cualquier ruta que no es de la app. Como el servidor es de solo

@@ -14,7 +14,20 @@
 </head>
 {{/* Los enlaces del cuerpo navegan con htmx: reemplazan solo #page y actualizan la URL. Sin JavaScript son enlaces normales. */ -}}
 <body hx-boost="true" hx-target="#page" hx-swap="outerHTML">
-<header class="topbar"><a class="brand" href="/">Library</a></header>
+<header class="topbar">
+<a class="brand" href="/">Library</a>
+{{/* Búsqueda en vivo: htmx lanza la petición 250 ms después de la última tecla (o al cambiar un filtro / pulsar Enter) y cancela la anterior. Sin JavaScript es un formulario GET normal. */ -}}
+<form id="searchform" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input changed delay:250ms, submit" hx-target="#page" hx-swap="outerHTML" hx-sync="this:replace">
+<input id="q" type="search" name="q" value="{{.Query.Q}}" placeholder="Buscar en la biblioteca  ( / )" autocomplete="off" aria-label="Buscar">
+{{if .Sources}}<details class="filters"{{if .Query.HasFilters}} open{{end}}><summary>Filtros</summary>
+<div class="filters-panel">
+<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Query.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Tipo <select name="type"><option value="">Todos</option>{{range .Types}}<option value="{{.}}"{{if eq . $.Query.Type}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Spec <input name="spec" value="{{.Query.Spec}}" placeholder="001" autocomplete="off"></label>
+</div>
+</details>{{end}}
+</form>
+</header>
 <div class="layout">
 <aside id="tree" aria-label="Documentos">{{if .ShowTree}}{{template "tree" .}}{{end}}</aside>
 {{template "page" .}}
