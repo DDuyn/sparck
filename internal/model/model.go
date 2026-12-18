@@ -90,10 +90,28 @@ type Hit struct {
 }
 
 // ChunkHit es un Fragmento encontrado por el índice, antes de agrupar por
-// Documento. RawSnippet lleva las marcas MatchStart/MatchEnd.
+// Documento. RawSnippet lleva las marcas MatchStart/MatchEnd (si hay
+// coincidencias de texto; un resultado semántico trae el arranque del
+// Fragmento sin marcas).
 type ChunkHit struct {
+	ChunkID    int64
 	Hit        Hit
 	RawSnippet string
+}
+
+// ChunkVector es el embedding de un Fragmento.
+type ChunkVector struct {
+	ChunkID int64
+	Vector  []float32
+}
+
+// PendingChunk es un Fragmento que aún no tiene embedding, con lo necesario
+// para construir el texto que se embebe.
+type PendingChunk struct {
+	ID         int64
+	Title      string // título del Documento
+	Breadcrumb string
+	Content    string
 }
 
 // DocRoute es la ruta de la app que muestra un Documento: /doc/<Fuente>/<ruta>,

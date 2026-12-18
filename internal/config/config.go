@@ -20,6 +20,15 @@ type Config struct {
 	// Classify son las reglas de Clasificación, en orden (gana la primera que
 	// encaja). Vacío = reglas por defecto.
 	Classify []ClassifyRule `yaml:"classify"`
+	// Embeddings configura la búsqueda semántica (opcional).
+	Embeddings EmbeddingsConfig `yaml:"embeddings"`
+}
+
+// EmbeddingsConfig configura el Proveedor de embeddings.
+type EmbeddingsConfig struct {
+	Provider  string `yaml:"provider"`   // "none" (por defecto) desactiva la semántica
+	Model     string `yaml:"model"`      // modelo del Proveedor
+	BatchSize int    `yaml:"batch_size"` // Fragmentos por petición al Proveedor
 }
 
 // ClassifyRule asigna un Tipo a las rutas que casan con un glob.
@@ -49,6 +58,9 @@ type SourceConfig struct {
 const (
 	defaultAddr      = "127.0.0.1:7777"
 	defaultIndexPath = ".library/index.db"
+
+	defaultEmbeddingsProvider = "none"
+	defaultBatchSize          = 32
 )
 
 var (
@@ -94,6 +106,12 @@ func (c Config) WithDefaults() Config {
 	if c.Index.Path == "" {
 		c.Index.Path = defaultIndexPath
 	}
+	if c.Embeddings.Provider == "" {
+		c.Embeddings.Provider = defaultEmbeddingsProvider
+	}
+	if c.Embeddings.BatchSize == 0 {
+		c.Embeddings.BatchSize = defaultBatchSize
+	}
 	srcs := make([]SourceConfig, len(c.Sources))
 	for i, s := range c.Sources {
 		if len(s.Include) == 0 {
@@ -123,6 +141,9 @@ func mergeUnique(base, extra []string) []string {
 
 // Validate comprueba que la configuración es utilizable.
 func (c Config) Validate() error {
+	if c.Embeddings.BatchSize < 0 {
+		return fmt.Errorf("config: embeddings.batch_size must not be negative, got %d", c.Embeddings.BatchSize)
+	}
 	if len(c.Sources) == 0 {
 		return errors.New("config: at least one source is required")
 	}

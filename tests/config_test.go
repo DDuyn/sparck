@@ -104,3 +104,59 @@ func TestLoadConfigDefaultIndexPathLivesNextToTheConfigFile(t *testing.T) {
 		t.Fatalf("index path = %q, want %q", cfg.Index.Path, want)
 	}
 }
+
+func TestLoadConfigReadsEmbeddingsAndAppliesDefaults(t *testing.T) {
+	dir := t.TempDir()
+	write := func(yaml string) library.Config {
+		t.Helper()
+		p := filepath.Join(dir, "library.yaml")
+		if err := os.WriteFile(p, []byte("sources:\n  - name: a\n    path: .\n"+yaml), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := library.LoadConfig(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+
+	def := write("")
+	if def.Embeddings.Provider != "none" || def.Embeddings.BatchSize != 32 {
+		t.Errorf("por defecto: %+v, want provider none y lote 32", def.Embeddings)
+	}
+
+	cfg := write("embeddings:\n  provider: none\n  model: nomic-embed-text\n  batch_size: 8\n")
+	if cfg.Embeddings.Model != "nomic-embed-text" || cfg.Embeddings.BatchSize != 8 {
+		t.Errorf("embeddings = %+v", cfg.Embeddings)
+	}
+}
+
+func TestOpenRejectsInvalidEmbeddingsConfig(t *testing.T) {
+	src, _ := filepath.Abs(filepath.Join("testdata", "basic"))
+	base := func(e library.EmbeddingsConfig) library.Config {
+		return library.Config{
+			Index:      library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+			Sources:    []library.SourceConfig{{Name: "a", Path: src}},
+			Embeddings: e,
+		}
+	}
+	cases := map[string]struct {
+		cfg     library.EmbeddingsConfig
+		wantMsg string
+	}{
+		"proveedor desconocido": {library.EmbeddingsConfig{Provider: "nope"}, "provider"},
+		"lote negativo":         {library.EmbeddingsConfig{BatchSize: -1}, "batch_size"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			lib, err := library.Open(base(tc.cfg))
+			if err == nil {
+				lib.Close()
+				t.Fatal("Open devolvió nil, quería error")
+			}
+			if !strings.Contains(err.Error(), tc.wantMsg) {
+				t.Errorf("error = %q, debería mencionar %q", err, tc.wantMsg)
+			}
+		})
+	}
+}

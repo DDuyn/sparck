@@ -38,7 +38,7 @@ func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path)
+	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		return nil, err
 	}
@@ -51,6 +51,17 @@ func Open(path string) (*Store, error) {
 
 // Close libera el índice.
 func (s *Store) Close() error { return s.db.Close() }
+
+// dsn convierte la ruta del índice en la cadena de conexión. Dos ajustes por
+// conexión, porque mientras se indexa un trabajador en segundo plano escribe
+// embeddings y la web busca a la vez:
+//   - journal_mode=WAL: los lectores no esperan a quien escribe.
+//   - busy_timeout: dos escritores a la vez esperan turno en lugar de fallar con
+//     "database is locked".
+func dsn(path string) string {
+	escaped := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
+	return "file:" + escaped + "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
+}
 
 // migrate aplica en orden las migraciones con número mayor que
 // PRAGMA user_version, cada una en su propia transacción.
@@ -165,9 +176,7 @@ func (s *Store) Get(ctx context.Context, k model.DocKey) (model.Document, error)
 	if err != nil {
 		return model.Document{}, err
 	}
-	if err := json.Unmarshal([]byte(fm), &d.Frontmatter); err != nil || d.Frontmatter == nil {
-		d.Frontmatter = map[string]any{}
-	}
+	d.Frontmatter = decodeFrontmatter(fm)
 	return d, nil
 }
 
@@ -281,13 +290,11 @@ func (s *Store) SearchChunks(ctx context.Context, text string, f model.Filters) 
 		var ch model.ChunkHit
 		var fm string
 		h := &ch.Hit
-		if err := rows.Scan(&h.Source, &h.Path, &h.Type, &h.Title, &h.SpecID, &h.SpecSlug, &fm,
+		if err := rows.Scan(&ch.ChunkID, &h.Source, &h.Path, &h.Type, &h.Title, &h.SpecID, &h.SpecSlug, &fm,
 			&h.Breadcrumb, &h.Anchor, &h.Score, &ch.RawSnippet); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal([]byte(fm), &h.Frontmatter); err != nil || h.Frontmatter == nil {
-			h.Frontmatter = map[string]any{}
-		}
+		h.Frontmatter = decodeFrontmatter(fm)
 		out = append(out, ch)
 	}
 	return out, rows.Err()
@@ -310,4 +317,14 @@ func unixOrZero(t time.Time) int64 {
 		return 0
 	}
 	return t.Unix()
+}
+
+// decodeFrontmatter lee el frontmatter guardado como JSON; si no se puede,
+// devuelve un mapa vacío (nunca nil).
+func decodeFrontmatter(raw string) map[string]any {
+	var fm map[string]any
+	if err := json.Unmarshal([]byte(raw), &fm); err != nil || fm == nil {
+		return map[string]any{}
+	}
+	return fm
 }

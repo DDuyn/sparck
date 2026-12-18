@@ -106,6 +106,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		printReport(stdout, stderr, rep)
+		waitForEmbeddings(ctx, lib, stdout, stderr)
 	case "search":
 		results, err := lib.Search(ctx, query, filters...)
 		if err != nil {
@@ -154,6 +155,23 @@ func printReport(stdout, stderr io.Writer, rep library.IndexReport) {
 	}
 }
 
+// waitForEmbeddings espera a que se calculen los embeddings pendientes, si hay
+// Proveedor: `library index` no debe terminar dejando la búsqueda semántica a
+// medias. Un fallo del Proveedor es un aviso, no un error: el índice de texto
+// ya está listo y lo pendiente se reintenta en el siguiente `index`.
+func waitForEmbeddings(ctx context.Context, lib *library.Library, stdout, stderr io.Writer) {
+	st, err := lib.Status(ctx)
+	if err != nil || !st.Embeddings.Enabled || st.Embeddings.Pending == 0 {
+		return
+	}
+	fmt.Fprintf(stdout, "calculando %d embeddings (modelo %s)…\n", st.Embeddings.Pending, st.Embeddings.Model)
+	if err := lib.WaitEmbeddings(ctx); err != nil {
+		fmt.Fprintln(stderr, "aviso:", err)
+		return
+	}
+	fmt.Fprintln(stdout, "embeddings listos")
+}
+
 // serve indexa las Fuentes y sirve la web en addr hasta que el proceso recibe
 // Ctrl+C, también durante la indexación inicial.
 func serve(ctx context.Context, lib *library.Library, addr string, stdout, stderr io.Writer) error {
@@ -165,6 +183,9 @@ func serve(ctx context.Context, lib *library.Library, addr string, stdout, stder
 		return err
 	}
 	printReport(stdout, stderr, rep)
+	if st, err := lib.Status(ctx); err == nil && st.Embeddings.Enabled && st.Embeddings.Pending > 0 {
+		fmt.Fprintf(stdout, "calculando %d embeddings en segundo plano (modelo %s)\n", st.Embeddings.Pending, st.Embeddings.Model)
+	}
 
 	handler, err := web.New(lib)
 	if err != nil {

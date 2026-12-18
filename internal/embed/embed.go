@@ -1,0 +1,60 @@
+// Package embed define el Proveedor de embeddings (la interfaz Embedder) y
+// construye el que indica la configuración. Es la única costura interna de la
+// biblioteca: los tests inyectan un Embedder falso y determinista.
+package embed
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+// Embedder convierte textos en vectores. Los vectores de un mismo modelo son
+// comparables entre sí; los de modelos distintos, no.
+type Embedder interface {
+	// Model identifica el modelo. Si cambia, los vectores ya guardados dejan de
+	// valer y se recalculan.
+	Model() string
+
+	// Embed devuelve un vector por texto, en el mismo orden. Se llama con lotes
+	// de textos (los Fragmentos pendientes) y con la consulta de una búsqueda.
+	Embed(ctx context.Context, texts []string) ([][]float32, error)
+}
+
+// Settings es lo que hace falta de la configuración para elegir un Proveedor.
+type Settings struct {
+	Provider string // "none" (o vacío) desactiva la búsqueda semántica
+	Model    string
+}
+
+// New devuelve el Proveedor que indican los ajustes, o nil si la semántica está
+// desactivada ("none"). Falla si el Proveedor no existe.
+func New(s Settings) (Embedder, error) {
+	switch s.Provider {
+	case "", "none":
+		return nil, nil
+	}
+	return nil, fmt.Errorf("embeddings: unknown provider %q", s.Provider)
+}
+
+// breadcrumbSep separa los niveles de la ruta de encabezados (el mismo que usa
+// el troceado de Markdown).
+const breadcrumbSep = " › "
+
+// Text construye el texto que se embebe de un Fragmento: "título › ruta de
+// encabezados", una línea en blanco y el contenido. Si la ruta ya empieza por el
+// título (lo habitual: el título es el H1), no se repite; si no hay ruta, va
+// solo el título.
+func Text(title, breadcrumb, content string) string {
+	head := breadcrumb
+	switch {
+	case head == "":
+		head = title
+	case title != "" && head != title && !strings.HasPrefix(head, title+breadcrumbSep):
+		head = title + breadcrumbSep + head
+	}
+	if content == "" {
+		return head
+	}
+	return head + "\n\n" + content
+}

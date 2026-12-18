@@ -71,7 +71,7 @@ internal/web/                  # handlers, templates (layout + parciales), stati
 - `documents(id, source, rel_path, type, title, spec_id, frontmatter_json, hash, mtime, indexed_at)`
 - `chunks(id, doc_id, ord, heading_path, anchor, content, token_estimate)`
 - `chunks_fts` (FTS5, content=chunks: heading_path, content; tokenizer `unicode61 remove_diacritics 2`)
-- `embeddings(chunk_id, model, dim, vector BLOB)` — si cambia `model`, se invalidan.
+- `embeddings(chunk_id, model, dim, vector BLOB)`: un vector por Fragmento y modelo (float32 little-endian). Si cambia `model`, los de otro modelo se descartan y se recalculan. Un trigger los borra con su Fragmento (migración 0005).
 - `links(from_doc, to_path)`: enlaces relativos entre .md de una misma Fuente, para backlinks. Se guarda la **ruta** de destino y no su id: un enlace a un .md que todavía no está indexado cuenta en cuanto aparezca, sin depender del orden de indexado (migración 0004, junto con `documents.mtime`: fecha de modificación del archivo, para "recientes").
 
 Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos con solape pequeño. El texto embebido = `título doc › heading path\n\ncontenido`.
@@ -114,3 +114,12 @@ Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos c
 - Buscar un término de negocio devuelve specs relevantes con snippet y salto a sección.
 - Con Ollama configurado, una consulta parafraseada encuentra la spec correspondiente aunque no coincidan palabras.
 - `go test ./...` verde; `go vet` limpio; compila en Windows sin cgo.
+
+## Búsqueda semántica (ticket 08)
+
+- **Costura**: `embed.Embedder` (`Model()`, `Embed(ctx, textos)`), reexportada como `library.Embedder`; se inyecta con `library.Open(cfg, library.WithEmbedder(e))`. `provider: none` (por defecto) la desactiva. Los Proveedores reales (Ollama, OpenAI-compatible) son el ticket 09.
+- **Cola**: es el propio índice (Fragmentos sin vector del modelo actual). Un trabajador en segundo plano, que arranca con `Open` y se detiene con `Close`, la vacía por lotes (`batch_size`) tras cada `Index`. `Index` y `Search` no esperan; `WaitEmbeddings` espera (CLI y tests); `Status` expone embebidos, pendientes y el último error.
+- **Texto embebido**: `título › ruta de encabezados`, línea en blanco, contenido (sin repetir el título si la ruta ya empieza por él).
+- **Búsqueda híbrida**: top 50 Fragmentos por FTS + top 50 por coseno (solo similitud > 0), fusionados con RRF (k=60) y agrupados por Documento. Si no hay Proveedor, vectores o el Proveedor falla o tarda más de 3 s, solo texto y sin error. Sin vectores calculados ni siquiera se llama al Proveedor.
+- **SQLite**: modo WAL y `busy_timeout` de 10 s en cada conexión; sin ellos, indexar, buscar y escribir embeddings a la vez da `database is locked`.
+- **Límites conocidos**: un Documento modificado vuelve a embeber todos sus Fragmentos (no se reutilizan vectores por contenido); no hay reintento automático si el Proveedor falla (se reintenta en el siguiente `Index`); no hay umbral de similitud configurable, así que con semántica activa una consulta casi siempre devuelve algo; cada búsqueda lee todos los vectores del modelo (suficiente para ~10k Fragmentos).

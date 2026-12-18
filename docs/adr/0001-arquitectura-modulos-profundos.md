@@ -36,7 +36,7 @@ El primer tramo (ticket 01) dejó en un solo archivo el recorrido de disco, el e
 - Seams acordados: la **fachada** y **HTTP** (`httptest`). Todo comportamiento se prueba ahí.
 - Excepción: `mdparse`, `classify` y `search` admiten tests de tabla directos, porque tienen muchos casos y son puros. `tree` y `render` también son puros pero se prueban por la fachada (`Tree`, `Doc`), que ya los ejercita de punta a punta.
 - Los internos con E/S (`store`, `source`, `indexer`, `embed`) no se prueban directamente; el adaptador HTTP de `embed` se prueba contra `httptest.Server`.
-- Costura interna única: la interfaz `Embedder`, con un embedder falso determinista en los tests.
+- Costura interna única: la interfaz `Embedder` (`internal/embed`, reexportada por la fachada), con un embedder falso determinista en los tests; se inyecta con `library.WithEmbedder`. Al ser asíncrono el cálculo de embeddings, los tests esperan con `WaitEmbeddings` y comprueban `Status`.
 
 ## Alternativas descartadas
 

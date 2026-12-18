@@ -189,3 +189,5 @@ func kitServer(t *testing.T) func(method, path string, headers ...string) *httpt
 
 // countResults cuenta los resultados pintados en la página.
 func countResults(body string) int { return strings.Count(body, `<article class="result"`) }
+
+func removeFile(dir, name string) error { return os.Remove(filepath.Join(dir, name)) }

@@ -1,7 +1,7 @@
 -- Fragmentos que casan con la consulta, del más relevante al menos.
 -- ?1 consulta FTS, ?2 Fuente, ?3 Tipo, ?4 id de spec (vacío = sin filtro),
 -- ?5 y ?6 marcas de inicio y fin de coincidencia.
-SELECT d.source, d.rel_path, d.type, d.title, d.spec_id, d.spec_slug, d.frontmatter_json,
+SELECT c.id, d.source, d.rel_path, d.type, d.title, d.spec_id, d.spec_slug, d.frontmatter_json,
        c.heading_path, c.anchor,
        -bm25(chunks_fts),
        snippet(chunks_fts, 1, ?5, ?6, '…', 20)

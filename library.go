@@ -11,6 +11,7 @@ import (
 
 	"github.com/DDuyn-ENC/library/internal/classify"
 	"github.com/DDuyn-ENC/library/internal/config"
+	"github.com/DDuyn-ENC/library/internal/embed"
 	"github.com/DDuyn-ENC/library/internal/mdparse"
 	"github.com/DDuyn-ENC/library/internal/model"
 	"github.com/DDuyn-ENC/library/internal/render"
@@ -109,13 +110,28 @@ type Library struct {
 	cfg        Config
 	store      *store.Store
 	classifier classify.Classifier
+	embeds     *embedQueue // nil si la búsqueda semántica está desactivada
 }
 
-// Open valida la configuración y abre (o crea) el índice.
-func Open(cfg Config) (*Library, error) {
+// Open valida la configuración y abre (o crea) el índice. Si hay un Proveedor
+// de embeddings (por la configuración o por WithEmbedder), arranca el cálculo en
+// segundo plano; Close lo detiene.
+func Open(cfg Config, opts ...Option) (*Library, error) {
 	cfg = cfg.WithDefaults()
 	if err := cfg.Validate(); err != nil {
 		return nil, err
+	}
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+	embedder := o.embedder
+	if embedder == nil {
+		var err error
+		embedder, err = embed.New(embed.Settings{Provider: cfg.Embeddings.Provider, Model: cfg.Embeddings.Model})
+		if err != nil {
+			return nil, err
+		}
 	}
 	rules := make([]classify.Rule, len(cfg.Classify))
 	for i, r := range cfg.Classify {
@@ -129,11 +145,20 @@ func Open(cfg Config) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Library{cfg: cfg, store: st, classifier: cls}, nil
+	l := &Library{cfg: cfg, store: st, classifier: cls}
+	if embedder != nil {
+		l.embeds = newEmbedQueue(embedder, st, cfg.Embeddings.BatchSize)
+	}
+	return l, nil
 }
 
-// Close libera el índice.
-func (l *Library) Close() error { return l.store.Close() }
+// Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
+func (l *Library) Close() error {
+	if l.embeds != nil {
+		l.embeds.shutdown()
+	}
+	return l.store.Close()
+}
 
 // Index sincroniza el índice con el disco, en una única transacción: solo se
 // reescriben los Documentos nuevos o modificados (por hash) y se eliminan los
@@ -200,23 +225,42 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	if err := batch.Commit(); err != nil {
 		return IndexReport{}, err
 	}
+	if l.embeds != nil {
+		l.embeds.kick() // los Documentos nuevos o modificados tienen Fragmentos sin vector
+	}
 	return rep, nil
 }
 
-// Search busca texto completo y devuelve, del más relevante al menos, los
-// Documentos coincidentes que cumplen todos los filtros. Cada Documento
-// aparece una vez, representado por su mejor Fragmento (con su breadcrumb, su
-// ancla y un snippet con las coincidencias marcadas).
+// Search busca y devuelve, del más relevante al menos, los Documentos que
+// cumplen todos los filtros. Cada Documento aparece una vez, representado por
+// su mejor Fragmento (con su breadcrumb, su ancla y un snippet).
+//
+// Siempre busca por texto (sin distinguir mayúsculas ni tildes). Si hay un
+// Proveedor de embeddings y vectores calculados, añade los Fragmentos más
+// parecidos por significado y fusiona ambas listas (top 50 de cada una, RRF),
+// de modo que encuentra Documentos aunque no compartan palabras con la
+// consulta. Si la semántica no está disponible (sin Proveedor, sin vectores,
+// Proveedor caído) la búsqueda es solo de texto, sin error.
 func (l *Library) Search(ctx context.Context, query string, filters ...Filter) ([]Result, error) {
 	var f model.Filters
 	for _, apply := range filters {
 		apply(&f)
 	}
-	hits, err := l.store.SearchChunks(ctx, query, f)
+	text, err := l.store.SearchChunks(ctx, query, f)
 	if err != nil {
 		return nil, err
 	}
-	return search.GroupByDocument(hits), nil
+	if l.embeds == nil || strings.TrimSpace(query) == "" {
+		return search.GroupByDocument(text), nil
+	}
+	semantic := l.semanticHits(ctx, query, f)
+	if len(semantic) == 0 {
+		return search.GroupByDocument(text), nil
+	}
+	if len(text) > searchCandidates {
+		text = text[:searchCandidates]
+	}
+	return search.GroupByDocument(search.Fuse(text, semantic)), nil
 }
 
 // underAny indica si key es una de las rutas de roots o cuelga de alguna de
