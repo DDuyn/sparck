@@ -12,14 +12,18 @@ import (
 
 // serve levanta el servidor web sobre lib y devuelve una función para hacerle
 // peticiones. headers son pares clave, valor.
+// testAddr es la dirección con la que se monta el servidor en los tests.
+const testAddr = "127.0.0.1:8080"
+
 func serve(t *testing.T, lib *library.Library) func(method, path string, headers ...string) *httptest.ResponseRecorder {
 	t.Helper()
-	h, err := web.New(lib)
+	h, err := web.New(lib, testAddr)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}
 	return func(method, path string, headers ...string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, nil)
+		req.Host = testAddr
 		for i := 0; i+1 < len(headers); i += 2 {
 			req.Header.Set(headers[i], headers[i+1])
 		}

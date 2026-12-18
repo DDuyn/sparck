@@ -246,7 +246,7 @@ func (e *env) serve(ctx context.Context, lib *library.Library, addr string) erro
 	if err := lib.Watch(ctx); err != nil {
 		return err
 	}
-	handler, err := web.New(lib)
+	handler, err := web.New(lib, ln.Addr().String())
 	if err != nil {
 		return err
 	}
