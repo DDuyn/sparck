@@ -137,3 +137,15 @@ func TestEmbeddingModelsListsWhatTheProviderOffers(t *testing.T) {
 		}
 	})
 }
+
+func TestTestEmbeddingsUsesTheKeyThatSavingWouldUse(t *testing.T) {
+	t.Setenv("TEST_PROBE_KEY", "from-env")
+	api := openaiAPI(t)
+	cfg := library.EmbeddingsConfig{Provider: "openai", Endpoint: api.URL, Model: "m", APIKeyEnv: "TEST_PROBE_KEY"}
+	if err := probeLib(t).TestEmbeddings(t.Context(), cfg, "typed-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, auths, _ := api.requests(); auths[0] != "Bearer from-env" {
+		t.Errorf("Authorization = %q: the environment variable wins, as it will once saved", auths[0])
+	}
+}

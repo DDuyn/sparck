@@ -20,16 +20,16 @@ func credentialsPath(o options) string {
 }
 
 // embeddingSettings convierte la configuración de embeddings en los ajustes de
-// un adaptador, resolviendo la clave. Prioridad: override (una clave recién
-// escrita, aún sin guardar), la variable de entorno de api_key_env y el secreto
-// api_key_ref de credentials.json.
+// un adaptador, resolviendo la clave. Prioridad: la variable de entorno de
+// api_key_env, override (una clave recién escrita, aún sin guardar, que ocupa el
+// lugar de api_key_ref) y el secreto api_key_ref de credentials.json.
 func embeddingSettings(c EmbeddingsConfig, override, credsPath string) (embedding.Settings, error) {
 	s := embedding.Settings{Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model}
 	switch {
-	case override != "":
-		s.APIKey = override
 	case c.APIKeyEnv != "" && os.Getenv(c.APIKeyEnv) != "":
 		s.APIKey = os.Getenv(c.APIKeyEnv)
+	case override != "":
+		s.APIKey = override
 	case c.APIKeyRef != "":
 		creds, err := config.LoadCredentials(credsPath)
 		if err != nil {
