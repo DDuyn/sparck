@@ -10,12 +10,13 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
 - Arranca sin `sparck.yaml`: valores por defecto y configuración en una carpeta por usuario (`~/.config/sparck/`, `%AppData%\sparck`); `-config` sigue disponible.
 - `sparck serve` abre el navegador solo (`-no-open` para evitarlo).
 - Pantalla de bienvenida y configuración de las Fuentes desde la interfaz (ruta escrita o pegada, validada al momento con el recuento de `.md`); al guardar se reescribe el YAML y se reindexa sin reiniciar.
+- Configuración del Proveedor de embeddings desde la interfaz: `none`/`ollama`/`openai`, modelo, endpoint y variable de la clave; botón para probar la conexión y, con Ollama, lista de modelos instalados. Al cambiar de modelo se recalculan los vectores.
 - Requiere un ADR y cambiar `PRODUCT.md`: la configuración deja de editarse solo a mano.
 - Antes de publicar: renombrar el repo a `sparck` para que coincida con el módulo Go.
 
-## 2. Configurar los modelos de IA desde la interfaz
+## 2. Configurar el modelo de chat desde la interfaz
 
-Parte de "configurar el uso": proveedor y modelo de embeddings y, ya preparado, el de chat de la bibliotecaria (aunque la bibliotecaria aún no exista). Probar la conexión con un botón y, con Ollama, listar los modelos instalados. Depende de la 1.
+Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de embeddings de la 1 (probar conexión, listar modelos de Ollama). Depende de la 1.
 
 ## 3. Investigación de lectores de Markdown
 
