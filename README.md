@@ -118,7 +118,7 @@ embeddings:
   provider: openai
   endpoint: https://models.github.ai/inference
   model: openai/text-embedding-3-small
-  api_key_ref: embeddings
+  api_key_ref: github-models   # nombre de la clave en credentials.json
 ```
 
 ## Uso
