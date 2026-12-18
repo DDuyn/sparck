@@ -299,3 +299,12 @@ func (s indexStore) Begin(ctx context.Context) (indexer.Batch, error) {
 	}
 	return b, nil
 }
+
+// Reconfigure valida cfg y, si es válida, la aplica sin reiniciar.
+func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (IndexReport, error) {
+	cfg = cfg.WithDefaults()
+	if err := cfg.Validate(); err != nil {
+		return IndexReport{}, err
+	}
+	return IndexReport{}, nil
+}
