@@ -109,7 +109,7 @@ func query(name string) string {
 
 // Indexed devuelve lo que el índice recuerda de cada Documento.
 func (s *Store) Indexed(ctx context.Context) (map[model.DocKey]model.Indexed, error) {
-	rows, err := s.db.QueryContext(ctx, query("list_hashes"))
+	rows, err := s.db.QueryContext(ctx, query("list_indexed"))
 	if err != nil {
 		return nil, err
 	}

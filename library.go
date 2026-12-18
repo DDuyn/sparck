@@ -124,12 +124,12 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 			d.Title, d.Frontmatter = meta.Title, meta.Frontmatter
 			return batch.Replace(ctx, d)
 		}
-		warn := func(path string, err error) {
+		warn := func(rel string, err error) {
 			// No poder leer algo no es que se haya borrado: lo indexado bajo
 			// esa ruta (el propio archivo, o todo lo que cuelga de una carpeta)
 			// se conserva.
-			unreadable = append(unreadable, model.DocKey{Source: src.Name, Path: path})
-			rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: %s: %v", src.Name, path, err))
+			unreadable = append(unreadable, model.DocKey{Source: src.Name, Path: rel})
+			rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: %s: %v", src.Name, rel, err))
 		}
 		if err := source.Walk(src, visit, warn); err != nil {
 			return IndexReport{}, err
