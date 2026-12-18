@@ -46,7 +46,11 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	data := &pageData{Summaries: ov.Sources, Empty: true, NoSources: len(ov.Sources) == 0}
+	if len(ov.Sources) == 0 {
+		http.Redirect(w, r, "/welcome", http.StatusSeeOther)
+		return
+	}
+	data := &pageData{Summaries: ov.Sources, Empty: true}
 	for _, src := range ov.Sources {
 		if src.Docs > 0 {
 			data.Empty = false

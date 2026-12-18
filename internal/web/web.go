@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/dduyn/sparck/internal/library"
 )
@@ -33,6 +34,8 @@ type Library interface {
 	Specs(ctx context.Context) ([]library.SpecGroup, error)
 	Overview(ctx context.Context) (library.Overview, error)
 	Status(ctx context.Context) (library.Status, error)
+	Config() library.Config
+	Reconfigure(ctx context.Context, cfg library.Config, opts ...library.Option) (library.IndexReport, error)
 }
 
 func init() {
@@ -43,15 +46,20 @@ func init() {
 }
 
 type server struct {
-	lib   Library
-	pages map[string]*template.Template // por página: layout + parciales + la página
+	lib        Library
+	configFile library.ConfigFile
+	mu         sync.Mutex                    // serializa los guardados de la configuración
+	pages      map[string]*template.Template // por página: layout + parciales + la página
 }
 
 // New construye el manejador HTTP de la web sobre lib.
-func New(lib Library, addr string) (http.Handler, error) {
+func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	s := &server{lib: lib, pages: map[string]*template.Template{}}
-	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status"} {
-		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/"+page+".html")
+	for _, opt := range opts {
+		opt(s)
+	}
+	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome"} {
+		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/sourcerow.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
 		}
@@ -68,6 +76,11 @@ func New(lib Library, addr string) (http.Handler, error) {
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /specs", s.specs)
 	mux.HandleFunc("GET /status", s.status)
+	mux.HandleFunc("GET /welcome", s.welcome)
+	mux.HandleFunc("POST /welcome", s.welcomeSave)
+	mux.HandleFunc("GET /settings", s.settings)
+	mux.HandleFunc("POST /settings", s.settingsSave)
+	mux.HandleFunc("GET /settings/preview", s.preview)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 	mux.HandleFunc("/", s.notFound) // cualquier otra ruta
 	return protect(addr, mux), nil
@@ -102,7 +115,7 @@ type pageData struct {
 	Summaries []library.SourceSummary // inicio: resumen por Fuente
 	Recent    []recentView            // inicio: modificados recientemente
 	Empty     bool                    // inicio: no hay ningún documento indexado
-	NoSources bool                    // inicio: no hay ninguna Fuente configurada
+	Settings  *settingsView           // /settings y /welcome
 	Specs     []specView
 	Backlinks []docLink // documento: quién lo enlaza
 

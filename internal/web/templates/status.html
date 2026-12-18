@@ -1,5 +1,5 @@
 {{/* Estado del índice. Se reemplaza a sí mismo cada 4 s; hx-target="this" anula el destino #page heredado del body. */ -}}
-{{define "status"}}<div id="status" class="status" hx-get="/status" hx-trigger="every 4s" hx-target="this" hx-swap="outerHTML" aria-live="polite">
+{{define "status"}}<div id="status" class="status" hx-get="/status" hx-trigger="every 4s, sparck:refresh-status from:body" hx-target="this" hx-swap="outerHTML" aria-live="polite">
 <span>{{.Documents}} documentos · {{.Chunks}} fragmentos</span>
 {{- if .Embeddings.Enabled}}
 <span title="Modelo {{.Embeddings.Model}}">· {{.Embeddings.Embedded}} embeddings ({{.Embeddings.Model}})</span>
