@@ -191,29 +191,44 @@ func mergeUnique(base, extra []string) []string {
 	return out
 }
 
-// Validate comprueba que la configuración es utilizable.
+// FieldError es un error de validación asociado a un campo de una Fuente, para
+// que la interfaz lo muestre junto al campo que falla.
+type FieldError struct {
+	Source int    // índice de la Fuente (desde 0)
+	Field  string // "name" o "path"
+	Code   string // "required", "slash", "duplicate" o "not-a-directory"
+	msg    string
+}
+
+func (e *FieldError) Error() string { return e.msg }
+
+// Validate comprueba que la configuración es utilizable. Los errores de una
+// Fuente son *FieldError.
 func (c Config) Validate() error {
 	if c.Embeddings.BatchSize < 0 {
 		return fmt.Errorf("config: embeddings.batch_size must not be negative, got %d", c.Embeddings.BatchSize)
 	}
 	seen := map[string]bool{}
 	for i, s := range c.Sources {
+		fail := func(field, code, format string, args ...any) error {
+			return &FieldError{Source: i, Field: field, Code: code, msg: fmt.Sprintf(format, args...)}
+		}
 		if s.Name == "" {
-			return fmt.Errorf("config: source #%d: name is required", i+1)
+			return fail("name", "required", "config: source #%d: name is required", i+1)
 		}
 		if s.Path == "" {
-			return fmt.Errorf("config: source %q: path is required", s.Name)
+			return fail("path", "required", "config: source %q: path is required", s.Name)
 		}
 		if strings.Contains(s.Name, "/") {
-			return fmt.Errorf("config: source %q: name must not contain %q (it is part of document URLs)", s.Name, "/")
+			return fail("name", "slash", "config: source %q: name must not contain %q (it is part of document URLs)", s.Name, "/")
 		}
 		if seen[s.Name] {
-			return fmt.Errorf("config: duplicate source name %q", s.Name)
+			return fail("name", "duplicate", "config: duplicate source name %q", s.Name)
 		}
 		seen[s.Name] = true
 		info, err := os.Stat(s.Path)
 		if err != nil || !info.IsDir() {
-			return fmt.Errorf("config: source %q: path %q does not exist or is not a directory", s.Name, s.Path)
+			return fail("path", "not-a-directory", "config: source %q: path %q does not exist or is not a directory", s.Name, s.Path)
 		}
 	}
 	return nil

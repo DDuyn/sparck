@@ -83,3 +83,20 @@ func matchAny(patterns []string, name string) bool {
 	}
 	return false
 }
+
+// ErrLimit indica que Count dejó de contar al llegar al límite.
+var ErrLimit = errors.New("source: count limit reached")
+
+// Count cuenta los documentos Markdown de la Fuente sin entregarlos. Si hay
+// más de limit, se detiene y devuelve limit con ErrLimit.
+func Count(src config.SourceConfig, limit int) (int, error) {
+	n := 0
+	err := Walk(src, func(model.Document) error {
+		n++
+		if n >= limit {
+			return ErrLimit
+		}
+		return nil
+	}, func(string, error) {})
+	return n, err
+}
