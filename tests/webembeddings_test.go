@@ -298,3 +298,11 @@ func TestConnectionTestNeverEchoesTheProviderBodyEvenWithASavedKey(t *testing.T)
 	mustContain(t, rec.Body.String(), "ha respondido con un error")
 	mustNotContain(t, rec.Body.String(), saved)
 }
+
+func TestNotFoundOnAnEditableEndpointAlsoPointsAtTheAddress(t *testing.T) {
+	api := openaiAPI(t)
+	api.setStatus(http.StatusNotFound)
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {api.URL + "/wrong"}, "model": {"m"}})
+	mustContain(t, rec.Body.String(), "no conoce el modelo", "dirección")
+}

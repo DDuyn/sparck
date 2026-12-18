@@ -322,7 +322,11 @@ func describeProbeError(err error, f embeddingsForm) string {
 		}
 		return msg
 	case errors.Is(err, library.ErrModelNotFound):
-		return "El Proveedor no conoce el modelo «" + f.cfg.Model + "»."
+		msg := "El Proveedor no conoce el modelo «" + f.cfg.Model + "»."
+		if f.view.Preset.ShowEndpoint {
+			msg += " Si el nombre es correcto, revisa la dirección del servidor: puede que no sea la de su API."
+		}
+		return msg
 	case errors.Is(err, library.ErrNoModelList):
 		return "Este Proveedor no ofrece la lista de modelos; escribe el nombre a mano."
 	}
