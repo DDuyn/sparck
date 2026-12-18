@@ -2,9 +2,11 @@ package tests
 
 import (
 	"context"
+	"fmt"
 	"github.com/dduyn/sparck/internal/library"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 )
@@ -170,5 +172,87 @@ func TestReconfigureCanSwitchSemanticSearchOff(t *testing.T) {
 	}
 	if got := searchPaths(t, lib, "zafiro"); len(got) == 0 {
 		t.Error("text search stopped working")
+	}
+}
+
+func TestReconfigureMakesWatchFollowNewSourcesAndLeaveRemovedOnes(t *testing.T) {
+	lib, dir := watching(t, map[string]string{"a.md": "# A\n\nzanahoria\n"})
+	other := t.TempDir()
+
+	cfg := configWith(t,
+		library.SourceConfig{Name: "s", Path: dir},
+		library.SourceConfig{Name: "t", Path: other})
+	if _, err := lib.Reconfigure(context.Background(), cfg); err != nil {
+		t.Fatalf("Reconfigure: %v", err)
+	}
+	writeFile(t, other, "n.md", "# N\n\nberenjena\n")
+	eventually(t, lib, "berenjena", []string{"t:n.md"})
+
+	// Dropping "s": its folder is no longer watched.
+	if _, err := lib.Reconfigure(context.Background(), configWith(t, library.SourceConfig{Name: "t", Path: other})); err != nil {
+		t.Fatalf("Reconfigure: %v", err)
+	}
+	writeFile(t, dir, "late.md", "# Late\n\ncalabacin\n")
+	time.Sleep(900 * time.Millisecond) // longer than the debounce
+	if got := searchPaths(t, lib, "calabacin"); len(got) != 0 {
+		t.Fatalf("a removed source was still watched: %v", got)
+	}
+	writeFile(t, other, "m.md", "# M\n\nremolacha\n")
+	eventually(t, lib, "remolacha", []string{"t:m.md"})
+}
+
+func TestReconfigureIsSerializedWithRunningIndexes(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	for i := 0; i < 20; i++ {
+		writeFile(t, dir, fmt.Sprintf("d%02d.md", i), fmt.Sprintf("# D%d\n\nzafiro\n", i))
+	}
+	other := t.TempDir()
+	writeFile(t, other, "o.md", "# O\n\nzafiro\n")
+	both := configWith(t,
+		library.SourceConfig{Name: "s", Path: dir},
+		library.SourceConfig{Name: "t", Path: other})
+	only := configWith(t, library.SourceConfig{Name: "s", Path: dir})
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 64)
+	for i := 0; i < 4; i++ {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 5; j++ {
+				if _, err := lib.Index(context.Background()); err != nil {
+					errs <- fmt.Errorf("Index: %w", err)
+				}
+			}
+		}()
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < 5; j++ {
+				cfg := only
+				if (i+j)%2 == 0 {
+					cfg = both
+				}
+				if _, err := lib.Reconfigure(context.Background(), cfg); err != nil {
+					errs <- fmt.Errorf("Reconfigure: %w", err)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+
+	// The index ends up consistent with the last configuration applied.
+	rep, err := lib.Reconfigure(context.Background(), both)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Added+rep.Modified+rep.Deleted > 1 {
+		t.Errorf("report after settling = %+v", rep)
+	}
+	if got := searchPaths(t, lib, "zafiro"); len(got) != 21 {
+		t.Errorf("%d documents found, want 21", len(got))
 	}
 }

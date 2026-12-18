@@ -126,6 +126,7 @@ type Library struct {
 	indexer  *indexer.Indexer
 
 	watchMu    sync.Mutex
+	watchers   []*watcher
 	watchStops []func() // detienen cada Watch activo y esperan a que termine
 }
 
@@ -381,7 +382,7 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 	if err != nil {
 		return IndexReport{}, err
 	}
-	return l.indexer.Reconfigure(ctx, cfg.Sources, cls, func() {
+	rep, err := l.indexer.Reconfigure(ctx, cfg.Sources, cls, func() {
 		l.mu.Lock()
 		changed := o.embedder != nil || l.injected || l.cfg.Embeddings != cfg.Embeddings
 		l.cfg, l.classifier, l.injected = cfg, cls, o.embedder != nil
@@ -390,4 +391,11 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 			l.useEmbedder(embedder, cfg.Embeddings.BatchSize)
 		}
 	})
+	if err != nil {
+		return IndexReport{}, err
+	}
+	if err := l.rewatch(cfg.Sources); err != nil {
+		return rep, fmt.Errorf("watch: %w", err)
+	}
+	return rep, nil
 }
