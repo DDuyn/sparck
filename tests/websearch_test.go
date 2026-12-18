@@ -227,7 +227,7 @@ func TestSearchFailuresAre500WithoutLeakingDetails(t *testing.T) {
 func TestSearchRouteOnlyAnswersGET(t *testing.T) {
 	get := kitServer(t)
 
-	if rec := get("POST", "/search?q=zafiro"); rec.Code != http.StatusMethodNotAllowed {
+	if rec := get("POST", "/search?q=zafiro", "Origin", "http://"+testAddr); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST /search = %d, want 405", rec.Code)
 	}
 }

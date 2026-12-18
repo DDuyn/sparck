@@ -49,7 +49,6 @@ type server struct {
 
 // New construye el manejador HTTP de la web sobre lib.
 func New(lib Library, addr string) (http.Handler, error) {
-	_ = addr
 	s := &server{lib: lib, pages: map[string]*template.Template{}}
 	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status"} {
 		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/"+page+".html")
@@ -71,7 +70,7 @@ func New(lib Library, addr string) (http.Handler, error) {
 	mux.HandleFunc("GET /status", s.status)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 	mux.HandleFunc("/", s.notFound) // cualquier otra ruta
-	return mux, nil
+	return protect(addr, mux), nil
 }
 
 // noListing responde 404 a las carpetas en lugar de listarlas.

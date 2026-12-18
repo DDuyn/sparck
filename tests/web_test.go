@@ -149,7 +149,7 @@ func TestUnknownRoutesAre404AndOtherMethodsAre405(t *testing.T) {
 	if rec := get("GET", "/doc/reader/"); rec.Code != http.StatusNotFound {
 		t.Errorf("GET /doc/reader/ (no document path) = %d, want 404", rec.Code)
 	}
-	if rec := get("POST", specURL); rec.Code != http.StatusMethodNotAllowed {
+	if rec := get("POST", specURL, "Origin", "http://"+testAddr); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST = %d, want 405", rec.Code)
 	}
 }
