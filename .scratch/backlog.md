@@ -11,8 +11,7 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
 - `sparck serve` abre el navegador solo (`-no-open` para evitarlo).
 - Pantalla de bienvenida y configuración de las Fuentes desde la interfaz (ruta escrita o pegada, validada al momento con el recuento de `.md`); al guardar se reescribe el YAML y se reindexa sin reiniciar.
 - Configuración del Proveedor de embeddings desde la interfaz, eligiendo entre opciones preparadas que rellenan el endpoint y piden solo lo necesario; botón para probar la conexión y lista de modelos disponibles. Al cambiar de modelo se recalculan los vectores. Opciones:
-  - **GitHub Copilot (suscripción)**: la que usa la empresa. Inicio de sesión con GitHub (código de dispositivo, como opencode), también para GitHub Enterprise. Es la API interna de Copilot, no documentada para terceros: riesgo con los términos de servicio, a confirmar con la empresa.
-  - **GitHub Models**: API oficial `https://models.github.ai/inference`, compatible con OpenAI; token con `models:read` y Models activado en la organización.
+  - **GitHub Models**: API oficial `https://models.github.ai/inference`, compatible con OpenAI; token personal con `models:read`. Gratis con límites en cualquier cuenta, más altos con Copilot Business: es la vía para los embeddings de quien tiene Copilot. (No se usa la API interna de la suscripción de Copilot: no está documentada para terceros.)
   - **OpenAI**, **Ollama** y **Otro compatible con OpenAI** (lo que ya existe).
 - Embeddings y chat se configuran por separado: no todos los Proveedores ofrecen los dos.
 - Requiere un ADR y cambiar `PRODUCT.md`: la configuración deja de editarse solo a mano.
@@ -20,7 +19,7 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
 
 ## 2. Configurar el modelo de chat desde la interfaz
 
-Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de la 1 (opciones preparadas, probar conexión, listar modelos) y añade **OpenCode Go**: suscripción con API compatible con OpenAI, solo chat (sin embeddings documentados). Sus modelos gratuitos de Zen solo se pueden usar desde el propio OpenCode. Depende de la 1.
+Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de la 1 (opciones preparadas, probar conexión, listar modelos) y añade **GitHub Copilot** mediante el **Copilot SDK** oficial (el usuario inicia sesión con GitHub y se usa su suscripción; gasta *premium requests*; comprobar que hay SDK para Go y que la política de la empresa lo permite) y **OpenCode Go**: suscripción con API compatible con OpenAI, solo chat (sin embeddings documentados). Sus modelos gratuitos de Zen solo se pueden usar desde el propio OpenCode. Depende de la 1.
 
 ## 3. Investigación de lectores de Markdown
 
