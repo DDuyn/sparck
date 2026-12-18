@@ -23,8 +23,8 @@ server:
 index:
   path: .library/index.db
 sources:
-  - name: planea
-    path: C:/dev/Accem.Planea.AllInOne
+  - name: mi-proyecto
+    path: ../mi-proyecto
     include: ["**/*.md"]
     exclude: ["**/node_modules/**", "**/playwright-report/**", "**/bin/**", "**/obj/**", "**/.git/**"]
 classify:            # primera regla que encaje gana; glob sobre ruta relativa
@@ -103,8 +103,8 @@ Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos c
 
 ## Criterios de aceptación MVP
 
-- Indexa `C:/dev/Accem.Planea.AllInOne` (~1000 md) en < 10 s sin embeddings.
+- Indexa un repositorio real con ~1000 md en < 10 s sin embeddings.
 - Reindex sin cambios < 1 s (hash).
-- Buscar "prestaciones" devuelve specs relevantes con snippet y salto a sección.
-- Con Ollama configurado, "reglas sobre baja de personas" encuentra `16652-baja-logica-persona-entrada` aunque no coincidan palabras.
+- Buscar un término de negocio devuelve specs relevantes con snippet y salto a sección.
+- Con Ollama configurado, una consulta parafraseada encuentra la spec correspondiente aunque no coincidan palabras.
 - `go test ./...` verde; `go vet` limpio; compila en Windows sin cgo.

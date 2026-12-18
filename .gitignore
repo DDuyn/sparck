@@ -1,0 +1,21 @@
+# Índice local
+.library/
+
+# Config local del usuario (usar library.example.yaml como plantilla)
+library.yaml
+
+# Binarios
+/library
+*.exe
+/dist/
+
+# Go
+*.test
+*.out
+coverage.*
+
+# Editores / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
