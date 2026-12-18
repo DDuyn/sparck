@@ -11,7 +11,8 @@ const (
 	BreadcrumbSep = " › "
 
 	// MaxChunkTokens es el tamaño (estimado) a partir del cual una sección se
-	// parte en varios Fragmentos.
+	// parte en varios Fragmentos. Un Fragmento puede pasarse de este tamaño
+	// hasta en OverlapTokens (el solape que arrastra del anterior).
 	MaxChunkTokens = 800
 
 	// OverlapTokens es el tamaño máximo del solape entre Fragmentos
@@ -83,8 +84,9 @@ func buildChunks(lines []string, fenced []bool, hs []heading) []model.Chunk {
 
 // splitSection devuelve el texto de una sección como uno o varios trozos. Una
 // sección que cabe en MaxChunkTokens es un único trozo; una más larga se parte
-// por párrafos (sin cortar los bloques de código) y, si un párrafo solo ya es
-// demasiado grande, por líneas. Entre trozos consecutivos se repite el último
+// por párrafos (un bloque de código cuenta como uno solo) y, si un párrafo o
+// bloque ya es demasiado grande por sí solo, por líneas; en ese caso un bloque
+// de código puede quedar cortado. Entre trozos consecutivos se repite el último
 // párrafo si es pequeño, para no perder el contexto en el corte. Una sección
 // vacía no da ningún trozo.
 func splitSection(lines []string, fenced []bool) []string {

@@ -188,15 +188,17 @@ func (b *Batch) Commit() error { return b.tx.Commit() }
 func (b *Batch) Rollback() { _ = b.tx.Rollback() }
 
 // SearchChunks busca texto completo y devuelve, del más relevante al menos,
-// hasta limit Fragmentos que cumplen los filtros. Una consulta vacía no
-// devuelve nada. Agrupar por Documento es cosa del paquete search.
-func (s *Store) SearchChunks(ctx context.Context, text string, f model.Filters, limit int) ([]model.ChunkHit, error) {
+// todos los Fragmentos que cumplen los filtros. Una consulta vacía no devuelve
+// nada. Agrupar por Documento es cosa del paquete search; no se limita aquí el
+// nº de Fragmentos para que un Documento con muchas secciones coincidentes no
+// deje fuera a los demás.
+func (s *Store) SearchChunks(ctx context.Context, text string, f model.Filters) ([]model.ChunkHit, error) {
 	q := matchExpr(text)
 	if q == "" {
 		return nil, nil
 	}
 	rows, err := s.db.QueryContext(ctx, query("search_chunks"),
-		q, f.Source, f.Type, f.SpecID, limit, model.MatchStart, model.MatchEnd)
+		q, f.Source, f.Type, f.SpecID, model.MatchStart, model.MatchEnd)
 	if err != nil {
 		return nil, err
 	}

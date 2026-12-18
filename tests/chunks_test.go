@@ -2,47 +2,10 @@ package tests
 
 import (
 	"context"
-	"path/filepath"
+	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/DDuyn-ENC/library"
 )
-
-// openChunks abre e indexa testdata/chunks.
-func openChunks(t *testing.T) *library.Library {
-	t.Helper()
-	src, _ := filepath.Abs(filepath.Join("testdata", "chunks"))
-	lib, err := library.Open(library.Config{
-		Index:   library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
-		Sources: []library.SourceConfig{{Name: "kit", Path: src}},
-	})
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { lib.Close() })
-	mustIndex(t, lib)
-	return lib
-}
-
-// searchDoc busca q y exige un único resultado para el Documento path.
-func searchDoc(t *testing.T, lib *library.Library, q, path string) library.Result {
-	t.Helper()
-	res, err := lib.Search(context.Background(), q)
-	if err != nil {
-		t.Fatalf("Search(%q): %v", q, err)
-	}
-	var found []library.Result
-	for _, r := range res {
-		if r.Path == path {
-			found = append(found, r)
-		}
-	}
-	if len(found) != 1 {
-		t.Fatalf("Search(%q): %d resultados para %s (total %d), want exactamente 1", q, len(found), path, len(res))
-	}
-	return found[0]
-}
 
 func TestSearchPointsToTheSectionContainingTheMatch(t *testing.T) {
 	lib := openChunks(t)
@@ -161,5 +124,26 @@ func TestEverySectionOfALongSectionIsSearchableUnderTheSameHeading(t *testing.T)
 		if r.Breadcrumb != "Largo" || r.Anchor != "largo" {
 			t.Errorf("%s: breadcrumb=%q anchor=%q, want Largo/largo", q, r.Breadcrumb, r.Anchor)
 		}
+	}
+}
+
+func TestADocumentWithManyMatchingSectionsDoesNotHideTheOthers(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	var many strings.Builder
+	many.WriteString("# Muchas\n\n")
+	for i := 0; i < 250; i++ {
+		fmt.Fprintf(&many, "## Sección %d\n\ncobre cobre cobre\n\n", i)
+	}
+	writeFile(t, dir, "muchas.md", many.String())
+	writeFile(t, dir, "una.md", "# Una\n\nuna sola mención de cobre entre otras palabras para que puntúe menos\n")
+	mustIndex(t, lib)
+
+	res, err := lib.Search(context.Background(), "cobre")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := paths(res); len(got) != 2 {
+		t.Fatalf("results = %v, want los dos documentos", got)
 	}
 }

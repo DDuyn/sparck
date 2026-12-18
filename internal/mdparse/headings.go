@@ -2,6 +2,7 @@ package mdparse
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -145,7 +146,7 @@ func (a *anchors) next(text string) string {
 	base := slug(text)
 	id := base
 	for i := 1; a.used[id]; i++ {
-		id = base + "-" + itoa(i)
+		id = base + "-" + strconv.Itoa(i)
 	}
 	a.used[id] = true
 	return id
@@ -165,15 +166,4 @@ func slug(text string) string {
 		return "heading"
 	}
 	return b.String()
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var d []byte
-	for ; n > 0; n /= 10 {
-		d = append([]byte{byte('0' + n%10)}, d...)
-	}
-	return string(d)
 }

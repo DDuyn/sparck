@@ -35,11 +35,11 @@ func GroupByDocument(hits []model.ChunkHit) []model.Hit {
 func ParseSnippet(raw string) []model.Span {
 	var spans []model.Span
 	add := func(text string, match bool) {
+		// Un cierre suelto (sin apertura) no deja rastro en el texto.
+		text = strings.ReplaceAll(text, model.MatchEnd, "")
 		if text == "" {
 			return
 		}
-		// Un cierre suelto (sin apertura) no deja rastro en el texto.
-		text = strings.ReplaceAll(text, model.MatchEnd, "")
 		if n := len(spans); n > 0 && spans[n-1].Match == match {
 			spans[n-1].Text += text // une tramos contiguos del mismo tipo
 			return

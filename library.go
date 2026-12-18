@@ -154,10 +154,6 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	return rep, nil
 }
 
-// searchCandidates es el máximo de Fragmentos que se piden al índice antes de
-// agrupar por Documento.
-const searchCandidates = 200
-
 // Search busca texto completo y devuelve, del más relevante al menos, los
 // Documentos coincidentes que cumplen todos los filtros. Cada Documento
 // aparece una vez, representado por su mejor Fragmento (con su breadcrumb, su
@@ -167,7 +163,7 @@ func (l *Library) Search(ctx context.Context, query string, filters ...Filter) (
 	for _, apply := range filters {
 		apply(&f)
 	}
-	hits, err := l.store.SearchChunks(ctx, query, f, searchCandidates)
+	hits, err := l.store.SearchChunks(ctx, query, f)
 	if err != nil {
 		return nil, err
 	}

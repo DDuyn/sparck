@@ -110,3 +110,38 @@ func byPath(t *testing.T, lib *library.Library, filters ...library.Filter) map[s
 func withRules(rules ...library.ClassifyRule) func(*library.Config) {
 	return func(c *library.Config) { c.Classify = rules }
 }
+
+// openChunks abre e indexa testdata/chunks.
+func openChunks(t *testing.T) *library.Library {
+	t.Helper()
+	src, _ := filepath.Abs(filepath.Join("testdata", "chunks"))
+	lib, err := library.Open(library.Config{
+		Index:   library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources: []library.SourceConfig{{Name: "kit", Path: src}},
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { lib.Close() })
+	mustIndex(t, lib)
+	return lib
+}
+
+// searchDoc busca q y exige un único resultado para el Documento path.
+func searchDoc(t *testing.T, lib *library.Library, q, path string) library.Result {
+	t.Helper()
+	res, err := lib.Search(context.Background(), q)
+	if err != nil {
+		t.Fatalf("Search(%q): %v", q, err)
+	}
+	var found []library.Result
+	for _, r := range res {
+		if r.Path == path {
+			found = append(found, r)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("Search(%q): %d resultados para %s (total %d), want exactamente 1", q, len(found), path, len(res))
+	}
+	return found[0]
+}

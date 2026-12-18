@@ -68,6 +68,7 @@ func TestParseSnippet(t *testing.T) {
 		{"varias", s + "a" + e + " y " + s + "b" + e, []model.Span{{Text: "a", Match: true}, {Text: " y "}, {Text: "b", Match: true}}},
 		{"sin cierre: lo que queda es coincidencia", "a " + s + "b", []model.Span{{Text: "a "}, {Text: "b", Match: true}}},
 		{"marca de cierre suelta se ignora", "a" + e + "b", []model.Span{{Text: "ab"}}},
+		{"solo un cierre suelto: sin tramos", e, nil},
 		{"con elipsis", "…" + s + "x" + e + "…", []model.Span{{Text: "…"}, {Text: "x", Match: true}, {Text: "…"}}},
 	}
 	for _, tc := range cases {

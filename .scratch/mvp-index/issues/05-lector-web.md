@@ -11,6 +11,7 @@
 - [ ] Ruta de Documento por Fuente + ruta relativa, con metadatos (Tipo, Fuente, ruta, frontmatter).
 - [ ] Renderizado Markdown con GFM (tablas, listas de tareas), ids en encabezados, mermaid y resaltado de código en cliente.
 - [ ] Los ids de encabezado del HTML coinciden con las anclas de los Fragmentos (ticket 03): el renderizador reutiliza el generador de anclas de `mdparse` (hoy no exportado; exportarlo) en lugar del de goldmark, que descarta las letras no ASCII.
+- [ ] Test (fachada) que, para los fixtures, comprueba que el ancla de cada Fragmento existe como id en el HTML renderizado del Documento. Casos límite conocidos: `mdparse` quita `*` y comillas invertidas del texto del encabezado y colapsa espacios dobles; si el renderizador ve el texto sin esa limpieza, los ids podrían divergir.
 - [ ] TOC del Documento en el panel derecho.
 - [ ] Enlaces relativos a otros `.md` reescritos a rutas de la app.
 - [ ] Cada handler devuelve página completa o parcial según la cabecera `HX-Request`; navegación con `hx-push-url`.
