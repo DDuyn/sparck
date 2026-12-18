@@ -1,7 +1,7 @@
-// Package embed define el Proveedor de embeddings (la interfaz Embedder) y
+// Package embedding define el Proveedor de embeddings (la interfaz Embedder) y
 // construye el que indica la configuración. Es la única costura interna de la
 // biblioteca: los tests inyectan un Embedder falso y determinista.
-package embed
+package embedding
 
 import (
 	"context"

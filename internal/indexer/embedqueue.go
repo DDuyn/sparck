@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/DDuyn-ENC/library/internal/embed"
+	"github.com/DDuyn-ENC/library/internal/embedding"
 	"github.com/DDuyn-ENC/library/internal/model"
 )
 
@@ -24,7 +24,7 @@ type Store interface {
 // actual), así que sobrevive a reinicios y no hay nada que sincronizar: un aviso
 // (Kick) despierta al trabajador, que vacía los pendientes por lotes.
 type EmbedQueue struct {
-	embedder  embed.Embedder
+	embedder  embedding.Embedder
 	store     Store
 	batchSize int
 
@@ -38,7 +38,7 @@ type EmbedQueue struct {
 }
 
 // NewEmbedQueue arranca el trabajador. Hay que detenerlo con Shutdown.
-func NewEmbedQueue(e embed.Embedder, st Store, batchSize int) *EmbedQueue {
+func NewEmbedQueue(e embedding.Embedder, st Store, batchSize int) *EmbedQueue {
 	ctx, cancel := context.WithCancel(context.Background())
 	q := &EmbedQueue{
 		embedder:  e,
@@ -126,7 +126,7 @@ func (q *EmbedQueue) drain(ctx context.Context) error {
 		}
 		texts := make([]string, len(batch))
 		for i, c := range batch {
-			texts[i] = embed.Text(c.Title, c.Breadcrumb, c.Content)
+			texts[i] = embedding.Text(c.Title, c.Breadcrumb, c.Content)
 		}
 		vecs, err := q.embedder.Embed(ctx, texts)
 		if err != nil {

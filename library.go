@@ -11,7 +11,7 @@ import (
 
 	"github.com/DDuyn-ENC/library/internal/classify"
 	"github.com/DDuyn-ENC/library/internal/config"
-	"github.com/DDuyn-ENC/library/internal/embed"
+	"github.com/DDuyn-ENC/library/internal/embedding"
 	"github.com/DDuyn-ENC/library/internal/indexer"
 	"github.com/DDuyn-ENC/library/internal/mdparse"
 	"github.com/DDuyn-ENC/library/internal/model"
@@ -133,7 +133,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	embedder := o.embedder
 	if embedder == nil {
 		var err error
-		embedder, err = embed.New(embed.Settings{
+		embedder, err = embedding.New(embedding.Settings{
 			Provider: cfg.Embeddings.Provider,
 			Endpoint: cfg.Embeddings.Endpoint,
 			Model:    cfg.Embeddings.Model,

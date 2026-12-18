@@ -6,14 +6,14 @@ import (
 	"time"
 
 	"github.com/DDuyn-ENC/library/internal/config"
-	"github.com/DDuyn-ENC/library/internal/embed"
+	"github.com/DDuyn-ENC/library/internal/embedding"
 	"github.com/DDuyn-ENC/library/internal/model"
 	"github.com/DDuyn-ENC/library/internal/search"
 )
 
 // Embedder convierte textos en vectores para la búsqueda semántica. La
 // configuración elige el Proveedor; WithEmbedder permite inyectar uno propio.
-type Embedder = embed.Embedder
+type Embedder = embedding.Embedder
 
 // EmbeddingsConfig configura el Proveedor de embeddings.
 type EmbeddingsConfig = config.EmbeddingsConfig
