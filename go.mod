@@ -1,4 +1,4 @@
-module github.com/DDuyn-ENC/sparck
+module github.com/dduyn/sparck
 
 go 1.27.5
 

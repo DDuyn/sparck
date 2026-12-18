@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
-	"github.com/DDuyn-ENC/sparck/internal/web"
+	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/web"
 )
 
 func main() {

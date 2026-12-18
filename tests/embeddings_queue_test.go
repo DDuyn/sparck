@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/library"
 )
 
 func TestIndexingAndSearchingDoNotWaitForEmbeddings(t *testing.T) {

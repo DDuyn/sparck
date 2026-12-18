@@ -19,7 +19,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/library"
 )
 
 //go:embed templates static

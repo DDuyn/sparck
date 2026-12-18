@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/library"
 )
 
 // backlinks devuelve las rutas de los Documentos que enlazan a source:path.

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/library"
 )
 
 func TestOnlyMarkdownOutsideExcludedFoldersIsIndexed(t *testing.T) {

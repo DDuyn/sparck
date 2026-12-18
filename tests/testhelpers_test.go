@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/library"
 )
 
 // openBasic abre una biblioteca sobre testdata/basic con índice temporal.

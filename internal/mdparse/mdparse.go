@@ -10,7 +10,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/dduyn/sparck/internal/model"
 )
 
 // Meta es lo que se extrae de un documento.

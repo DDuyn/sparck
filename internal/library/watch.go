@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/DDuyn-ENC/sparck/internal/source"
+	"github.com/dduyn/sparck/internal/source"
 )
 
 // watchDebounce es lo que se espera sin nuevos cambios antes de reindexar, para

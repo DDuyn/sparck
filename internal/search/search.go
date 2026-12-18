@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/dduyn/sparck/internal/model"
 )
 
 // GroupByDocument deja un resultado por Documento: el de su mejor Fragmento.

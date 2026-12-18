@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/dduyn/sparck/internal/model"
 )
 
 func chunkHit(source, path, breadcrumb string, score float64) model.ChunkHit {

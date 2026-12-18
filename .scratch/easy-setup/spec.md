@@ -42,7 +42,7 @@ El YAML sigue existiendo y se puede editar a mano: la interfaz es otra forma de 
 
 ### Proveedor de embeddings
 17. Como compañero, quiero elegir el Proveedor de una lista de opciones preparadas (Ninguno, GitHub Models, OpenAI, Ollama, Otro compatible con OpenAI) que rellenan el endpoint y solo me piden lo necesario, para no conocer los detalles de cada API.
-18. Como compañero con GitHub Copilot Business, quiero que la opción GitHub Models me explique cómo crear un token con `models:read` (con enlace directo a GitHub), para usar los embeddings incluidos en mi cuenta sin pedir nada a la empresa.
+18. Como compañero con GitHub Copilot Business, quiero que la opción GitHub Models me explique cómo crear un token con `models:read` (con enlace directo a GitHub), para usar los embeddings incluidos en mi cuenta.
 19. Como compañero, quiero pegar una clave de API en la interfaz, o indicar una variable de entorno, para usar OpenAI, GitHub Models u otros servicios.
 20. Como compañero, quiero un botón «Probar conexión» que diga si el Proveedor responde y el modelo existe, para saber si la búsqueda semántica va a funcionar.
 21. Como compañero, quiero elegir el modelo de una lista con los que ofrece el Proveedor (cuando la API lo permita), para no escribir nombres a mano.
@@ -54,7 +54,7 @@ El YAML sigue existiendo y se puede editar a mano: la interfaz es otra forma de 
 
 ## Implementation Decisions
 
-- **Release**: un workflow de GitHub Actions que se dispara con un tag `v*`, compila sin cgo para linux/darwin/windows × amd64/arm64, empaqueta (`.zip` en Windows, `.tar.gz` en el resto) y publica los archivos y sus sumas SHA-256 en una GitHub Release. La versión se inyecta en el binario y se muestra en la interfaz. Antes de la primera Release se renombra el repositorio a `sparck` para que coincida con el módulo Go. Sin firma de código por ahora.
+- **Release**: un workflow de GitHub Actions que se dispara con un tag `v*`, compila sin cgo para linux/darwin/windows × amd64/arm64, empaqueta (`.zip` en Windows, `.tar.gz` en el resto) y publica los archivos y sus sumas SHA-256 en una GitHub Release. La versión se inyecta en el binario y se muestra en la interfaz. Sin firma de código por ahora.
 - **CLI**: sin subcomando, `sparck` equivale a `sparck serve` (necesario para el doble clic). `serve` abre el navegador salvo con `-no-open`. Si la dirección está ocupada por otra instancia de Sparck (se comprueba con una petición a `/status`), abre el navegador en ella y termina; si la ocupa otro programa, falla con un mensaje claro. `index` y `search` sin Fuentes configuradas terminan con un mensaje que remite a `sparck serve`.
 - **Resolución de la configuración**, en este orden: `-config ruta`; `sparck.yaml` en la carpeta actual; `sparck.yaml` en la carpeta de usuario (`os.UserConfigDir()/sparck`). Si no existe ninguno, se usan los valores por defecto y el archivo se crea en la carpeta de usuario al primer guardado. Rutas relativas e índice siguen resolviéndose respecto al archivo de configuración.
 - **Validación**: cero Fuentes deja de ser un error. El resto de reglas se mantiene, pero los errores pasan a estar asociados a un campo para mostrarlos en el formulario.
@@ -88,4 +88,4 @@ El YAML sigue existiendo y se puede editar a mano: la interfaz es otra forma de 
 
 ## Preguntas abiertas
 
-- **GitHub Models con Copilot Business**: confirmar en la documentación oficial los límites de uso de los modelos de embeddings y si el token de una cuenta de empresa necesita que la organización tenga Models activado. Se resuelve al probar el ticket 06; no bloquea nada.
+- **GitHub Models con Copilot Business**: confirmar en la documentación oficial los límites de uso de los modelos de embeddings. Se resuelve al probar el ticket 06; no bloquea nada.

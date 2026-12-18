@@ -14,8 +14,8 @@ import (
 
 	"github.com/bmatcuk/doublestar/v4"
 
-	"github.com/DDuyn-ENC/sparck/internal/config"
-	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/dduyn/sparck/internal/config"
+	"github.com/dduyn/sparck/internal/model"
 )
 
 // Walk lee todos los documentos de la Fuente que encajan con sus patrones

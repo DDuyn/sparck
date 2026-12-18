@@ -1,6 +1,6 @@
 package library
 
-import "github.com/DDuyn-ENC/sparck/internal/embedding"
+import "github.com/dduyn/sparck/internal/embedding"
 
 // Embedder convierte textos en vectores para la búsqueda semántica. La
 // configuración elige el Proveedor; WithEmbedder permite inyectar uno propio.

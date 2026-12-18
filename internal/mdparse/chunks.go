@@ -3,7 +3,7 @@ package mdparse
 import (
 	"strings"
 
-	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/dduyn/sparck/internal/model"
 )
 
 const (

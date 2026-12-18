@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/library"
 )
 
 // watching opens a temp library over an editable folder, indexes it and starts

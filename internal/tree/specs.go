@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/dduyn/sparck/internal/model"
 )
 
 // Specs agrupa los Documentos que viven en specs/<id>-<slug>/ por spec. Las

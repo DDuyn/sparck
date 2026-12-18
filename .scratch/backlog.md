@@ -15,11 +15,10 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
   - **OpenAI**, **Ollama** y **Otro compatible con OpenAI** (lo que ya existe).
 - Embeddings y chat se configuran por separado: no todos los Proveedores ofrecen los dos.
 - Requiere un ADR y cambiar `PRODUCT.md`: la configuración deja de editarse solo a mano.
-- Antes de publicar: renombrar el repo a `sparck` para que coincida con el módulo Go.
 
 ## 2. Configurar el modelo de chat desde la interfaz
 
-Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de la 1 (opciones preparadas, probar conexión, listar modelos) y añade **GitHub Copilot** mediante el **Copilot SDK** oficial (el usuario inicia sesión con GitHub y se usa su suscripción; gasta *premium requests*; comprobar que hay SDK para Go y que la política de la empresa lo permite) y **OpenCode Go**: suscripción con API compatible con OpenAI, solo chat (sin embeddings documentados). Sus modelos gratuitos de Zen solo se pueden usar desde el propio OpenCode. Depende de la 1.
+Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de la 1 (opciones preparadas, probar conexión, listar modelos) y añade **GitHub Copilot** mediante el **Copilot SDK** oficial (el usuario inicia sesión con GitHub y se usa su suscripción; gasta *premium requests*; comprobar que hay SDK para Go) y **OpenCode Go**: suscripción con API compatible con OpenAI, solo chat (sin embeddings documentados). Sus modelos gratuitos de Zen solo se pueden usar desde el propio OpenCode. Depende de la 1.
 
 ## 3. Investigación de lectores de Markdown
 

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DDuyn-ENC/sparck/internal/library"
-	"github.com/DDuyn-ENC/sparck/internal/web"
+	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/web"
 )
 
 // serve levanta el servidor web sobre lib y devuelve una función para hacerle

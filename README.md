@@ -35,7 +35,7 @@ Fuentes:
 Necesitas Go 1.27 o posterior. No hace falta cgo ni ninguna base de datos externa.
 
 ```sh
-go install github.com/DDuyn-ENC/sparck/cmd/sparck@latest
+go install github.com/dduyn/sparck/cmd/sparck@latest
 ```
 
 Esto deja el binario `sparck` en `$(go env GOPATH)/bin`; añade esa carpeta a tu `PATH` si no lo está.
@@ -43,7 +43,7 @@ Esto deja el binario `sparck` en `$(go env GOPATH)/bin`; añade esa carpeta a tu
 También puedes clonar el repositorio y compilarlo:
 
 ```sh
-git clone https://github.com/DDuyn-ENC/sparck.git
+git clone https://github.com/dduyn/sparck.git
 cd sparck
 go build -o sparck ./cmd/sparck
 ```

@@ -1,6 +1,6 @@
 # ADR 0003: Library es una aplicación; la fachada vive en `internal/library`
 
-Estado: aceptado. Sustituye la ubicación de la fachada que fijaban el [ADR 0001](0001-arquitectura-modulos-profundos.md) §1 («paquete raíz `library`») y el [ADR 0002](0002-orquestacion-en-indexer-y-retrieval.md) §1. El producto pasó a llamarse Sparck en el [ADR 0004](0004-nombre-sparck.md): las rutas `github.com/DDuyn-ENC/library` y `cmd/library` de este texto son hoy `github.com/DDuyn-ENC/sparck` y `cmd/sparck`.
+Estado: aceptado. Sustituye la ubicación de la fachada que fijaban el [ADR 0001](0001-arquitectura-modulos-profundos.md) §1 («paquete raíz `library`») y el [ADR 0002](0002-orquestacion-en-indexer-y-retrieval.md) §1. El producto pasó a llamarse Sparck en el [ADR 0004](0004-nombre-sparck.md): las rutas `github.com/DDuyn-ENC/library` y `cmd/library` de este texto son hoy `github.com/dduyn/sparck` y `cmd/sparck` (el repositorio se trasladó a la cuenta personal `dduyn`).
 
 ## Contexto
 
