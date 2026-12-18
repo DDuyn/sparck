@@ -249,7 +249,11 @@ func Save(path string, cfg Config) (err error) {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Chmod(tmp.Name(), 0o644)
+		mode := os.FileMode(0o644)
+		if info, serr := os.Stat(path); serr == nil {
+			mode = info.Mode().Perm() // se respetan los permisos del archivo anterior
+		}
+		err = os.Chmod(tmp.Name(), mode)
 	}
 	if err == nil {
 		err = os.Rename(tmp.Name(), path)

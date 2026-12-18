@@ -137,3 +137,21 @@ func TestConfigSavedByTheApplicationHasNoComments(t *testing.T) {
 		t.Errorf("ConfigHasComments = %v, %v on a file the application wrote", got, err)
 	}
 }
+
+func TestSaveConfigKeepsThePermissionsOfTheExistingFile(t *testing.T) {
+	base := t.TempDir()
+	path := filepath.Join(base, "sparck.yaml")
+	if err := os.WriteFile(path, []byte("sources: []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := library.SaveConfig(path, sampleConfig(t, base)); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("mode = %o, want 600 (kept from the original file)", got)
+	}
+}
