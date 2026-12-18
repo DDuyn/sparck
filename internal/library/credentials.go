@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"fmt"
 	"os"
 
@@ -73,4 +74,40 @@ func (l *Library) CredentialHint(name string) string {
 		return ""
 	}
 	return config.Hint(creds[name])
+}
+
+// Causas de un fallo de TestEmbeddings o EmbeddingModels; se reconocen con
+// errors.Is.
+var (
+	ErrUnreachable   = embedding.ErrUnreachable
+	ErrUnauthorized  = embedding.ErrUnauthorized
+	ErrModelNotFound = embedding.ErrModelNotFound
+	ErrNoModelList   = embedding.ErrNoModelList
+)
+
+// CanListModels indica si el Proveedor de c sabe listar sus modelos; si no, la
+// interfaz no debe ofrecer el control.
+func CanListModels(c EmbeddingsConfig) bool {
+	return embedding.CanListModels(embedding.Settings{Provider: c.Provider, Endpoint: c.Endpoint})
+}
+
+// TestEmbeddings comprueba la conexión con el Proveedor de c embebiendo un texto
+// corto, sin tocar la configuración vigente. key es una clave recién escrita
+// que aún no se ha guardado; vacía, se usa la de api_key_env o api_key_ref.
+func (l *Library) TestEmbeddings(ctx context.Context, c EmbeddingsConfig, key string) error {
+	s, err := embeddingSettings(c, key, l.credsPath)
+	if err != nil {
+		return err
+	}
+	return embedding.Check(ctx, s)
+}
+
+// EmbeddingModels lista los modelos del Proveedor de c (ErrNoModelList si no los
+// ofrece). key funciona como en TestEmbeddings.
+func (l *Library) EmbeddingModels(ctx context.Context, c EmbeddingsConfig, key string) ([]string, error) {
+	s, err := embeddingSettings(c, key, l.credsPath)
+	if err != nil {
+		return nil, err
+	}
+	return embedding.Models(ctx, s)
 }

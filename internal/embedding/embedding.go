@@ -7,6 +7,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"sort"
+)
+
+// Causas con las que falla una prueba de conexión o un listado de modelos; se
+// reconocen con errors.Is.
+var (
+	ErrUnreachable   = errors.New("embeddings: provider is unreachable")
+	ErrUnauthorized  = errors.New("embeddings: the provider rejected the API key")
+	ErrModelNotFound = errors.New("embeddings: the provider does not know the model")
+	ErrNoModelList   = errors.New("embeddings: the provider does not list its models")
 )
 
 // Embedder convierte textos en vectores. Los vectores de un mismo modelo son
@@ -56,4 +67,66 @@ func New(s Settings) (Embedder, error) {
 		return newOpenAI(s), nil
 	}
 	return nil, fmt.Errorf("embeddings: unknown provider %q", s.Provider)
+}
+
+// Check comprueba que el Proveedor responde: embebe un texto corto. Los fallos
+// llevan una de las causas ErrUnreachable, ErrUnauthorized o ErrModelNotFound
+// cuando se reconocen.
+func Check(ctx context.Context, s Settings) error {
+	e, err := New(s)
+	if err != nil {
+		return err
+	}
+	if e == nil {
+		return errors.New("embeddings: no provider selected")
+	}
+	_, err = e.Embed(ctx, []string{"Sparck"})
+	return err
+}
+
+// modelLister lo implementan los adaptadores que saben listar sus modelos.
+type modelLister interface {
+	Models(ctx context.Context) ([]string, error)
+}
+
+// githubModelsHost es el servidor de GitHub Models: su endpoint de inferencia
+// no publica /models (el catálogo está en otra ruta).
+const githubModelsHost = "models.github.ai"
+
+// CanListModels indica si el Proveedor de s ofrece listar sus modelos; si no,
+// la interfaz oculta el control.
+func CanListModels(s Settings) bool {
+	switch s.Provider {
+	case "ollama":
+		return true
+	case "openai":
+		u, err := url.Parse(s.Endpoint)
+		return err != nil || u.Hostname() != githubModelsHost
+	}
+	return false
+}
+
+// Models lista los modelos del Proveedor, ordenados. Devuelve ErrNoModelList si
+// el Proveedor no lo ofrece.
+func Models(ctx context.Context, s Settings) ([]string, error) {
+	if !CanListModels(s) {
+		return nil, ErrNoModelList
+	}
+	var l modelLister
+	switch s.Provider {
+	case "ollama":
+		l = newOllama(s)
+	case "openai":
+		l = newOpenAI(s)
+	}
+	models, err := l.Models(ctx)
+	var he *httpError
+	if errors.As(err, &he) && (he.Status == 404 || he.Status == 405 || he.Status == 501) {
+		return nil, ErrNoModelList
+	}
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(models)
+	return models, nil
 }

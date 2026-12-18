@@ -23,6 +23,8 @@ type providerAPI struct {
 	bodies  []map[string]any
 	status  int // non-zero: every request fails with it
 	respond func(inputs []string) any
+	// models is the body of the model listing (GET); nil answers 404.
+	models any
 }
 
 func newProviderAPI(t *testing.T, respond func(inputs []string) any) *providerAPI {
@@ -39,6 +41,17 @@ func newProviderAPI(t *testing.T, respond func(inputs []string) any) *providerAP
 		p.mu.Unlock()
 		if status != 0 {
 			http.Error(w, "boom", status)
+			return
+		}
+		if r.Method == http.MethodGet {
+			p.mu.Lock()
+			models := p.models
+			p.mu.Unlock()
+			if models == nil {
+				http.NotFound(w, r)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(models)
 			return
 		}
 		var inputs []string

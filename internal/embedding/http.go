@@ -18,6 +18,32 @@ const (
 
 var httpClient = &http.Client{Timeout: 2 * time.Minute}
 
+// httpError es una respuesta que no es 2xx. Se reconoce como ErrUnauthorized o
+// ErrModelNotFound según el estado.
+type httpError struct {
+	Status int
+	msg    string
+}
+
+func (e *httpError) Error() string { return e.msg }
+
+func (e *httpError) Is(target error) bool {
+	switch target {
+	case ErrUnauthorized:
+		return e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden
+	case ErrModelNotFound:
+		return e.Status == http.StatusNotFound || (e.Status == http.StatusBadRequest && strings.Contains(strings.ToLower(e.msg), "model"))
+	}
+	return false
+}
+
+// unreachableError es un fallo de red: sin conexión, DNS, rechazo o tiempo agotado.
+type unreachableError struct{ err error }
+
+func (e *unreachableError) Error() string        { return "embeddings: " + e.err.Error() }
+func (e *unreachableError) Unwrap() error        { return e.err }
+func (e *unreachableError) Is(target error) bool { return target == ErrUnreachable }
+
 // postJSON envía body como JSON y decodifica la respuesta en out. Cualquier
 // estado que no sea 2xx es un error que incluye el código y el arranque del
 // cuerpo, para que la búsqueda degrade a texto y el estado lo muestre.
@@ -26,22 +52,33 @@ func postJSON(ctx context.Context, url, apiKey string, body, out any) error {
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(raw))
+	return doJSON(ctx, http.MethodPost, url, apiKey, bytes.NewReader(raw), out)
+}
+
+// getJSON pide url y decodifica la respuesta en out (ver postJSON).
+func getJSON(ctx context.Context, url, apiKey string, out any) error {
+	return doJSON(ctx, http.MethodGet, url, apiKey, nil, out)
+}
+
+func doJSON(ctx context.Context, method, url, apiKey string, body io.Reader, out any) error {
+	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	if apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+apiKey)
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("embeddings: %w", err)
+		return &unreachableError{err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("embeddings: %s returned HTTP %d: %s", url, resp.StatusCode, strings.TrimSpace(string(msg)))
+		return &httpError{Status: resp.StatusCode, msg: fmt.Sprintf("embeddings: %s returned HTTP %d: %s", url, resp.StatusCode, strings.TrimSpace(string(msg)))}
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 		return fmt.Errorf("embeddings: decode response from %s: %w", url, err)
@@ -57,13 +94,31 @@ func baseURL(endpoint, def string) string {
 }
 
 // ollama habla con la API /api/embed de Ollama.
-type ollama struct{ url, model string }
+type ollama struct{ base, url, model string }
 
 func newOllama(s Settings) *ollama {
-	return &ollama{url: baseURL(s.Endpoint, defaultOllamaEndpoint) + "/api/embed", model: s.Model}
+	base := baseURL(s.Endpoint, defaultOllamaEndpoint)
+	return &ollama{base: base, url: base + "/api/embed", model: s.Model}
 }
 
 func (o *ollama) Model() string { return o.model }
+
+// Models devuelve los modelos instalados (GET /api/tags).
+func (o *ollama) Models(ctx context.Context) ([]string, error) {
+	var resp struct {
+		Models []struct {
+			Name string `json:"name"`
+		} `json:"models"`
+	}
+	if err := getJSON(ctx, o.base+"/api/tags", "", &resp); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range resp.Models {
+		out = append(out, m.Name)
+	}
+	return out, nil
+}
 
 func (o *ollama) Embed(ctx context.Context, texts []string) ([][]float32, error) {
 	var resp struct {
@@ -80,13 +135,31 @@ func (o *ollama) Embed(ctx context.Context, texts []string) ([][]float32, error)
 
 // openAI habla con la API /embeddings de OpenAI y de los servidores compatibles
 // (Azure OpenAI, LM Studio, GitHub Models…).
-type openAI struct{ url, model, key string }
+type openAI struct{ base, url, model, key string }
 
 func newOpenAI(s Settings) *openAI {
-	return &openAI{url: baseURL(s.Endpoint, defaultOpenAIEndpoint) + "/embeddings", model: s.Model, key: s.APIKey}
+	base := baseURL(s.Endpoint, defaultOpenAIEndpoint)
+	return &openAI{base: base, url: base + "/embeddings", model: s.Model, key: s.APIKey}
 }
 
 func (o *openAI) Model() string { return o.model }
+
+// Models devuelve los modelos que publica el servidor (GET /models), si lo hace.
+func (o *openAI) Models(ctx context.Context) ([]string, error) {
+	var resp struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := getJSON(ctx, o.base+"/models", o.key, &resp); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range resp.Data {
+		out = append(out, m.ID)
+	}
+	return out, nil
+}
 
 func (o *openAI) Embed(ctx context.Context, texts []string) ([][]float32, error) {
 	var resp struct {
