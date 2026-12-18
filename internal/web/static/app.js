@@ -3,6 +3,19 @@
 (function () {
   "use strict";
 
+  // --- Tema: alterna claro/oscuro y recuerda la preferencia -----------------
+  function currentTheme() {
+    var set = document.documentElement.dataset.theme;
+    if (set) return set;
+    return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#theme-toggle")) return;
+    var next = currentTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (err) {}
+  });
+
   // --- Árbol: marca el documento actual y despliega su rama --------------------
   function syncTree() {
     var tree = document.getElementById("tree");

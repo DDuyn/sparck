@@ -7,6 +7,9 @@
   --accent: #0969da;
   --accent-soft: #ddf4ff;
   --code-bg: #f6f8fa;
+  --mark-bg: #fff1a8;
+  --on-accent: #fff;
+  color-scheme: light;
   --topbar-h: 48px;
   --tree-w: 300px;
   --toc-w: 240px;
@@ -103,7 +106,7 @@ a:hover { text-decoration: underline; }
 .result .path { font-family: var(--mono); }
 .result .breadcrumb { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
 .result .snippet { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-mark { background: #fff1a8; color: inherit; border-radius: 2px; padding: 0 1px; }
+mark { background: var(--mark-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
 kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--bg-soft); font: 12px var(--mono); }
 
 /* --- Layout de tres zonas: árbol | contenido | TOC --- */
@@ -168,7 +171,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
   white-space: nowrap;
 }
 .tree a:hover { background: var(--accent-soft); text-decoration: none; }
-.tree a[aria-current="page"] { background: var(--accent); color: #fff; }
+.tree a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
 
 /* --- Cabecera del documento --- */
 .doc-meta { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
@@ -262,3 +265,32 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 #backlinks { margin-top: 40px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-soft); font-size: 14px; }
 #backlinks h2 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 #backlinks ul { list-style: none; margin: 0; padding: 0; }
+
+/* --- Modo oscuro: sigue al sistema salvo que el usuario haya elegido --- */
+:root[data-theme="dark"] {
+  --bg: #0d1117; --bg-soft: #161b22; --fg: #e6edf3; --muted: #8d96a0;
+  --border: #30363d; --accent: #58a6ff; --accent-soft: #10243e;
+  --code-bg: #161b22; --mark-bg: #5a4a00; --on-accent: #0d1117;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117; --bg-soft: #161b22; --fg: #e6edf3; --muted: #8d96a0;
+    --border: #30363d; --accent: #58a6ff; --accent-soft: #10243e;
+    --code-bg: #161b22; --mark-bg: #5a4a00; --on-accent: #0d1117;
+    color-scheme: dark;
+  }
+}
+.hljs { color: var(--fg); }
+:root[data-theme="dark"] .hljs-keyword, :root[data-theme="dark"] .hljs-type { color: #ff7b72; }
+:root[data-theme="dark"] .hljs-string, :root[data-theme="dark"] .hljs-attr { color: #a5d6ff; }
+:root[data-theme="dark"] .hljs-title, :root[data-theme="dark"] .hljs-built_in { color: #d2a8ff; }
+:root[data-theme="dark"] .hljs-comment { color: #8b949e; }
+:root[data-theme="dark"] .hljs-number, :root[data-theme="dark"] .hljs-literal { color: #79c0ff; }
+
+.theme-toggle { margin-left: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-soft); color: var(--fg); font-size: 16px; line-height: 1; padding: 5px 9px; cursor: pointer; }
+
+/* --- Estado del índice --- */
+.status { position: fixed; right: 12px; bottom: 8px; z-index: 5; padding: 2px 10px; font-size: 12px; color: var(--muted); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; }
+.status-pending { color: var(--accent); }
+.status-error { color: #cf222e; }

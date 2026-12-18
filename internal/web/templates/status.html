@@ -1,0 +1,9 @@
+{{/* Estado del índice. Se reemplaza a sí mismo cada 4 s; hx-target="this" anula el destino #page heredado del body. */ -}}
+{{define "status"}}<div id="status" class="status" hx-get="/status" hx-trigger="every 4s" hx-target="this" hx-swap="outerHTML" aria-live="polite">
+<span>{{.Documents}} documentos · {{.Chunks}} fragmentos</span>
+{{- if .Embeddings.Enabled}}
+<span title="Modelo {{.Embeddings.Model}}">· {{.Embeddings.Embedded}} embeddings ({{.Embeddings.Model}})</span>
+{{- if .Embeddings.Pending}} <span class="status-pending">· {{.Embeddings.Pending}} pendientes</span>{{end}}
+{{- if .Embeddings.Error}} <span class="status-error" title="{{.Embeddings.Error}}">· {{.Embeddings.Error}}</span>{{end}}
+{{- end}}
+</div>{{end}}

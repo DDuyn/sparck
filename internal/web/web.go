@@ -32,6 +32,7 @@ type Library interface {
 	Search(ctx context.Context, query string, filters ...library.Filter) ([]library.Result, error)
 	Specs(ctx context.Context) ([]library.SpecGroup, error)
 	Overview(ctx context.Context) (library.Overview, error)
+	Status(ctx context.Context) (library.Status, error)
 }
 
 func init() {
@@ -49,7 +50,7 @@ type server struct {
 // New construye el manejador HTTP de la web sobre lib.
 func New(lib Library) (http.Handler, error) {
 	s := &server{lib: lib, pages: map[string]*template.Template{}}
-	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error"} {
+	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status"} {
 		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
@@ -66,6 +67,7 @@ func New(lib Library) (http.Handler, error) {
 	mux.HandleFunc("GET /doc/{source}/{path...}", s.doc)
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /specs", s.specs)
+	mux.HandleFunc("GET /status", s.status)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 	mux.HandleFunc("/", s.notFound) // cualquier otra ruta
 	return mux, nil

@@ -1,0 +1,45 @@
+# Copy to library.yaml and adjust. Relative paths are resolved against this file.
+server:
+  addr: 127.0.0.1:7777
+
+index:
+  path: .library/index.db
+
+sources:
+  # The first source is this very repo: its specs, tickets and ADRs get indexed.
+  - name: library
+    path: .
+    exclude:
+      - "tests/testdata/**"
+  # Add more sources, one per folder of Markdown:
+  # - name: other-repo
+  #   path: ../other-repo
+  #   include: ["**/*.md"]
+  #   exclude: ["**/playwright-report/**"]
+
+# Rules are checked in order; the first match wins. Defining any rule replaces
+# the built-in ones, so the defaults are repeated here after the two custom ones.
+classify:
+  - { pattern: ".scratch/**/issues/**", type: ticket }
+  - { pattern: "docs/adr/**", type: adr }
+  - { pattern: "**/constitution*.md", type: constitution }
+  - { pattern: "**/specs/*/spec.md", type: spec }
+  - { pattern: "**/specs/*/plan.md", type: plan }
+  - { pattern: "**/specs/*/tasks.md", type: tasks }
+  - { pattern: "**/specs/**", type: spec-artifact }
+  - { pattern: "**/skills/**", type: skill }
+  - { pattern: "**/*", type: doc }
+
+# Semantic search is optional; without a provider, search is full-text only.
+embeddings:
+  provider: none        # none | ollama | openai
+  # --- Ollama (local) ---
+  # provider: ollama
+  # model: nomic-embed-text
+  # endpoint: http://localhost:11434      # default
+  # --- OpenAI or any compatible API (Azure OpenAI, LM Studio, GitHub Models...) ---
+  # provider: openai
+  # model: text-embedding-3-small
+  # endpoint: https://api.openai.com/v1   # default; change it for other servers
+  # api_key_env: OPENAI_API_KEY           # name of the environment variable, never the key
+  # batch_size: 32

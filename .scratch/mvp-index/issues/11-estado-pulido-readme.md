@@ -4,11 +4,11 @@
 
 **Blocked by:** 06, 07, 08
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Indicador de estado como parcial con polling htmx (fachada `Status`).
-- [ ] Modo claro/oscuro con CSS propio basado en variables; preferencia recordada.
-- [ ] `library.example.yaml` con el propio repo como primera Fuente, clasificando tickets de `.scratch/**/issues/**` como `ticket` y `docs/adr/**` como `adr`.
-- [ ] README: instalación, configuración, Proveedores soportados, uso de la CLI.
-- [ ] Ninguna referencia a proyectos concretos en código, defaults ni documentación.
-- [ ] Tests HTTP del parcial de estado.
+- [x] Indicador de estado como parcial con polling htmx (fachada `Status`).
+- [x] Modo claro/oscuro con CSS propio basado en variables; preferencia recordada.
+- [x] `library.example.yaml` con el propio repo como primera Fuente, clasificando tickets de `.scratch/**/issues/**` como `ticket` y `docs/adr/**` como `adr`.
+- [x] README: instalación, configuración, Proveedores soportados, uso de la CLI.
+- [x] Ninguna referencia a proyectos concretos en código, defaults ni documentación.
+- [x] Tests HTTP del parcial de estado.
