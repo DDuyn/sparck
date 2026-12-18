@@ -187,6 +187,9 @@ func serve(ctx context.Context, lib *library.Library, addr string, stdout, stder
 		fmt.Fprintf(stdout, "calculando %d embeddings en segundo plano (modelo %s)\n", st.Embeddings.Pending, st.Embeddings.Model)
 	}
 
+	if err := lib.Watch(ctx); err != nil {
+		return err
+	}
 	handler, err := web.New(lib)
 	if err != nil {
 		return err

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 
 	"path"
 
@@ -114,6 +115,9 @@ type Library struct {
 	classifier classify.Classifier
 	embedder   Embedder            // nil si la búsqueda semántica está desactivada
 	queue      *indexer.EmbedQueue // el cálculo de embeddings en segundo plano (nil si no hay embedder)
+
+	watchMu    sync.Mutex
+	watchStops []func() // detienen cada Watch activo y esperan a que termine
 }
 
 // Open valida la configuración y abre (o crea) el índice. Si hay un Proveedor
@@ -163,6 +167,13 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
 func (l *Library) Close() error {
+	l.watchMu.Lock()
+	stops := l.watchStops
+	l.watchStops = nil
+	l.watchMu.Unlock()
+	for _, stop := range stops {
+		stop()
+	}
 	if l.queue != nil {
 		l.queue.Shutdown()
 	}
