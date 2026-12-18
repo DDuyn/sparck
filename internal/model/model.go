@@ -10,6 +10,12 @@ type Document struct {
 	Hash    string // SHA-256 hex del contenido
 }
 
+// DocKey identifica un Documento dentro del índice.
+type DocKey struct {
+	Source string
+	Path   string
+}
+
 // Hit es un Documento encontrado por una búsqueda.
 type Hit struct {
 	Source string

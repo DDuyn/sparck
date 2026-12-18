@@ -5,9 +5,11 @@ package source
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"unicode/utf8"
 
 	"github.com/bmatcuk/doublestar/v4"
 
@@ -16,17 +18,24 @@ import (
 )
 
 // Walk lee todos los documentos de la Fuente que encajan con sus patrones
-// include/exclude y llama a fn por cada uno. Se detiene en el primer error.
-func Walk(src config.SourceConfig, fn func(model.Document) error) error {
+// include/exclude y llama a visit por cada uno; un error de visit detiene el
+// recorrido. Un archivo ilegible o que no es UTF-8 válido no detiene nada:
+// se notifica con warn (ruta relativa y causa) y se continúa.
+func Walk(src config.SourceConfig, visit func(model.Document) error, warn func(path string, err error)) error {
 	return filepath.WalkDir(src.Path, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src.Path, p)
-		if err != nil {
-			return err
+		rel, relErr := filepath.Rel(src.Path, p)
+		if relErr != nil {
+			return relErr
 		}
 		rel = filepath.ToSlash(rel)
+		if err != nil {
+			// No se puede leer una entrada o una carpeta: avisar y seguir.
+			warn(rel, err)
+			if d != nil && d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 
 		if d.IsDir() {
 			// Los patrones de carpeta se escriben como `**/x/**`, que no casan
@@ -43,10 +52,15 @@ func Walk(src config.SourceConfig, fn func(model.Document) error) error {
 
 		data, err := os.ReadFile(p)
 		if err != nil {
-			return err
+			warn(rel, err)
+			return nil
+		}
+		if !utf8.Valid(data) {
+			warn(rel, errors.New("el archivo no es UTF-8 válido"))
+			return nil
 		}
 		sum := sha256.Sum256(data)
-		return fn(model.Document{
+		return visit(model.Document{
 			Source:  src.Name,
 			Path:    rel,
 			Content: string(data),

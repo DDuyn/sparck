@@ -106,6 +106,25 @@ func query(name string) string {
 	return string(b)
 }
 
+// Hashes devuelve el hash de contenido de cada Documento indexado.
+func (s *Store) Hashes(ctx context.Context) (map[model.DocKey]string, error) {
+	rows, err := s.db.QueryContext(ctx, query("list_hashes"))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[model.DocKey]string{}
+	for rows.Next() {
+		var k model.DocKey
+		var h string
+		if err := rows.Scan(&k.Source, &k.Path, &h); err != nil {
+			return nil, err
+		}
+		out[k] = h
+	}
+	return out, rows.Err()
+}
+
 // Batch agrupa escrituras en una única transacción atómica.
 type Batch struct {
 	tx *sql.Tx
@@ -123,6 +142,12 @@ func (s *Store) Begin(ctx context.Context) (*Batch, error) {
 // Replace inserta el Documento o sustituye el que tenía la misma Fuente y ruta.
 func (b *Batch) Replace(ctx context.Context, d model.Document) error {
 	_, err := b.tx.ExecContext(ctx, query("upsert_document"), d.Source, d.Path, d.Content, d.Hash)
+	return err
+}
+
+// Delete elimina el Documento (y todo lo derivado de él) del índice.
+func (b *Batch) Delete(ctx context.Context, k model.DocKey) error {
+	_, err := b.tx.ExecContext(ctx, query("delete_document"), k.Source, k.Path)
 	return err
 }
 

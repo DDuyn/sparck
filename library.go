@@ -4,6 +4,7 @@ package library
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/model"
@@ -25,7 +26,11 @@ func LoadConfig(path string) (Config, error) { return config.Load(path) }
 
 // IndexReport resume el resultado de indexar.
 type IndexReport struct {
-	Added int
+	Added     int      // documentos nuevos
+	Modified  int      // documentos cuyo contenido cambió
+	Deleted   int      // documentos que ya no existen en disco
+	Unchanged int      // documentos idénticos, no reprocesados
+	Warnings  []string // archivos que no se pudieron indexar
 }
 
 // Library es una biblioteca abierta sobre un índice.
@@ -50,27 +55,57 @@ func Open(cfg Config) (*Library, error) {
 // Close libera el índice.
 func (l *Library) Close() error { return l.store.Close() }
 
-// Index recorre las Fuentes y guarda sus Documentos en el índice, todo en una
-// única transacción: o se indexa todo o nada.
+// Index sincroniza el índice con el disco, en una única transacción: solo se
+// reescriben los Documentos nuevos o modificados (por hash) y se eliminan los
+// que ya no existen. Un archivo que no se puede leer genera un aviso, no un
+// error, y conserva su versión indexada.
 func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	var rep IndexReport
+	known, err := l.store.Hashes(ctx)
+	if err != nil {
+		return rep, err
+	}
 	batch, err := l.store.Begin(ctx)
 	if err != nil {
 		return rep, err
 	}
 	defer batch.Rollback()
 
+	seen := map[model.DocKey]bool{}
 	for _, src := range l.cfg.Sources {
-		err := source.Walk(src, func(d model.Document) error {
-			if err := batch.Replace(ctx, d); err != nil {
-				return err
+		visit := func(d model.Document) error {
+			key := model.DocKey{Source: d.Source, Path: d.Path}
+			seen[key] = true
+			oldHash, existed := known[key]
+			switch {
+			case existed && oldHash == d.Hash:
+				rep.Unchanged++
+				return nil
+			case existed:
+				rep.Modified++
+			default:
+				rep.Added++
 			}
-			rep.Added++
-			return nil
-		})
-		if err != nil {
+			return batch.Replace(ctx, d)
+		}
+		warn := func(path string, err error) {
+			// El archivo sigue en disco: no lo damos por borrado.
+			seen[model.DocKey{Source: src.Name, Path: path}] = true
+			rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: %s: %v", src.Name, path, err))
+		}
+		if err := source.Walk(src, visit, warn); err != nil {
 			return IndexReport{}, err
 		}
+	}
+
+	for key := range known {
+		if seen[key] {
+			continue
+		}
+		if err := batch.Delete(ctx, key); err != nil {
+			return IndexReport{}, err
+		}
+		rep.Deleted++
 	}
 	if err := batch.Commit(); err != nil {
 		return IndexReport{}, err

@@ -67,7 +67,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "error:", err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "indexados %d documentos\n", rep.Added)
+		fmt.Fprintf(stdout, "añadidos %d, modificados %d, borrados %d, sin cambios %d\n",
+			rep.Added, rep.Modified, rep.Deleted, rep.Unchanged)
+		for _, w := range rep.Warnings {
+			fmt.Fprintln(stderr, "aviso:", w)
+		}
 	case "search":
 		results, err := lib.Search(ctx, query)
 		if err != nil {

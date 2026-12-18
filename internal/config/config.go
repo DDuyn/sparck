@@ -57,6 +57,9 @@ func Load(path string) (Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return Config{}, fmt.Errorf("config: parse %s: %w", path, err)
 	}
+	if cfg.Index.Path == "" {
+		cfg.Index.Path = defaultIndexPath // relativo: se resuelve junto al archivo
+	}
 	base := filepath.Dir(path)
 	cfg.Index.Path = resolve(base, cfg.Index.Path)
 	for i := range cfg.Sources {

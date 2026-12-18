@@ -6,10 +6,10 @@
 
 **Status:** ready-for-agent
 
-- [ ] Documentos sin cambios no se reparsean.
-- [ ] Documentos modificados se reindexan (Fragmentos sustituidos).
-- [ ] Documentos borrados desaparecen del índice junto con sus Fragmentos (y, cuando existan, vectores y enlaces).
-- [ ] Un archivo ilegible o mal formado se reporta como aviso y el resto se indexa.
-- [ ] `IndexReport` con contadores y avisos; `library index` lo imprime.
-- [ ] Migraciones de esquema versionadas al abrir el índice.
-- [ ] Tests de integración sobre la fachada: indexar, modificar, borrar, reindexar sin cambios.
+- [x] Documentos sin cambios no se reparsean.
+- [x] Documentos modificados se reindexan (Fragmentos sustituidos).
+- [x] Documentos borrados desaparecen del índice junto con sus Fragmentos (y, cuando existan, vectores y enlaces).
+- [x] Un archivo ilegible o mal formado se reporta como aviso y el resto se indexa.
+- [x] `IndexReport` con contadores y avisos; `library index` lo imprime.
+- [x] Migraciones de esquema versionadas al abrir el índice.
+- [x] Tests de integración sobre la fachada: indexar, modificar, borrar, reindexar sin cambios.

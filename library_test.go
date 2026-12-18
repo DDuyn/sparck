@@ -275,3 +275,140 @@ func TestReopeningExistingIndexKeepsDocumentsAndMigrationsAreIdempotent(t *testi
 		t.Fatalf("tras reabrir, results = %v, want 1", paths(got))
 	}
 }
+
+// tempLibrary abre una biblioteca sobre una carpeta temporal editable.
+func tempLibrary(t *testing.T) (lib *library.Library, dir string) {
+	t.Helper()
+	dir = t.TempDir()
+	lib, err := library.Open(library.Config{
+		Index:   library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources: []library.SourceConfig{{Name: "s", Path: dir}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { lib.Close() })
+	return lib, dir
+}
+
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustIndex(t *testing.T, lib *library.Library) library.IndexReport {
+	t.Helper()
+	rep, err := lib.Index(context.Background())
+	if err != nil {
+		t.Fatalf("Index: %v", err)
+	}
+	return rep
+}
+
+func TestIndexReportsAddedModifiedDeletedAndUnchanged(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	writeFile(t, dir, "a.md", "# A\n\nmanzana")
+	writeFile(t, dir, "b.md", "# B\n\npera")
+
+	rep := mustIndex(t, lib)
+	if rep.Added != 2 || rep.Modified != 0 || rep.Deleted != 0 || rep.Unchanged != 0 {
+		t.Fatalf("primera pasada = %+v, want 2 añadidos", rep)
+	}
+
+	rep = mustIndex(t, lib)
+	if rep.Unchanged != 2 || rep.Added != 0 || rep.Modified != 0 || rep.Deleted != 0 {
+		t.Fatalf("sin cambios = %+v, want 2 sin cambios", rep)
+	}
+
+	writeFile(t, dir, "a.md", "# A\n\nnaranja")
+	rep = mustIndex(t, lib)
+	if rep.Modified != 1 || rep.Unchanged != 1 || rep.Added != 0 || rep.Deleted != 0 {
+		t.Fatalf("tras modificar = %+v, want 1 modificado y 1 sin cambios", rep)
+	}
+
+	if err := os.Remove(filepath.Join(dir, "b.md")); err != nil {
+		t.Fatal(err)
+	}
+	rep = mustIndex(t, lib)
+	if rep.Deleted != 1 || rep.Unchanged != 1 || rep.Added != 0 || rep.Modified != 0 {
+		t.Fatalf("tras borrar = %+v, want 1 borrado y 1 sin cambios", rep)
+	}
+}
+
+func TestDeletedDocumentsDisappearFromSearch(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	ctx := context.Background()
+	writeFile(t, dir, "a.md", "# A\n\nmanzana")
+	mustIndex(t, lib)
+	if got, _ := lib.Search(ctx, "manzana"); len(got) != 1 {
+		t.Fatalf("antes de borrar: %v", paths(got))
+	}
+
+	os.Remove(filepath.Join(dir, "a.md"))
+	mustIndex(t, lib)
+
+	if got, _ := lib.Search(ctx, "manzana"); len(got) != 0 {
+		t.Fatalf("el documento borrado sigue buscable: %v", paths(got))
+	}
+}
+
+func TestUnreadableDocumentIsReportedAsWarningAndTheRestIsIndexed(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	writeFile(t, dir, "ok.md", "# Ok\n\nmanzana")
+	// Bytes que no son UTF-8 válido: el documento está mal formado.
+	if err := os.WriteFile(filepath.Join(dir, "roto.md"), []byte{'#', ' ', 0xff, 0xfe, 0xfd}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rep := mustIndex(t, lib)
+
+	if rep.Added != 1 {
+		t.Errorf("Added = %d, want 1 (solo ok.md)", rep.Added)
+	}
+	if len(rep.Warnings) != 1 || !strings.Contains(rep.Warnings[0], "roto.md") {
+		t.Errorf("warnings = %v, want un aviso que mencione roto.md", rep.Warnings)
+	}
+	if got, _ := lib.Search(context.Background(), "manzana"); len(got) != 1 {
+		t.Errorf("el resto no se indexó: %v", paths(got))
+	}
+}
+
+func TestDocumentThatBecomesUnreadableIsKeptNotDeleted(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	writeFile(t, dir, "a.md", "# A\n\nmanzana")
+	mustIndex(t, lib)
+
+	// Ahora el archivo sigue en disco pero está mal formado.
+	if err := os.WriteFile(filepath.Join(dir, "a.md"), []byte{0xff, 0xfe}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep := mustIndex(t, lib)
+
+	if rep.Deleted != 0 || len(rep.Warnings) != 1 {
+		t.Fatalf("report = %+v, want 0 borrados y 1 aviso", rep)
+	}
+	if got, _ := lib.Search(context.Background(), "manzana"); len(got) != 1 {
+		t.Fatalf("la versión indexada debería conservarse: %v", paths(got))
+	}
+}
+
+func TestLoadConfigDefaultIndexPathLivesNextToTheConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "library.yaml")
+	if err := os.WriteFile(cfgPath, []byte("sources:\n  - name: a\n    path: .\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := library.LoadConfig(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, ".library", "index.db"); cfg.Index.Path != want {
+		t.Fatalf("index path = %q, want %q", cfg.Index.Path, want)
+	}
+}
