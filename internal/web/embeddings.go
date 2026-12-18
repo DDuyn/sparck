@@ -309,8 +309,8 @@ func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string) 
 	return f, true
 }
 
-// describeProbeError explica en castellano por qué falló una prueba, sin
-// repetir nunca la clave que se probó.
+// describeProbeError explica en castellano por qué falló una prueba. Nunca
+// incluye el texto del error, que podría contener una clave.
 func describeProbeError(err error, f embeddingsForm) string {
 	switch {
 	case errors.Is(err, library.ErrUnreachable):
@@ -326,11 +326,10 @@ func describeProbeError(err error, f embeddingsForm) string {
 	case errors.Is(err, library.ErrNoModelList):
 		return "Este Proveedor no ofrece la lista de modelos; escribe el nombre a mano."
 	}
-	detail := err.Error()
-	if f.key != "" {
-		detail = strings.ReplaceAll(detail, f.key, "…")
-	}
-	return "El Proveedor ha respondido con un error: " + detail
+	// El detalle puede traer el cuerpo de la respuesta, que algunos Proveedores
+	// rellenan con la petición (y su clave): se registra, pero no se muestra.
+	log.Printf("web: embeddings probe: %v", err)
+	return "El Proveedor ha respondido con un error. Revisa la dirección, el modelo y la clave; el detalle está en el registro de Sparck."
 }
 
 func (s *server) renderPartial(w http.ResponseWriter, name string, data any) {

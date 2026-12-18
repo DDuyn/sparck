@@ -2,6 +2,7 @@ package tests
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
@@ -281,4 +282,19 @@ func TestEachOptionKeepsItsOwnKey(t *testing.T) {
 	}
 	// Back to GitHub Models: its token is still there.
 	mustContain(t, e.do("GET", "/settings/embeddings/fields?preset=github", nil).Body.String(), "1111")
+}
+
+func TestConnectionTestNeverEchoesTheProviderBodyEvenWithASavedKey(t *testing.T) {
+	const saved = "saved-key-ECHOED-5678"
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "bad request from "+r.Header.Get("Authorization"), http.StatusInternalServerError)
+	}))
+	t.Cleanup(echo.Close)
+	e := newSettingsEnv(t)
+	if err := e.lib.SaveCredential("openai-compatible", saved); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {echo.URL}, "model": {"m"}})
+	mustContain(t, rec.Body.String(), "ha respondido con un error")
+	mustNotContain(t, rec.Body.String(), saved)
 }
