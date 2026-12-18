@@ -36,6 +36,11 @@ type Library interface {
 	Status(ctx context.Context) (library.Status, error)
 	Config() library.Config
 	Reconfigure(ctx context.Context, cfg library.Config, opts ...library.Option) (library.IndexReport, error)
+	SaveCredential(name, value string) error
+	CredentialHint(name string) string
+	HasCredential(name string) bool
+	TestEmbeddings(ctx context.Context, c library.EmbeddingsConfig, key string) error
+	EmbeddingModels(ctx context.Context, c library.EmbeddingsConfig, key string) ([]string, error)
 }
 
 func init() {
@@ -59,7 +64,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 		opt(s)
 	}
 	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome"} {
-		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/sourcerow.html", "templates/"+page+".html")
+		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
 		}
@@ -81,6 +86,10 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /settings", s.settings)
 	mux.HandleFunc("POST /settings", s.settingsSave)
 	mux.HandleFunc("GET /settings/preview", s.preview)
+	mux.HandleFunc("POST /settings/embeddings", s.embeddingsSave)
+	mux.HandleFunc("GET /settings/embeddings/fields", s.embeddingsFields)
+	mux.HandleFunc("POST /settings/embeddings/test", s.embeddingsTest)
+	mux.HandleFunc("POST /settings/embeddings/models", s.embeddingsModels)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 	mux.HandleFunc("/", s.notFound) // cualquier otra ruta
 	return protect(addr, mux), nil

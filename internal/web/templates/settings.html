@@ -13,6 +13,7 @@
 {{range .Rows}}{{template "source-row" .}}
 {{end}}
 <p class="actions"><button type="submit" name="action" value="add">Añadir carpeta</button> <button type="submit" name="action" value="save" class="primary">Guardar</button></p>
-</form>{{end}}
+</form>
+{{with .Embeddings}}{{template "embeddings-section" .}}{{end}}{{end}}
 </main>
 </div>{{end}}

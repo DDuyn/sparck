@@ -111,3 +111,9 @@ func (l *Library) EmbeddingModels(ctx context.Context, c EmbeddingsConfig, key s
 	}
 	return embedding.Models(ctx, s)
 }
+
+// HasCredential indica si hay una clave guardada con ese nombre.
+func (l *Library) HasCredential(name string) bool {
+	creds, err := config.LoadCredentials(l.credsPath)
+	return err == nil && creds[name] != ""
+}

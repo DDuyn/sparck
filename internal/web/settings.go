@@ -43,6 +43,7 @@ type settingsView struct {
 	HasComments bool
 	Saved       bool
 	Rows        []sourceRow
+	Embeddings  *embeddingsView // solo en /settings
 }
 
 // previewView es el parcial que acompaña a cada ruta mientras se escribe.
@@ -216,6 +217,9 @@ func countText(p library.SourcePreview) string {
 
 func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status int, page string, view *settingsView) {
 	view.File = s.configFile.Path
+	if page == "settings" && view.Embeddings == nil {
+		view.Embeddings = s.embeddingsView(s.lib.Config().Embeddings)
+	}
 	if s.configFile.Path != "" {
 		has, err := library.ConfigHasComments(s.configFile.Path)
 		if err != nil {

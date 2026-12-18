@@ -1,0 +1,345 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dduyn/sparck/internal/library"
+)
+
+// credentialName es el nombre con el que se guarda la clave del Proveedor en
+// credentials.json (y como se referencia desde el YAML, en api_key_ref).
+const credentialName = "embeddings"
+
+const (
+	githubModelsEndpoint = "https://models.github.ai/inference"
+	ollamaEndpoint       = "http://localhost:11434"
+	openAIHost           = "api.openai.com"
+	probeTimeout         = 30 * time.Second
+)
+
+// preset es una opción preparada del Proveedor: rellena el endpoint y define qué
+// campos se piden.
+type preset struct {
+	Value, Label string
+	Provider     string // adaptador: "none", "ollama" u "openai"
+	Endpoint     string // endpoint fijo o por defecto
+	Model        string // modelo sugerido
+	ShowEndpoint bool
+	ShowKey      bool
+	KeyRequired  bool
+	Suggestions  []string // modelos conocidos, para los que no pueden listarse
+}
+
+var presets = []preset{
+	{Value: "none", Label: "Ninguno (solo búsqueda por texto)", Provider: "none"},
+	{Value: "github", Label: "GitHub Models (recomendada con Copilot)", Provider: "openai", Endpoint: githubModelsEndpoint,
+		Model: "openai/text-embedding-3-small", ShowKey: true, KeyRequired: true,
+		Suggestions: []string{"openai/text-embedding-3-small", "openai/text-embedding-3-large"}},
+	{Value: "openai", Label: "OpenAI", Provider: "openai", Model: "text-embedding-3-small", ShowKey: true, KeyRequired: true},
+	{Value: "ollama", Label: "Ollama (en tu equipo)", Provider: "ollama", Endpoint: ollamaEndpoint, Model: "nomic-embed-text", ShowEndpoint: true},
+	{Value: "other", Label: "Otro compatible con OpenAI", Provider: "openai", ShowEndpoint: true, ShowKey: true},
+}
+
+func findPreset(value string) (preset, bool) {
+	for _, p := range presets {
+		if p.Value == value {
+			return p, true
+		}
+	}
+	return preset{}, false
+}
+
+// presetOf deduce la opción preparada de una configuración guardada.
+func presetOf(c library.EmbeddingsConfig) string {
+	switch c.Provider {
+	case "", "none":
+		return "none"
+	case "ollama":
+		return "ollama"
+	}
+	u, err := url.Parse(c.Endpoint)
+	switch {
+	case c.Endpoint == "" || (err == nil && u.Hostname() == openAIHost):
+		return "openai"
+	case err == nil && u.Hostname() == "models.github.ai":
+		return "github"
+	}
+	return "other"
+}
+
+type presetOption struct {
+	Value, Label string
+	Selected     bool
+}
+
+// embeddingsView son los datos del formulario del Proveedor.
+type embeddingsView struct {
+	Preset      preset
+	Options     []presetOption
+	Endpoint    string
+	Model       string
+	KeyEnv      string
+	KeyHint     string // últimos caracteres de la clave guardada; nunca la clave
+	HasKey      bool
+	CanList     bool
+	Suggestions []string
+	Errors      map[string]string
+	Saved       bool
+}
+
+func (s *server) embeddingsView(c library.EmbeddingsConfig) *embeddingsView {
+	p, _ := findPreset(presetOf(c))
+	v := s.newEmbeddingsView(p)
+	v.Endpoint, v.Model, v.KeyEnv = c.Endpoint, c.Model, c.APIKeyEnv
+	if p.Endpoint != "" && !p.ShowEndpoint {
+		v.Endpoint = p.Endpoint
+	}
+	return v
+}
+
+// newEmbeddingsView prepara el formulario de una opción con sus valores por defecto.
+func (s *server) newEmbeddingsView(p preset) *embeddingsView {
+	v := &embeddingsView{Preset: p, Endpoint: p.Endpoint, Model: p.Model, Suggestions: p.Suggestions}
+	for _, o := range presets {
+		v.Options = append(v.Options, presetOption{Value: o.Value, Label: o.Label, Selected: o.Value == p.Value})
+	}
+	v.HasKey = s.lib.HasCredential(credentialName)
+	v.KeyHint = s.lib.CredentialHint(credentialName)
+	v.CanList = library.CanListModels(library.EmbeddingsConfig{Provider: p.Provider, Endpoint: p.Endpoint})
+	return v
+}
+
+// embeddingsForm es lo que el usuario envió.
+type embeddingsForm struct {
+	view *embeddingsView
+	cfg  library.EmbeddingsConfig
+	key  string // clave recién escrita (vacía: se conserva la guardada)
+}
+
+// readEmbeddings lee el formulario y construye la configuración. Si la opción
+// no existe, devuelve ok = false con el error en la vista.
+func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
+	p, found := findPreset(r.PostFormValue("preset"))
+	if !found {
+		p = presets[0]
+	}
+	f.view = s.newEmbeddingsView(p)
+	f.view.Errors = map[string]string{}
+	if !found {
+		f.view.Errors["preset"] = "La opción elegida no es válida."
+		return f, false
+	}
+	f.view.Model = strings.TrimSpace(r.PostFormValue("model"))
+	f.view.KeyEnv = strings.TrimSpace(r.PostFormValue("api_key_env"))
+	if p.ShowEndpoint {
+		f.view.Endpoint = strings.TrimSpace(r.PostFormValue("endpoint"))
+	}
+	f.key = strings.TrimSpace(r.PostFormValue("api_key"))
+
+	f.cfg = library.EmbeddingsConfig{Provider: p.Provider, BatchSize: s.lib.Config().Embeddings.BatchSize}
+	if p.Provider == "none" {
+		f.view.Model, f.view.Endpoint, f.view.KeyEnv = "", "", ""
+		return f, true
+	}
+	f.cfg.Endpoint, f.cfg.Model = f.view.Endpoint, f.view.Model
+	if p.ShowKey {
+		f.cfg.APIKeyEnv = f.view.KeyEnv
+		if f.key != "" || f.view.HasKey {
+			f.cfg.APIKeyRef = credentialName
+		}
+	}
+	return f, true
+}
+
+// validate rellena los errores por campo y dice si el formulario es utilizable.
+func (f *embeddingsForm) validate(withKey bool) bool {
+	p, v := f.view.Preset, f.view
+	if p.Provider == "none" {
+		return true
+	}
+	if v.Model == "" {
+		v.Errors["model"] = "Indica el modelo."
+	}
+	if p.Value == "other" && v.Endpoint == "" {
+		v.Errors["endpoint"] = "Indica la dirección del servidor."
+	}
+	if withKey && p.KeyRequired && f.key == "" && !v.HasKey {
+		switch {
+		case v.KeyEnv == "":
+			v.Errors["key"] = "Pega una clave o indica una variable de entorno que la contenga."
+		case os.Getenv(v.KeyEnv) == "":
+			v.Errors["key"] = "La variable de entorno " + v.KeyEnv + " está vacía o no existe."
+		}
+	}
+	return len(v.Errors) == 0
+}
+
+func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario no válido", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	f, ok := s.readEmbeddings(r)
+	if !ok || !f.validate(true) {
+		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
+		return
+	}
+	if f.key != "" {
+		if err := s.lib.SaveCredential(credentialName, f.key); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+	cfg := s.lib.Config()
+	cfg.Embeddings = f.cfg
+	if s.configFile.Path != "" {
+		if err := library.SaveConfig(s.configFile.Path, cfg); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+	if _, err := s.lib.Reconfigure(context.WithoutCancel(r.Context()), cfg); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	v := s.embeddingsView(cfg.Embeddings)
+	v.Saved = true
+	w.Header().Set("HX-Trigger", statusRefreshEvent)
+	s.renderSettingsWith(w, r, http.StatusOK, v)
+}
+
+// renderSettingsWith pinta /settings con el formulario del Proveedor dado y las
+// Fuentes tal como están configuradas.
+func (s *server) renderSettingsWith(w http.ResponseWriter, r *http.Request, status int, v *embeddingsView) {
+	view := &settingsView{Rows: rowsFromConfig(s.lib.Config(), true), Embeddings: v}
+	if len(view.Rows) == 0 {
+		view.Rows = []sourceRow{blankRow(0, true)}
+	}
+	s.renderSettings(w, r, status, "settings", view)
+}
+
+// embeddingsFields devuelve los campos de una opción al cambiarla en el desplegable.
+func (s *server) embeddingsFields(w http.ResponseWriter, r *http.Request) {
+	p, ok := findPreset(r.URL.Query().Get("preset"))
+	if !ok {
+		p = presets[0]
+	}
+	s.renderPartial(w, "embeddings-fields", s.newEmbeddingsView(p))
+}
+
+type probeView struct {
+	Kind    string // "ok" o "warn"
+	Message string
+	Options []string
+	Models  bool
+}
+
+func (s *server) embeddingsTest(w http.ResponseWriter, r *http.Request) {
+	f, ok := s.probeForm(w, r, "embedding-test")
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), probeTimeout)
+	defer cancel()
+	if err := s.lib.TestEmbeddings(ctx, f.cfg, f.key); err != nil {
+		s.renderPartial(w, "embedding-test", probeView{Kind: "warn", Message: describeProbeError(err, f)})
+		return
+	}
+	s.renderPartial(w, "embedding-test", probeView{Kind: "ok", Message: "Funciona: el Proveedor responde y conoce el modelo."})
+}
+
+func (s *server) embeddingsModels(w http.ResponseWriter, r *http.Request) {
+	f, ok := s.probeForm(w, r, "embedding-models")
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), probeTimeout)
+	defer cancel()
+	models, err := s.lib.EmbeddingModels(ctx, f.cfg, f.key)
+	if err != nil {
+		s.renderPartial(w, "embedding-models", probeView{Kind: "warn", Message: describeProbeError(err, f)})
+		return
+	}
+	s.renderPartial(w, "embedding-models", probeView{Kind: "ok", Options: models, Message: pluralModels(len(models))})
+}
+
+func pluralModels(n int) string {
+	if n == 1 {
+		return "1 modelo disponible."
+	}
+	return strconv.Itoa(n) + " modelos disponibles."
+}
+
+// probeForm lee el formulario de una prueba. El modelo solo es obligatorio para
+// probar la conexión; listar modelos no lo necesita.
+func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string) (embeddingsForm, bool) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario no válido", http.StatusBadRequest)
+		return embeddingsForm{}, false
+	}
+	f, ok := s.readEmbeddings(r)
+	if ok && tmpl == "embedding-models" {
+		delete(f.view.Errors, "model")
+	} else if ok {
+		f.validate(false)
+	}
+	if !ok || len(f.view.Errors) > 0 {
+		for _, msg := range f.view.Errors {
+			s.renderPartial(w, tmpl, probeView{Kind: "warn", Message: msg})
+			return f, false
+		}
+	}
+	if f.view.Preset.Provider == "none" {
+		s.renderPartial(w, tmpl, probeView{Kind: "warn", Message: "Elige un Proveedor para probarlo."})
+		return f, false
+	}
+	return f, true
+}
+
+// describeProbeError explica en castellano por qué falló una prueba, sin
+// repetir nunca la clave que se probó.
+func describeProbeError(err error, f embeddingsForm) string {
+	switch {
+	case errors.Is(err, library.ErrUnreachable):
+		return "No se puede conectar con el Proveedor. Comprueba la dirección y tu conexión."
+	case errors.Is(err, library.ErrUnauthorized):
+		msg := "El Proveedor rechaza la clave. Comprueba que es correcta y que no ha caducado."
+		if f.view.Preset.Value == "github" {
+			msg += " El token necesita el permiso models:read."
+		}
+		return msg
+	case errors.Is(err, library.ErrModelNotFound):
+		return "El Proveedor no conoce el modelo «" + f.cfg.Model + "»."
+	case errors.Is(err, library.ErrNoModelList):
+		return "Este Proveedor no ofrece la lista de modelos; escribe el nombre a mano."
+	}
+	detail := err.Error()
+	if f.key != "" {
+		detail = strings.ReplaceAll(detail, f.key, "…")
+	}
+	return "El Proveedor ha respondido con un error: " + detail
+}
+
+func (s *server) renderPartial(w http.ResponseWriter, name string, data any) {
+	var buf bytes.Buffer
+	if err := s.pages["settings"].ExecuteTemplate(&buf, name, data); err != nil {
+		log.Printf("web: template %s: %v", name, err)
+		http.Error(w, "error interno", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = buf.WriteTo(w)
+}

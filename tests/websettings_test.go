@@ -19,6 +19,7 @@ type settingsEnv struct {
 	t       *testing.T
 	lib     *library.Library
 	cfgPath string
+	creds   string
 	h       http.Handler
 }
 
@@ -26,7 +27,8 @@ func newSettingsEnv(t *testing.T, sources ...library.SourceConfig) *settingsEnv 
 	t.Helper()
 	base := t.TempDir()
 	cfg := library.Config{Index: library.IndexConfig{Path: filepath.Join(base, "i.db")}, Sources: sources}
-	lib, err := library.Open(cfg)
+	creds := filepath.Join(base, "user", "credentials.json")
+	lib, err := library.Open(cfg, library.WithCredentialsFile(creds))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +38,7 @@ func newSettingsEnv(t *testing.T, sources ...library.SourceConfig) *settingsEnv 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &settingsEnv{t: t, lib: lib, cfgPath: path, h: h}
+	return &settingsEnv{t: t, lib: lib, cfgPath: path, creds: creds, h: h}
 }
 
 func (e *settingsEnv) do(method, target string, form url.Values, headers ...string) *httptest.ResponseRecorder {
