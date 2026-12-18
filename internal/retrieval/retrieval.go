@@ -7,6 +7,7 @@ package retrieval
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dduyn/sparck/internal/model"
@@ -37,13 +38,23 @@ type Embedder interface {
 
 // Searcher busca en el índice.
 type Searcher struct {
-	store    Store
+	store Store
+
+	mu       sync.RWMutex
 	embedder Embedder // nil: solo texto
 }
 
 // New crea un Searcher. Con embedder nil la búsqueda es solo de texto.
 func New(st Store, e Embedder) *Searcher {
 	return &Searcher{store: st, embedder: e}
+}
+
+// SetEmbedder cambia el Proveedor con el que se embeben las consultas (nil:
+// solo texto). Las búsquedas en curso terminan con el anterior.
+func (s *Searcher) SetEmbedder(e Embedder) {
+	s.mu.Lock()
+	s.embedder = e
+	s.mu.Unlock()
 }
 
 // Search devuelve, del más relevante al menos, los Documentos que cumplen los
@@ -59,10 +70,13 @@ func (s *Searcher) Search(ctx context.Context, query string, f model.Filters) ([
 	if err != nil {
 		return nil, err
 	}
-	if s.embedder == nil || strings.TrimSpace(query) == "" {
+	s.mu.RLock()
+	embedder := s.embedder
+	s.mu.RUnlock()
+	if embedder == nil || strings.TrimSpace(query) == "" {
 		return search.GroupByDocument(text), nil
 	}
-	semantic := s.semanticHits(ctx, query, f)
+	semantic := s.semanticHits(ctx, embedder, query, f)
 	if len(semantic) == 0 {
 		return search.GroupByDocument(text), nil
 	}
@@ -75,17 +89,17 @@ func (s *Searcher) Search(ctx context.Context, query string, f model.Filters) ([
 // semanticHits devuelve los Fragmentos más parecidos a la consulta según el
 // Proveedor, o nil si no se puede (sin vectores, Proveedor caído o lento): la
 // búsqueda semántica es un añadido, nunca una causa de error.
-func (s *Searcher) semanticHits(ctx context.Context, query string, f model.Filters) []model.ChunkHit {
+func (s *Searcher) semanticHits(ctx context.Context, embedder Embedder, query string, f model.Filters) []model.ChunkHit {
 	// Primero los vectores: sin ninguno con el que comparar no hay que molestar
 	// al Proveedor (y un Proveedor colgado no retrasa las búsquedas mientras
 	// todavía no hay nada calculado).
-	candidates, err := s.store.Vectors(ctx, s.embedder.Model(), f)
+	candidates, err := s.store.Vectors(ctx, embedder.Model(), f)
 	if err != nil || len(candidates) == 0 {
 		return nil
 	}
 	qctx, cancel := context.WithTimeout(ctx, queryEmbedTimeout)
 	defer cancel()
-	vecs, err := s.embedder.Embed(qctx, []string{query})
+	vecs, err := embedder.Embed(qctx, []string{query})
 	if err != nil || len(vecs) != 1 {
 		return nil
 	}

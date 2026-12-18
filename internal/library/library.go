@@ -125,14 +125,14 @@ type IndexReport = indexer.Report
 type Library struct {
 	store *store.Store
 
-	mu         sync.RWMutex // protege cfg, classifier, searcher y queue, que Reconfigure cambia
+	mu         sync.RWMutex // protege cfg, classifier e injected, que Reconfigure cambia
 	cfg        Config
 	classifier classify.Classifier
 	injected   bool // el Proveedor vigente viene de WithEmbedder, no de cfg
 
-	searcher *retrieval.Searcher
-	queue    *indexer.EmbedQueue // el cálculo de embeddings en segundo plano (nil si no hay embedder)
-	indexer  *indexer.Indexer
+	searcher   *retrieval.Searcher
+	embeddings *indexer.Embeddings // el Proveedor vigente y su cola de embeddings
+	indexer    *indexer.Indexer
 
 	watchMu    sync.Mutex
 	watchers   []*watcher
@@ -147,10 +147,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	var o options
-	for _, opt := range opts {
-		opt(&o)
-	}
+	o := collect(opts)
 	embedder, err := newEmbedder(cfg, o)
 	if err != nil {
 		return nil, err
@@ -163,10 +160,17 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{cfg: cfg, store: st, classifier: cls, injected: o.embedder != nil}
-	l.useEmbedder(embedder, cfg.Embeddings.BatchSize)
+	l := &Library{
+		cfg: cfg, store: st, classifier: cls, injected: o.embedder != nil,
+		searcher:   retrieval.New(st, embedder),
+		embeddings: indexer.NewEmbeddings(st),
+	}
+	if err := l.embeddings.Use(context.Background(), embedder, cfg.Embeddings.BatchSize); err != nil {
+		st.Close()
+		return nil, err
+	}
 	// Los Documentos nuevos o modificados tienen Fragmentos sin vector.
-	l.indexer = indexer.New(indexStore{st}, cfg.Sources, cls, l.kickEmbeddings)
+	l.indexer = indexer.New(indexStore{st}, cfg.Sources, cls, l.embeddings.Kick)
 	return l, nil
 }
 
@@ -179,9 +183,7 @@ func (l *Library) Close() error {
 	for _, stop := range stops {
 		stop()
 	}
-	if q := l.embedQueue(); q != nil {
-		q.Shutdown()
-	}
+	l.embeddings.Shutdown()
 	return l.store.Close()
 }
 
@@ -209,10 +211,7 @@ func (l *Library) Search(ctx context.Context, query string, filters ...Filter) (
 	for _, apply := range filters {
 		apply(&f)
 	}
-	l.mu.RLock()
-	searcher := l.searcher
-	l.mu.RUnlock()
-	return searcher.Search(ctx, query, f)
+	return l.searcher.Search(ctx, query, f)
 }
 
 // Tree devuelve el árbol de navegación: Fuente → Tipo → carpetas → Documento.
@@ -321,41 +320,6 @@ func newEmbedder(cfg Config, o options) (Embedder, error) {
 	})
 }
 
-// useEmbedder pone e como Proveedor de la búsqueda y de la cola de embeddings
-// (nil: solo texto) y detiene la cola anterior. Los vectores de otro modelo se
-// descartan en la primera ronda de la cola nueva; sin Proveedor, enseguida.
-func (l *Library) useEmbedder(e Embedder, batchSize int) {
-	var q *indexer.EmbedQueue
-	if e != nil {
-		q = indexer.NewEmbedQueue(e, l.store, batchSize)
-	}
-	l.mu.Lock()
-	old := l.queue
-	l.queue, l.searcher = q, retrieval.New(l.store, e)
-	l.mu.Unlock()
-	if old != nil {
-		old.Shutdown()
-	}
-	if q != nil {
-		q.Kick()
-	} else if old != nil {
-		_ = l.store.DropOtherModels(context.Background(), "")
-	}
-}
-
-func (l *Library) embedQueue() *indexer.EmbedQueue {
-	l.mu.RLock()
-	defer l.mu.RUnlock()
-	return l.queue
-}
-
-// kickEmbeddings avisa a la cola de que hay Fragmentos nuevos sin vector.
-func (l *Library) kickEmbeddings() {
-	if q := l.embedQueue(); q != nil {
-		q.Kick()
-	}
-}
-
 // newClassifier construye el clasificador de las reglas de cfg.
 func newClassifier(cfg Config) (classify.Classifier, error) {
 	rules := make([]classify.Rule, len(cfg.Classify))
@@ -372,8 +336,10 @@ func newClassifier(cfg Config) (classify.Classifier, error) {
 // configuración de embeddings o se inyecta uno: la cola anterior se detiene, los
 // vectores de otro modelo se invalidan y los nuevos se calculan en segundo
 // plano, mientras la búsqueda por texto sigue funcionando. Si cfg no es válida
-// devuelve el error y no cambia nada. Se serializa con los
-// indexados en curso, igual que Index.
+// devuelve el error y no cambia nada. Se serializa con los indexados en curso,
+// igual que Index. Si la configuración ya se aplicó pero no se pudo vigilar las
+// Fuentes nuevas o descartar los vectores viejos, devuelve el informe y ese
+// error.
 func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (IndexReport, error) {
 	cfg = cfg.WithDefaults()
 	if err := cfg.Validate(); err != nil {
@@ -383,25 +349,27 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 	if err != nil {
 		return IndexReport{}, err
 	}
-	var o options
-	for _, opt := range opts {
-		opt(&o)
-	}
+	o := collect(opts)
 	embedder, err := newEmbedder(cfg, o)
 	if err != nil {
 		return IndexReport{}, err
 	}
+	var embedErr error
 	rep, err := l.indexer.Reconfigure(ctx, cfg.Sources, cls, func() {
 		l.mu.Lock()
 		changed := o.embedder != nil || l.injected || l.cfg.Embeddings != cfg.Embeddings
 		l.cfg, l.classifier, l.injected = cfg, cls, o.embedder != nil
 		l.mu.Unlock()
 		if changed {
-			l.useEmbedder(embedder, cfg.Embeddings.BatchSize)
+			l.searcher.SetEmbedder(embedder)
+			embedErr = l.embeddings.Use(ctx, embedder, cfg.Embeddings.BatchSize)
 		}
 	})
 	if err != nil {
 		return IndexReport{}, err
+	}
+	if embedErr != nil {
+		return rep, fmt.Errorf("embeddings: %w", embedErr)
 	}
 	if err := l.rewatch(cfg.Sources); err != nil {
 		return rep, fmt.Errorf("watch: %w", err)

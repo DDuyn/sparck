@@ -43,13 +43,12 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 	if last.Err != nil {
 		st.LastIndex.Error = last.Err.Error()
 	}
-	queue := l.embedQueue()
-	if queue == nil {
-		return st, nil
-	}
-	p, err := queue.Progress(ctx)
+	p, enabled, err := l.embeddings.Progress(ctx)
 	if err != nil {
 		return Status{}, err
+	}
+	if !enabled {
+		return st, nil
 	}
 	st.Embeddings = EmbeddingsStatus{Enabled: true, Model: p.Model, Embedded: p.Embedded, Pending: p.Pending}
 	if p.Err != nil {
@@ -64,11 +63,7 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 // embeddings: se calculan en segundo plano; esto es para quien necesite
 // esperarlos (la CLI al terminar, los tests).
 func (l *Library) WaitEmbeddings(ctx context.Context) error {
-	queue := l.embedQueue()
-	if queue == nil {
-		return nil
-	}
-	if err := queue.Wait(ctx); err != nil {
+	if err := l.embeddings.Wait(ctx); err != nil {
 		return fmt.Errorf("embeddings: %w", err)
 	}
 	return nil
