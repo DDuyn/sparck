@@ -15,10 +15,6 @@ import (
 	"github.com/dduyn/sparck/internal/library"
 )
 
-// credentialName es el nombre con el que se guarda la clave del Proveedor en
-// credentials.json (y como se referencia desde el YAML, en api_key_ref).
-const credentialName = "embeddings"
-
 const (
 	githubModelsEndpoint = "https://models.github.ai/inference"
 	ollamaEndpoint       = "http://localhost:11434"
@@ -36,17 +32,20 @@ type preset struct {
 	ShowEndpoint bool
 	ShowKey      bool
 	KeyRequired  bool
-	Suggestions  []string // modelos conocidos, para los que no pueden listarse
+	// Credential es el nombre de su clave en credentials.json (y en api_key_ref):
+	// cada opción guarda la suya, para no enviar a un Proveedor la clave de otro.
+	Credential  string
+	Suggestions []string // modelos conocidos, para los que no pueden listarse
 }
 
 var presets = []preset{
 	{Value: "none", Label: "Ninguno (solo búsqueda por texto)", Provider: "none"},
 	{Value: "github", Label: "GitHub Models (recomendada con Copilot)", Provider: "openai", Endpoint: githubModelsEndpoint,
-		Model: "openai/text-embedding-3-small", ShowKey: true, KeyRequired: true,
+		Model: "openai/text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "github-models",
 		Suggestions: []string{"openai/text-embedding-3-small", "openai/text-embedding-3-large"}},
-	{Value: "openai", Label: "OpenAI", Provider: "openai", Model: "text-embedding-3-small", ShowKey: true, KeyRequired: true},
+	{Value: "openai", Label: "OpenAI", Provider: "openai", Model: "text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "openai"},
 	{Value: "ollama", Label: "Ollama (en tu equipo)", Provider: "ollama", Endpoint: ollamaEndpoint, Model: "nomic-embed-text", ShowEndpoint: true},
-	{Value: "other", Label: "Otro compatible con OpenAI", Provider: "openai", ShowEndpoint: true, ShowKey: true},
+	{Value: "other", Label: "Otro compatible con OpenAI", Provider: "openai", ShowEndpoint: true, ShowKey: true, Credential: "openai-compatible"},
 }
 
 func findPreset(value string) (preset, bool) {
@@ -112,8 +111,10 @@ func (s *server) newEmbeddingsView(p preset) *embeddingsView {
 	for _, o := range presets {
 		v.Options = append(v.Options, presetOption{Value: o.Value, Label: o.Label, Selected: o.Value == p.Value})
 	}
-	v.HasKey = s.lib.HasCredential(credentialName)
-	v.KeyHint = s.lib.CredentialHint(credentialName)
+	if p.Credential != "" {
+		v.HasKey = s.lib.HasCredential(p.Credential)
+		v.KeyHint = s.lib.CredentialHint(p.Credential)
+	}
 	v.CanList = library.CanListModels(library.EmbeddingsConfig{Provider: p.Provider, Endpoint: p.Endpoint})
 	return v
 }
@@ -154,7 +155,7 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 	if p.ShowKey {
 		f.cfg.APIKeyEnv = f.view.KeyEnv
 		if f.key != "" || f.view.HasKey {
-			f.cfg.APIKeyRef = credentialName
+			f.cfg.APIKeyRef = p.Credential
 		}
 	}
 	return f, true
@@ -197,7 +198,7 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if f.key != "" {
-		if err := s.lib.SaveCredential(credentialName, f.key); err != nil {
+		if err := s.lib.SaveCredential(f.view.Preset.Credential, f.key); err != nil {
 			s.serverError(w, r, err)
 			return
 		}

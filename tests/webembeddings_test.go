@@ -68,7 +68,7 @@ func TestSavingGitHubModelsKeepsTheTokenOutOfTheYAMLAndTheResponses(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := library.EmbeddingsConfig{Provider: "openai", Endpoint: githubModelsEndpoint, Model: "openai/text-embedding-3-small", APIKeyRef: "embeddings", BatchSize: 32}
+	want := library.EmbeddingsConfig{Provider: "openai", Endpoint: githubModelsEndpoint, Model: "openai/text-embedding-3-small", APIKeyRef: "github-models", BatchSize: 32}
 	if cfg.Embeddings != want {
 		t.Errorf("saved embeddings = %+v, want %+v", cfg.Embeddings, want)
 	}
@@ -100,7 +100,7 @@ func TestLeavingTheKeyBlankKeepsTheSavedOne(t *testing.T) {
 	if raw, _ := os.ReadFile(e.creds); !strings.Contains(string(raw), "first-key-1234") {
 		t.Error("a blank key field must not erase the saved key")
 	}
-	if cfg := e.lib.Config(); cfg.Embeddings.Model != "openai/text-embedding-3-large" || cfg.Embeddings.APIKeyRef != "embeddings" {
+	if cfg := e.lib.Config(); cfg.Embeddings.Model != "openai/text-embedding-3-large" || cfg.Embeddings.APIKeyRef != "github-models" {
 		t.Errorf("embeddings = %+v", cfg.Embeddings)
 	}
 }
@@ -258,4 +258,27 @@ func TestEmbeddingsPostsAreProtectedAgainstForeignOrigins(t *testing.T) {
 			t.Errorf("%s: status = %d, want 403", path, rec.Code)
 		}
 	}
+}
+
+func TestEachOptionKeepsItsOwnKey(t *testing.T) {
+	e := newSettingsEnv(t)
+	e.do("POST", "/settings/embeddings", url.Values{"preset": {"github"}, "model": {"openai/text-embedding-3-small"}, "api_key": {"github_pat_token_1111"}})
+
+	// Switching to OpenAI must not reuse the GitHub token.
+	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"openai"}, "model": {"text-embedding-3-small"}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422 asking for an OpenAI key", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), "Pega una clave")
+	mustNotContain(t, e.do("GET", "/settings/embeddings/fields?preset=openai", nil).Body.String(), "1111")
+
+	rec = e.do("POST", "/settings/embeddings", url.Values{"preset": {"openai"}, "model": {"text-embedding-3-small"}, "api_key": {"sk-openai-key-2222"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if got := e.lib.Config().Embeddings.APIKeyRef; got != "openai" {
+		t.Errorf("api_key_ref = %q, want openai", got)
+	}
+	// Back to GitHub Models: its token is still there.
+	mustContain(t, e.do("GET", "/settings/embeddings/fields?preset=github", nil).Body.String(), "1111")
 }
