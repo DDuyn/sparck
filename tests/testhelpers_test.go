@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/DDuyn-ENC/library"
@@ -160,4 +161,22 @@ func openFixture(t *testing.T, name string) *library.Library {
 	t.Cleanup(func() { lib.Close() })
 	mustIndex(t, lib)
 	return lib
+}
+
+func mustContain(t *testing.T, body string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(body, w) {
+			t.Errorf("la respuesta no contiene %q\n%s", w, body)
+		}
+	}
+}
+
+func mustNotContain(t *testing.T, body string, nots ...string) {
+	t.Helper()
+	for _, n := range nots {
+		if strings.Contains(body, n) {
+			t.Errorf("la respuesta no debería contener %q\n%s", n, body)
+		}
+	}
 }

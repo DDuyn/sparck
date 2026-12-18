@@ -20,7 +20,6 @@ import (
 	"strings"
 
 	"github.com/DDuyn-ENC/library"
-	"github.com/DDuyn-ENC/library/internal/model"
 )
 
 //go:embed templates static
@@ -206,7 +205,7 @@ func buildTreeView(nodes []*library.TreeNode, activeSource, activePath string) (
 		v := &treeView{Kind: string(n.Kind), Name: n.Name}
 		if n.Kind == library.NodeDoc {
 			v.Path = n.Path
-			v.Href = model.DocRoute(n.Source, n.Path)
+			v.Href = library.DocRoute(n.Source, n.Path)
 			v.Active = n.Source == activeSource && n.Path == activePath
 			anyActive = anyActive || v.Active
 		} else {

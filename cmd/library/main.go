@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -94,13 +95,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	switch cmd {
 	case "serve":
-		rep, err := lib.Index(ctx)
-		if err != nil {
-			fmt.Fprintln(stderr, "error:", err)
-			return 1
-		}
-		printReport(stdout, stderr, rep)
-		if err := serve(ctx, lib, cfg.Server.Addr, stdout); err != nil {
+		if err := serve(ctx, lib, cfg.Server.Addr, stdout, stderr); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return 1
 		}
@@ -159,23 +154,35 @@ func printReport(stdout, stderr io.Writer, rep library.IndexReport) {
 	}
 }
 
-// serve sirve la web en addr hasta que el proceso recibe Ctrl+C.
-func serve(ctx context.Context, lib *library.Library, addr string, stdout io.Writer) error {
+// serve indexa las Fuentes y sirve la web en addr hasta que el proceso recibe
+// Ctrl+C, también durante la indexación inicial.
+func serve(ctx context.Context, lib *library.Library, addr string, stdout, stderr io.Writer) error {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
+
+	rep, err := lib.Index(ctx)
+	if err != nil {
+		return err
+	}
+	printReport(stdout, stderr, rep)
+
 	handler, err := web.New(lib)
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
-	defer stop()
-
-	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	// Escuchar antes de anunciar la URL: si el puerto está ocupado, falla aquí.
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
-	fmt.Fprintf(stdout, "escuchando en http://%s (Ctrl+C para salir)\n", addr)
+	go func() { errc <- srv.Serve(ln) }()
+	fmt.Fprintf(stdout, "escuchando en http://%s (Ctrl+C para salir)\n", ln.Addr())
 
 	select {
 	case err := <-errc:
-		return err // no pudo arrancar (p. ej. el puerto está ocupado)
+		return err
 	case <-ctx.Done():
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

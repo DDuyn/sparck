@@ -59,9 +59,11 @@ internal/classify/             # PURO. reglas glob → tipo; extrae spec id/slug
 internal/mdparse/              # PURO. goldmark: título, frontmatter, chunks por heading, enlaces
 internal/store/                # ÚNICO con SQL. migrations/*.sql y queries/*.sql embebidos (go:embed)
 internal/embed/                # interfaz Embedder + ollama, openai, none
-internal/search/               # PURO. fusión RRF + agrupado por documento
+internal/search/               # PURO. fusión RRF + agrupado por documento + snippet en tramos
+internal/tree/                 # PURO. árbol Fuente → Tipo → carpetas → documento
+internal/render/               # PURO. goldmark (GFM) → HTML, TOC, reescritura de enlaces .md; ids = anclas de mdparse
 internal/indexer/              # orquesta: source → classify → mdparse → store → cola de embeddings
-internal/web/                  # handlers, templates, static (htmx, css, mermaid)
+internal/web/                  # handlers, templates (layout + parciales), static embebido (htmx, highlight.js, mermaid)
 ```
 
 ## Modelo de datos

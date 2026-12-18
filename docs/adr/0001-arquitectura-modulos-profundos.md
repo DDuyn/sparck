@@ -11,17 +11,17 @@ El primer tramo (ticket 01) dejó en un solo archivo el recorrido de disco, el e
 ### 1. Módulos profundos con una fachada
 
 - La **fachada** (paquete raíz `library`) es la única interfaz que usan la CLI y la web.
-- Detrás hay paquetes en `internal/`, cada uno con una responsabilidad y una interfaz pequeña: `model`, `config`, `source`, `classify`, `mdparse`, `store`, `embed`, `search`, `indexer`, `web` (ver `docs/PLAN.md`).
+- Detrás hay paquetes en `internal/`, cada uno con una responsabilidad y una interfaz pequeña: `model`, `config`, `source`, `classify`, `mdparse`, `store`, `embed`, `search`, `indexer`, `web` (ver `docs/PLAN.md`), `tree` (árbol de navegación) y `render` (Markdown a HTML).
 
 ### 2. Reglas de dependencia
 
 - Todo puede depender de `internal/model`; `model` no depende de ningún otro paquete del proyecto.
 - `source` y la fachada pueden usar los tipos de `internal/config` (`SourceConfig`); `config` no depende de nadie más.
-- `classify`, `mdparse` y `search` son **puros**: sin disco, sin base de datos, sin red.
+- `classify`, `mdparse`, `search`, `tree` y `render` son **puros**: sin disco, sin base de datos, sin red. `render` usa `mdparse` (generador de anclas, frontmatter) para que los ids del HTML coincidan con las anclas de los Fragmentos.
 - Solo `store` conoce SQLite; solo `embed` conoce HTTP de proveedores; solo `source` recorre el sistema de archivos.
 - Las interfaces se definen donde se consumen (p. ej. `indexer` declara el `Store` y el `Embedder` que necesita), no donde se implementan.
 - `indexer` y `web` no importan tipos concretos de `store`; reciben interfaces por constructor.
-- Prohibidos los ciclos; `cmd/` y la web solo importan la fachada.
+- Prohibidos los ciclos; `cmd/` y la web solo importan la fachada (que reexporta lo que necesitan: tipos, `DocRoute`…). La web define la interfaz `Library` que consume y se construye con ella.
 
 ### 3. Acceso a SQL
 
@@ -34,7 +34,7 @@ El primer tramo (ticket 01) dejó en un solo archivo el recorrido de disco, el e
 ### 4. Política de tests
 
 - Seams acordados: la **fachada** y **HTTP** (`httptest`). Todo comportamiento se prueba ahí.
-- Excepción: `mdparse`, `classify` y `search` admiten tests de tabla directos, porque tienen muchos casos y son puros.
+- Excepción: `mdparse`, `classify` y `search` admiten tests de tabla directos, porque tienen muchos casos y son puros. `tree` y `render` también son puros pero se prueban por la fachada (`Tree`, `Doc`), que ya los ejercita de punta a punta.
 - Los internos con E/S (`store`, `source`, `indexer`, `embed`) no se prueban directamente; el adaptador HTTP de `embed` se prueba contra `httptest.Server`.
 - Costura interna única: la interfaz `Embedder`, con un embedder falso determinista en los tests.
 

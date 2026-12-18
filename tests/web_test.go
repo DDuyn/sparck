@@ -36,24 +36,6 @@ func readerServer(t *testing.T) func(method, path string, headers ...string) *ht
 
 const specURL = "/doc/reader/specs/001-login/spec.md"
 
-func mustContain(t *testing.T, body string, wants ...string) {
-	t.Helper()
-	for _, w := range wants {
-		if !strings.Contains(body, w) {
-			t.Errorf("la respuesta no contiene %q\n%s", w, body)
-		}
-	}
-}
-
-func mustNotContain(t *testing.T, body string, nots ...string) {
-	t.Helper()
-	for _, n := range nots {
-		if strings.Contains(body, n) {
-			t.Errorf("la respuesta no debería contener %q\n%s", n, body)
-		}
-	}
-}
-
 func TestDocumentPageIsAFullPageWithTreeContentAndTOC(t *testing.T) {
 	get := readerServer(t)
 

@@ -3,8 +3,7 @@
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="home">
 <h1>Biblioteca</h1>
-{{if .Tree}}<p>Elige un documento del árbol para leerlo.</p>
-{{else if .ShowTree}}<p>No hay documentos indexados. Revisa las Fuentes de <code>library.yaml</code> y ejecuta <code>library index</code>.</p>
+{{if and .ShowTree (not .Tree)}}<p>No hay documentos indexados. Revisa las Fuentes de <code>library.yaml</code> y ejecuta <code>library index</code>.</p>
 {{else}}<p>Elige un documento del árbol para leerlo.</p>{{end}}
 </main>
 </div>{{end}}

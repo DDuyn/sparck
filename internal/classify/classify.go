@@ -69,12 +69,16 @@ var specDir = regexp.MustCompile(`(?:^|/)specs/(\d+)-([^/]+)/`)
 func (c Classifier) Types() []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, r := range append(append([]Rule(nil), c.rules...), Rule{Type: TypeDoc}) {
-		if !seen[r.Type] {
-			seen[r.Type] = true
-			out = append(out, r.Type)
+	add := func(typ string) {
+		if !seen[typ] {
+			seen[typ] = true
+			out = append(out, typ)
 		}
 	}
+	for _, r := range c.rules {
+		add(r.Type)
+	}
+	add(TypeDoc)
 	return out
 }
 

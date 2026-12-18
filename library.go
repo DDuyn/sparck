@@ -45,6 +45,10 @@ const (
 	NodeDoc    = model.NodeDoc
 )
 
+// DocRoute es la ruta de la app que muestra un Documento (/doc/<Fuente>/<ruta>,
+// escapada), para quien necesite enlazar a él.
+func DocRoute(source, relPath string) string { return model.DocRoute(source, relPath) }
+
 // ErrNotFound se devuelve cuando el Documento pedido no está en el índice.
 var ErrNotFound = model.ErrNotFound
 
