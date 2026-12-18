@@ -2,7 +2,7 @@
 
 **What to build:** Reindexar es barato y fiel al disco. `Index` solo reprocesa Documentos cuyo contenido cambió (hash), elimina del índice los que se borraron y no se detiene por un archivo ilegible. Devuelve un `IndexReport` (añadidos, modificados, borrados, sin cambios, avisos) que la CLI imprime.
 
-**Blocked by:** 01
+**Blocked by:** 00
 
 **Status:** ready-for-agent
 

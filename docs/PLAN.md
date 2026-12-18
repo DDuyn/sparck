@@ -47,17 +47,21 @@ chat:                # iteración 2
 
 ## Estructura
 
+Ver `docs/adr/0001-arquitectura-modulos-profundos.md` (reglas de dependencia, acceso a SQL, política de tests).
+
 ```
-cmd/library/main.go            # CLI: serve | index | search "<q>"
+library.go (raíz)              # fachada pública: Open, Index, Search, Doc, Tree, Specs, Status, Watch
+cmd/library/main.go            # CLI fina: flags + llamadas a la fachada
+internal/model/                # tipos de dominio puros (Document, Chunk, DocType, Filters); no depende de nadie
 internal/config/               # carga + validación yaml, defaults
-internal/source/               # walk + include/exclude + watcher (fsnotify, debounce)
-internal/classify/             # reglas glob → tipo; extrae spec id/slug de specs/<id>-<slug>/
-internal/mdparse/              # goldmark: título, frontmatter, chunks por heading (breadcrumb + anchor)
-internal/store/                # SQLite: schema, migraciones, upsert incremental por hash
+internal/source/               # walk + include/exclude + hash + watcher (fsnotify, debounce)
+internal/classify/             # PURO. reglas glob → tipo; extrae spec id/slug de specs/<id>-<slug>/
+internal/mdparse/              # PURO. goldmark: título, frontmatter, chunks por heading, enlaces
+internal/store/                # ÚNICO con SQL. migrations/*.sql y queries/*.sql embebidos (go:embed)
 internal/embed/                # interfaz Embedder + ollama, openai, none
-internal/search/               # FTS (bm25) + vector (coseno) + fusión RRF, filtros
+internal/search/               # PURO. fusión RRF + agrupado por documento
+internal/indexer/              # orquesta: source → classify → mdparse → store → cola de embeddings
 internal/web/                  # handlers, templates, static (htmx, css, mermaid)
-internal/indexer/              # orquesta: source → classify → parse → store → embed (cola async)
 ```
 
 ## Modelo de datos

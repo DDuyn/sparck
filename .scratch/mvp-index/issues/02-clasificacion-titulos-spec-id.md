@@ -2,7 +2,7 @@
 
 **What to build:** Cada Documento indexado tiene un Tipo (constitución, spec, plan, tasks, artefacto de spec, skill, doc…), un título legible y, si vive en `specs/<id>-<slug>/`, su id y slug de spec. El usuario puede filtrar la búsqueda por Fuente, Tipo e id de spec, desde la fachada y desde `library search`.
 
-**Blocked by:** 01
+**Blocked by:** 00
 
 **Status:** ready-for-agent
 

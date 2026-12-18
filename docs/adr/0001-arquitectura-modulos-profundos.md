@@ -1,0 +1,49 @@
+# ADR 0001: Arquitectura en módulos profundos, SQL embebido y política de tests
+
+Estado: aceptado
+
+## Contexto
+
+El primer tramo (ticket 01) dejó en un solo archivo el recorrido de disco, el esquema, el SQL y la búsqueda. Es un módulo poco profundo: todo se filtra hacia fuera, el SQL vive como strings dentro del código y la revisión detectó fallos de integridad en el índice (filas huérfanas, sin transacción) que nacen de esa mezcla. Antes de seguir hay que fijar la estructura.
+
+## Decisión
+
+### 1. Módulos profundos con una fachada
+
+- La **fachada** (paquete raíz `library`) es la única interfaz que usan la CLI y la web.
+- Detrás hay paquetes en `internal/`, cada uno con una responsabilidad y una interfaz pequeña: `model`, `config`, `source`, `classify`, `mdparse`, `store`, `embed`, `search`, `indexer`, `web` (ver `docs/PLAN.md`).
+
+### 2. Reglas de dependencia
+
+- Todo puede depender de `internal/model`; `model` no depende de ningún otro paquete del proyecto.
+- `classify`, `mdparse` y `search` son **puros**: sin disco, sin base de datos, sin red.
+- Solo `store` conoce SQLite; solo `embed` conoce HTTP de proveedores; solo `source` recorre el sistema de archivos.
+- Las interfaces se definen donde se consumen (p. ej. `indexer` declara el `Store` y el `Embedder` que necesita), no donde se implementan.
+- `indexer` y `web` no importan tipos concretos de `store`; reciben interfaces por constructor.
+- Prohibidos los ciclos; `cmd/` y la web solo importan la fachada.
+
+### 3. Acceso a SQL
+
+- `store` es el único paquete con SQL. Su interfaz habla en términos de dominio (`ReplaceDocument`, `RemoveMissing`, `TextCandidates`, `Vectors`, `Tree`…), nunca devuelve filas ni `*sql.DB`.
+- Migraciones y consultas viven en archivos `.sql` embebidos con `go:embed` (`store/migrations/NNNN_*.sql`, `store/queries/*.sql`). Migraciones numeradas, aplicadas en orden y registradas en `PRAGMA user_version`.
+- Los métodos Go de `store` y el mapeo de filas se escriben a mano.
+- Cada escritura es una transacción atómica que mantiene sincronizados documentos, Fragmentos, FTS, vectores y enlaces.
+- BM25 se ejecuta en `store` (es SQL de FTS5); la fusión RRF y el agrupado viven en `search` (puro).
+
+### 4. Política de tests
+
+- Seams acordados: la **fachada** y **HTTP** (`httptest`). Todo comportamiento se prueba ahí.
+- Excepción: `mdparse`, `classify` y `search` admiten tests de tabla directos, porque tienen muchos casos y son puros.
+- Los internos con E/S (`store`, `source`, `indexer`, `embed`) no se prueban directamente; el adaptador HTTP de `embed` se prueba contra `httptest.Server`.
+- Costura interna única: la interfaz `Embedder`, con un embedder falso determinista en los tests.
+
+## Alternativas descartadas
+
+- **sqlc**: no soporta bien tablas virtuales FTS5 ni `bm25()`; las consultas más importantes irían a mano igualmente, y añade herramienta y código generado. Se puede reconsiderar para tablas normales sin cambiar la interfaz de `store`.
+- **ORM o query builder (gorm, squirrel)**: pelean con FTS5 y con los vectores, y ocultan el SQL que aquí importa.
+- **Paquete único plano**: lo que hay hoy; no escala y mezcla responsabilidades.
+
+## Consecuencias
+
+- Un ticket de prefactor (00) reorganiza el código existente con los tests actuales como red de seguridad.
+- Los tickets 02–11 construyen sobre esta estructura.

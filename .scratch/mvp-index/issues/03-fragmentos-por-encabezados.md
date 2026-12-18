@@ -2,7 +2,7 @@
 
 **What to build:** La búsqueda apunta a la sección exacta. Cada Documento se divide en Fragmentos por H1–H3; cada resultado muestra el Documento con su mejor Fragmento, su breadcrumb (p.ej. "Constitución › Principios › III"), su ancla y un snippet con los términos resaltados.
 
-**Blocked by:** 01
+**Blocked by:** 00
 
 **Status:** ready-for-agent
 
