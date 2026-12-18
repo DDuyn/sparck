@@ -1,0 +1,93 @@
+# Producto
+
+Library es una biblioteca local de documentación Markdown. Reúne en una sola aplicación web, que cada persona ejecuta en su máquina, los Documentos de una o varias Fuentes. Los clasifica por Tipo y ofrece lectura cómoda y búsqueda híbrida: texto completo siempre y, opcionalmente, semántica. Es un único binario Go con SQLite y htmx, sin servicios que levantar. Vocabulario en [GLOSSARY.md](GLOSSARY.md).
+
+## Para quién
+
+Equipos que trabajan con flujos spec-driven (speckit y similares) y agentes, y que acumulan cientos o miles de `.md`: specs, planes, tareas, la constitución, skills, ADRs, tickets… Necesitan ver qué es cada cosa y encontrar lo que habla de un tema aunque no usen las mismas palabras.
+
+## Qué hace
+
+- **Indexa** las Fuentes de `library.yaml` respetando `include`/`exclude`. Clasifica cada Documento por Tipo y extrae su id de spec, su Título, su frontmatter, sus Fragmentos y sus enlaces.
+- **Reindexa** de forma incremental (por hash) y, con `serve`, en caliente cuando cambian archivos.
+- **Lee**: árbol de navegación, Markdown renderizado (tablas, listas de tareas, código resaltado, mermaid), índice de contenidos, backlinks, metadatos y frontmatter, página de specs e inicio con contadores por Tipo y recientes.
+- **Busca** en vivo, con resultados agrupados por Documento, snippet resaltado y salto a la sección. Se puede filtrar por Fuente, Tipo e id de spec.
+- **Muestra el estado**: Documentos, Fragmentos, embeddings embebidos y pendientes, y el último error del Proveedor.
+
+## Contratos
+
+Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar algo de esta sección es un cambio de producto y se refleja aquí.
+
+### CLI
+
+| Comando | Efecto | Salida |
+|---------|--------|--------|
+| `library [-config library.yaml] serve` | Indexa, vigila las Fuentes y sirve la web en `server.addr` hasta Ctrl+C. | Informe de indexado y la URL. |
+| `library index` | Indexa y espera a los embeddings pendientes, si hay Proveedor. | `añadidos N, modificados N, borrados N, sin cambios N`; avisos por stderr. |
+| `library search [-source F] [-type T] [-spec ID] <consulta>` | Busca en el índice. | Una línea por resultado: puntuación, `[Tipo] Título (Fuente:ruta#ancla)`, breadcrumb y snippet con las coincidencias entre corchetes. |
+
+- Código de salida: `0` si va bien, `1` si hay un error (configuración, índice, búsqueda), `2` si el uso es incorrecto (comando desconocido, falta la consulta).
+- Por defecto la configuración es `library.yaml` del directorio actual.
+- Si el Proveedor falla, `library index` lo avisa pero termina con `0`: el índice de texto ya está listo.
+
+### Configuración (`library.yaml`)
+
+| Clave | Por defecto | Notas |
+|-------|-------------|-------|
+| `server.addr` | `127.0.0.1:7777` | |
+| `index.path` | `.library/index.db` | Relativa al archivo de configuración. Debe estar en un disco local (WAL). |
+| `sources[].name` | — | Obligatorio, único, sin `/`. |
+| `sources[].path` | — | Obligatorio; carpeta existente; relativa al archivo de configuración. |
+| `sources[].include` | `**/*.md` | |
+| `sources[].exclude` | — | Se **suma** a `**/.git/**`, `**/node_modules/**`, `**/bin/**`, `**/obj/**`. |
+| `classify[]` | reglas speckit | `{pattern, type}` en orden; gana la primera. Si se definen, sustituyen a las de por defecto. |
+| `embeddings.provider` | `none` | `none`, `ollama` u `openai`. |
+| `embeddings.model` | — | Obligatorio si hay Proveedor. |
+| `embeddings.endpoint` | según el Proveedor | `http://localhost:11434` (Ollama), `https://api.openai.com/v1` (OpenAI). |
+| `embeddings.api_key_env` | — | **Nombre** de la variable de entorno con la clave; la clave nunca va en el YAML. |
+| `embeddings.batch_size` | `32` | Fragmentos por petición al Proveedor. |
+
+Una configuración inválida hace fallar el arranque con un mensaje que nombra el campo.
+
+### Web
+
+| Ruta | Contenido |
+|------|-----------|
+| `GET /` | Inicio: Fuentes con contadores por Tipo y Documentos recientes. |
+| `GET /doc/<Fuente>/<ruta>` | El Documento renderizado (`DocRoute`); `#<ancla>` salta a un Fragmento. |
+| `GET /search?q=&source=&type=&spec=` | Resultados de búsqueda (como mucho 50 pintados, más el total). |
+| `GET /specs` | Las specs por id con sus artefactos. |
+| `GET /status` | Parcial con el estado; se refresca solo cada 4 s. |
+| `GET /static/...` | Recursos embebidos. |
+
+- Toda vista tiene su URL y funciona al recargar o compartir. Con la cabecera `HX-Request` se devuelve solo el fragmento de página.
+- Un Documento inexistente o una ruta desconocida dan `404` con un mensaje claro; otros métodos distintos de GET/HEAD, `405`; un fallo interno, `500` sin detalles.
+- El HTML crudo del Markdown no se sirve.
+- Atajos: `/` o `Ctrl/Cmd+K` enfocan la búsqueda y `Esc` la suelta. Modo claro y oscuro.
+
+### Búsqueda
+
+- El texto completo no distingue mayúsculas ni tildes. Una consulta vacía no devuelve nada.
+- Con Proveedor y vectores calculados se hace búsqueda híbrida (top 50 + top 50, RRF k = 60).
+- **Sustituto**: si no hay Proveedor, no hay vectores, o el Proveedor falla o tarda más de 3 s, la búsqueda es solo de texto, **sin error**.
+- Cada Documento aparece una vez, con su mejor Fragmento.
+
+### Embeddings
+
+- Se calculan en segundo plano; ni indexar ni buscar los esperan.
+- Solo se embeben los Fragmentos nuevos o modificados. Si cambia el modelo, se recalculan todos.
+- Un Proveedor caído deja los Fragmentos pendientes y se muestra en el estado; se reintenta en el siguiente indexado.
+
+## Objetivos de rendimiento
+
+- Indexar ~1.000 Documentos sin embeddings en menos de 10 s.
+- Reindexar sin cambios en menos de 1 s.
+- Compila para Windows, macOS y Linux sin cgo.
+
+## Límites conocidos
+
+- Un Documento modificado vuelve a embeber todos sus Fragmentos.
+- Con semántica activa, una consulta casi siempre devuelve algo: no hay umbral de similitud configurable.
+- Cada búsqueda semántica lee todos los vectores del modelo (suficiente para unos 10.000 Fragmentos).
+- Un Proveedor lento retrasa cada búsqueda hasta 3 s.
+- Los enlaces solo se resuelven dentro de la misma Fuente.

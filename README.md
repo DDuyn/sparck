@@ -1,67 +1,108 @@
 # Library
 
-Local library for your Markdown documentation, with hybrid search (full text + semantic). A single Go binary, SQLite and htmx: no services to run.
+Biblioteca local para tu documentación Markdown, con búsqueda híbrida: texto completo más búsqueda semántica opcional. Es un único binario Go con SQLite y htmx, sin servicios que levantar.
 
-- Reader with navigation tree, tables, highlighted code, mermaid diagrams, table of contents and backlinks.
-- Live search with grouped results and jump to the exact section.
-- Semantic search is optional (Ollama or any OpenAI-compatible API); without it, search is full text only.
-- While `library serve` runs, edits on disk are reindexed automatically.
+- Lector con árbol de navegación, tablas, código resaltado, diagramas mermaid, índice de contenidos y backlinks.
+- Búsqueda en vivo con resultados agrupados por documento y salto a la sección exacta.
+- Búsqueda semántica opcional (Ollama o cualquier API compatible con OpenAI). Sin ella, la búsqueda es solo de texto.
+- Mientras `library serve` está en marcha, los cambios en disco se reindexan solos.
 
-## Installation
+Qué hace exactamente y qué contratos ofrece: [PRODUCT.md](PRODUCT.md). Vocabulario: [GLOSSARY.md](GLOSSARY.md).
+
+## Instalación
+
+Necesitas Go 1.27 o posterior. No hace falta cgo ni ninguna base de datos externa.
 
 ```sh
 go install github.com/DDuyn-ENC/library/cmd/library@latest
 ```
 
-Or clone the repo and build it: `go build -o library ./cmd/library`.
+Esto deja el binario `library` en `$(go env GOPATH)/bin`; añade esa carpeta a tu `PATH` si no lo está.
 
-## Configuration
+También puedes clonar el repositorio y compilarlo:
 
-Copy the example and edit it:
+```sh
+git clone https://github.com/DDuyn-ENC/library.git
+cd library
+go build -o library ./cmd/library
+```
+
+## Configuración
+
+Copia el ejemplo y edítalo:
 
 ```sh
 cp library.example.yaml library.yaml
 ```
 
-`library.example.yaml` has the repo itself as its first source. The main settings:
+La primera Fuente de `library.example.yaml` es el propio repositorio. Lo mínimo es declarar una Fuente:
 
-| Key | Meaning |
-|-----|---------|
-| `server.addr` | Address to listen on (default `127.0.0.1:7777`). |
-| `index.path` | SQLite index (default `.library/index.db`). |
-| `sources` | Folders of Markdown: `name`, `path`, `include`, `exclude`. |
-| `classify` | Ordered glob rules that assign a type to each path; the first match wins. |
-| `embeddings` | Semantic search provider (see below). |
+```yaml
+sources:
+  - name: mi-proyecto
+    path: ../mi-proyecto
+```
 
-Relative paths are resolved against the configuration file.
+Claves principales:
 
-### Embedding providers
+| Clave | Significado |
+|-------|-------------|
+| `server.addr` | Dirección en la que escucha la web (por defecto `127.0.0.1:7777`). |
+| `index.path` | Índice SQLite (por defecto `.library/index.db`). Debe estar en un disco local. |
+| `sources` | Carpetas con Markdown: `name`, `path`, `include`, `exclude`. Los `exclude` se suman a los de por defecto (`.git`, `node_modules`, `bin`, `obj`). |
+| `classify` | Reglas glob ordenadas que asignan un Tipo a cada ruta; gana la primera que encaja. Si defines alguna, sustituyen a las de por defecto (orientadas a speckit). |
+| `embeddings` | Proveedor de búsqueda semántica (ver abajo). |
 
-| `provider` | Service | Default `endpoint` |
-|------------|---------|--------------------|
-| `none` | Disabled: full-text search only (default). | – |
-| `ollama` | Local [Ollama](https://ollama.com) (`/api/embed`). | `http://localhost:11434` |
-| `openai` | OpenAI or compatible: Azure OpenAI, LM Studio, GitHub Models (`/embeddings`). | `https://api.openai.com/v1` |
+Las rutas relativas se resuelven respecto al archivo de configuración. La referencia completa, con todos los valores por defecto, está en [PRODUCT.md](PRODUCT.md#configuración-libraryyaml).
+
+### Proveedores de embeddings
+
+| `provider` | Servicio | `endpoint` por defecto |
+|------------|----------|------------------------|
+| `none` | Desactivado: solo búsqueda de texto (por defecto). | – |
+| `ollama` | [Ollama](https://ollama.com) local (`/api/embed`). | `http://localhost:11434` |
+| `openai` | OpenAI o compatible: Azure OpenAI, LM Studio, GitHub Models (`/embeddings`). | `https://api.openai.com/v1` |
+
+Con Ollama:
+
+```yaml
+embeddings:
+  provider: ollama
+  model: nomic-embed-text
+```
+
+Con OpenAI:
 
 ```yaml
 embeddings:
   provider: openai
   model: text-embedding-3-small
-  api_key_env: OPENAI_API_KEY   # environment variable holding the key
+  api_key_env: OPENAI_API_KEY   # variable de entorno que contiene la clave
 ```
 
-The key is read from the variable named in `api_key_env`; it is never stored in the YAML. A server without authentication (for example LM Studio) needs only `endpoint` and `model`. If you change the model, vectors are recomputed. Embeddings are computed in the background; if the provider is down, search falls back to text.
+La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el YAML. Un servidor sin autenticación (por ejemplo LM Studio) solo necesita `endpoint` y `model`. Si cambias de modelo, los vectores se recalculan. Los embeddings se calculan en segundo plano; si el Proveedor no responde, la búsqueda sigue funcionando por texto.
 
-## Usage
+## Uso
 
 ```sh
-library serve                 # index, watch for changes and serve http://localhost:7777
-library index                 # index from the terminal
-library search "billing"      # search from the terminal
+library serve                       # indexa, vigila los cambios y sirve http://127.0.0.1:7777
+library index                       # indexa desde la terminal (y espera a los embeddings)
+library search "facturación"        # busca desde la terminal
 library search -type spec -source library -spec 001 "login"
-library -config other.yaml serve   # use another configuration file
+library -config otra.yaml serve     # usa otro archivo de configuración
 ```
 
-## Development
+En la web, `/` o `Ctrl/Cmd+K` llevan a la búsqueda. Los resultados se actualizan mientras escribes y cada uno abre el documento en la sección que coincide. El indicador de estado, al pie, muestra cuántos documentos y fragmentos hay y cómo van los embeddings.
 
-`go test ./...` runs the whole suite. See `docs/PLAN.md` and `docs/adr/`.
+`library search` imprime una línea por documento (puntuación, Tipo, Título y `Fuente:ruta#ancla`), su breadcrumb y un snippet con las coincidencias entre corchetes. Termina con código `0` si va bien, `1` ante un error y `2` si el uso es incorrecto.
+
+## Desarrollo
+
+```sh
+go test ./...   # toda la suite
+go vet ./...
+```
+
+- Arquitectura: [docs/adr/](docs/adr/). La fachada `library` compone los módulos de `internal/`; la orquestación vive en `internal/indexer` (escritura) e `internal/retrieval` (búsqueda).
+- Plan y modelo de datos: [docs/PLAN.md](docs/PLAN.md).
+- Forma de trabajo (TDD, tickets en `.scratch/`): [AGENTS.md](AGENTS.md).
