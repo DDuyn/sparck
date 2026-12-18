@@ -29,7 +29,7 @@ type (
 	ClassifyRule = config.ClassifyRule
 	// EmbeddingsConfig configura el Proveedor de embeddings.
 	EmbeddingsConfig = config.EmbeddingsConfig
-	Result       = model.Hit
+	Result           = model.Hit
 	// Span es un tramo de un snippet: contexto o término coincidente.
 	Span = model.Span
 	// TreeNode es un nodo del árbol de navegación (ver Tree).

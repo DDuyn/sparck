@@ -135,7 +135,7 @@ func splitByLines(paragraph string) []string {
 	limit := MaxChunkTokens * charsPerToken
 	var out, cur []string
 	size := 0
-	for _, l := range strings.Split(paragraph, "\n") {
+	for l := range strings.SplitSeq(paragraph, "\n") {
 		n := len([]rune(l)) + 1
 		if size+n > limit && len(cur) > 0 {
 			out = append(out, strings.Join(cur, "\n"))

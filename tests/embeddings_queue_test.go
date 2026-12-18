@@ -70,7 +70,7 @@ func TestClosingDoesNotHangOnAStuckProvider(t *testing.T) {
 
 func TestEmbeddingsAreComputedInBatchesOfTheConfiguredSize(t *testing.T) {
 	lib, dir := tempLibrarySemantic(t, newFake("fake-v1"), 10)
-	for i := 0; i < 25; i++ {
+	for i := range 25 {
 		writeFile(t, dir, "d"+string(rune('a'+i))+".md", "# Doc\n\ntexto")
 	}
 	fake := lib.fake
@@ -249,7 +249,7 @@ func TestStatusCountsDocumentsAndChunks(t *testing.T) {
 func TestSearchingWhileIndexingAndEmbeddingNeverFails(t *testing.T) {
 	fake := newFake("fake-v1")
 	lib, dir := tempLibrarySemantic(t, fake, 5)
-	for i := 0; i < 150; i++ {
+	for i := range 150 {
 		writeFile(t, dir, fmt.Sprintf("d%03d.md", i), fmt.Sprintf("# Doc %d\n\nlogin y cobros número %d\n", i, i))
 	}
 
@@ -257,10 +257,8 @@ func TestSearchingWhileIndexingAndEmbeddingNeverFails(t *testing.T) {
 	var searches, failures atomic.Int64
 	var firstErr atomic.Value
 	var wg sync.WaitGroup
-	for w := 0; w < 3; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 3 {
+		wg.Go(func() {
 			for {
 				select {
 				case <-stop:
@@ -275,13 +273,13 @@ func TestSearchingWhileIndexingAndEmbeddingNeverFails(t *testing.T) {
 					searches.Add(1)
 				}
 			}
-		}()
+		})
 	}
 
 	// Mientras se busca: indexar (escribe documentos) y calcular embeddings (escribe vectores).
 	mustIndex(t, lib.Library)
 	waitEmbeddings(t, lib.Library)
-	for i := 0; i < 10; i++ { // y reindexar con cambios a la vez que el trabajador sigue escribiendo
+	for i := range 10 { // y reindexar con cambios a la vez que el trabajador sigue escribiendo
 		writeFile(t, dir, fmt.Sprintf("d%03d.md", i), fmt.Sprintf("# Doc %d\n\nlogin cambiado %d\n", i, i))
 	}
 	mustIndex(t, lib.Library)

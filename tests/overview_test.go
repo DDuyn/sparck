@@ -180,7 +180,7 @@ func TestOverviewRecentDocumentsAreTheLatestModifiedFirst(t *testing.T) {
 
 func TestOverviewShowsAtMostTenRecentDocuments(t *testing.T) {
 	lib, dir := tempLibrary(t)
-	for i := 0; i < 14; i++ {
+	for i := range 14 {
 		writeFile(t, dir, fmt.Sprintf("d%02d.md", i), "# D\n\nx")
 	}
 	mustIndex(t, lib)

@@ -29,8 +29,8 @@ func ResolveLink(dest, docPath string) (target string, u *url.URL, ok bool) {
 	if !strings.HasSuffix(strings.ToLower(u.Path), ".md") {
 		return "", nil, false
 	}
-	if strings.HasPrefix(u.Path, "/") {
-		target = path.Clean(strings.TrimPrefix(u.Path, "/")) // desde la raíz de la Fuente
+	if rooted, isRooted := strings.CutPrefix(u.Path, "/"); isRooted {
+		target = path.Clean(rooted) // desde la raíz de la Fuente
 	} else {
 		target = path.Join(path.Dir(docPath), u.Path)
 	}

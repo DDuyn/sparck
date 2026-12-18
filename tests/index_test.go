@@ -238,11 +238,9 @@ func TestConcurrentIndexRunsDoNotCountTheSameDocumentTwice(t *testing.T) {
 	reports := make([]library.IndexReport, 2)
 	errs := make([]error, 2)
 	for i := range reports {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			reports[i], errs[i] = lib.Index(context.Background())
-		}()
+		})
 	}
 	wg.Wait()
 	for _, err := range errs {

@@ -89,7 +89,7 @@ func newDir(docs []model.Document) *dir {
 	for _, d := range docs {
 		cur := root
 		if folder := path.Dir(d.Path); folder != "." {
-			for _, seg := range strings.Split(folder, "/") {
+			for seg := range strings.SplitSeq(folder, "/") {
 				next, ok := cur.dirs[seg]
 				if !ok {
 					next = &dir{dirs: map[string]*dir{}}

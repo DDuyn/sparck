@@ -296,7 +296,7 @@ func TestShortSectionsAreNeverSplit(t *testing.T) {
 
 func TestAnOversizedParagraphIsSplitByLines(t *testing.T) {
 	var lines []string
-	for i := 0; i < 300; i++ {
+	for i := range 300 {
 		lines = append(lines, fmt.Sprintf("línea %03d "+strings.Repeat("x", 30), i)) // ~40 caracteres
 	}
 	doc := "# A\n\n" + strings.Join(lines, "\n") // un solo párrafo de ~3000 tokens

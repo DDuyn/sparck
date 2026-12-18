@@ -112,7 +112,7 @@ func TestEverySectionOfALongSectionIsSearchableUnderTheSameHeading(t *testing.T)
 	lib, dir := tempLibrary(t)
 	var doc strings.Builder
 	doc.WriteString("# Largo\n\nalfa inicio de la sección.\n\n")
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		doc.WriteString(strings.Repeat("relleno ", 40) + "\n\n") // ~320 caracteres por párrafo
 	}
 	doc.WriteString("omega final de la sección.\n")
@@ -131,7 +131,7 @@ func TestADocumentWithManyMatchingSectionsDoesNotHideTheOthers(t *testing.T) {
 	lib, dir := tempLibrary(t)
 	var many strings.Builder
 	many.WriteString("# Muchas\n\n")
-	for i := 0; i < 250; i++ {
+	for i := range 250 {
 		fmt.Fprintf(&many, "## Sección %d\n\ncobre cobre cobre\n\n", i)
 	}
 	writeFile(t, dir, "muchas.md", many.String())

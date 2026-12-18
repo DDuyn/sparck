@@ -196,7 +196,7 @@ func TestTheQueryIsEscapedEverywhere(t *testing.T) {
 
 func TestVeryBroadSearchesShowTheFirstResultsAndSayHowManyThereAre(t *testing.T) {
 	lib, dir := tempLibrary(t)
-	for i := 0; i < 60; i++ {
+	for i := range 60 {
 		writeFile(t, dir, fmt.Sprintf("doc%02d.md", i), fmt.Sprintf("# Doc %d\n\ncobre\n", i))
 	}
 	mustIndex(t, lib)

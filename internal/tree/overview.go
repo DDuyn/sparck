@@ -48,7 +48,7 @@ func Summarize(docs []model.Document, sourceOrder, typeOrder []string, recent in
 	}
 	for _, d := range latest {
 		ov.Recent = append(ov.Recent, model.Recent{
-			DocRef:  model.DocRef{Source: d.Source, Path: d.Path, Type: d.Type, Title: d.Title},
+			Source: d.Source, Path: d.Path, Type: d.Type, Title: d.Title,
 			ModTime: d.ModTime,
 		})
 	}
