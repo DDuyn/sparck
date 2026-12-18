@@ -27,6 +27,8 @@ type (
 	SourceConfig = config.SourceConfig
 	// ClassifyRule asigna un Tipo a las rutas que casan con un glob.
 	ClassifyRule = config.ClassifyRule
+	// EmbeddingsConfig configura el Proveedor de embeddings.
+	EmbeddingsConfig = config.EmbeddingsConfig
 	Result       = model.Hit
 	// Span es un tramo de un snippet: contexto o término coincidente.
 	Span = model.Span

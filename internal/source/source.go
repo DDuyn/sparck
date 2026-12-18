@@ -57,7 +57,7 @@ func Walk(src config.SourceConfig, visit func(model.Document) error, warn func(p
 			return nil
 		}
 		if !utf8.Valid(data) {
-			warn(rel, errors.New("el archivo no es UTF-8 válido"))
+			warn(rel, errors.New("file is not valid UTF-8"))
 			return nil
 		}
 		sum := sha256.Sum256(data)
