@@ -3,7 +3,7 @@ package tree
 import (
 	"slices"
 
-	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/model"
 )
 
 // Summarize resume la biblioteca: por cada Fuente, cuántos Documentos tiene en

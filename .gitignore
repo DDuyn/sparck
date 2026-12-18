@@ -1,11 +1,11 @@
 # Índice local
-.library/
+.sparck/
 
-# Config local del usuario (usar library.example.yaml como plantilla)
-library.yaml
+# Config local del usuario (usar sparck.example.yaml como plantilla)
+sparck.yaml
 
 # Binarios
-/library
+/sparck
 *.exe
 /dist/
 

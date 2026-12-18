@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DDuyn-ENC/library/internal/model"
-	"github.com/DDuyn-ENC/library/internal/search"
+	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/search"
 )
 
 // Candidates es el nº de Fragmentos que aporta cada lista (texto y semántica)

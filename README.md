@@ -1,30 +1,51 @@
-# Library
+# Sparck
 
 Biblioteca local para tu documentación Markdown, con búsqueda híbrida: texto completo más búsqueda semántica opcional. Es un único binario Go con SQLite y htmx, sin servicios que levantar.
 
 - Lector con árbol de navegación, tablas, código resaltado, diagramas mermaid, índice de contenidos y backlinks.
 - Búsqueda en vivo con resultados agrupados por documento y salto a la sección exacta.
 - Búsqueda semántica opcional (Ollama o cualquier API compatible con OpenAI). Sin ella, la búsqueda es solo de texto.
-- Mientras `library serve` está en marcha, los cambios en disco se reindexan solos.
+- Mientras `sparck serve` está en marcha, los cambios en disco se reindexan solos.
 
 Qué hace exactamente y qué contratos ofrece: [PRODUCT.md](PRODUCT.md). Vocabulario: [GLOSSARY.md](GLOSSARY.md).
+
+## ¿Por qué Sparck?
+
+El nombre es un homenaje a **Karen Spärck Jones** (Huddersfield, 1935 – Willingham, 2007), informática británica y una de las pioneras de la recuperación de información, la disciplina que estudia cómo encontrar documentos relevantes en grandes colecciones de texto. [1][2]
+
+- **Su aportación más conocida es la IDF** (*inverse document frequency*, frecuencia inversa de documento), que publicó en 1972 [3]. Su idea: una palabra que aparece en pocos documentos dice más sobre ellos que una que aparece en casi todos, así que una coincidencia con una palabra rara debe pesar más. La IDF, sola o como parte de TF-IDF y de BM25, se usa todavía en la mayoría de los buscadores. [1][2]
+- **Está dentro de esta herramienta.** La búsqueda de texto de Sparck ordena los resultados con BM25 (en SQLite FTS5), y BM25 incorpora la IDF. Cada vez que una búsqueda pone primero el documento que comparte contigo una palabra poco común, está aplicando su idea.
+- **Trabajó en Cambridge** desde finales de los años 50, primero en la Cambridge Language Research Unit y desde 1974 en el Computer Laboratory, hasta jubilarse en 2002. Su trabajo tendió puentes entre la recuperación de información y la lingüística computacional. [1][4]
+- **Reconocimientos**: entre otros, el Premio Gerard Salton de ACM SIGIR, el Premio Allen Newell de ACM-AAAI y la Medalla Lovelace de la British Computer Society (2007). Hoy la BCS entrega un premio con su nombre en recuperación de información. [4][5][6]
+- **Defendió el lugar de las mujeres en la informática.** Su lema era «*computing is too important to be left to men*» («la informática es demasiado importante para dejarla en manos de los hombres»). [7]
+
+El nombre se escribe sin diéresis (`sparck`) para que sea cómodo de teclear en la terminal.
+
+Fuentes:
+[1] [Obituario de Karen Spärck Jones, Computer Laboratory, Universidad de Cambridge](https://www.cl.cam.ac.uk/misc/obituaries/sparck-jones/) ·
+[2] [Tait, J. I. (2007). Obituario en *Computational Linguistics* 33(3)](https://aclweb.org/anthology/J07-3001.pdf) ·
+[3] [Spärck Jones, K. (1972). «A statistical interpretation of term specificity and its application in retrieval». *Journal of Documentation* 28(1), 11–21](https://doi.org/10.1108/eb026526) ·
+[4] [ACM: Karen Spärck Jones gana dos premios de ACM (2007)](https://www.acm.org/media-center/2007/march/karen-sparck-jones-wins-two-acm-awards-for-advances-in-information-and-language-processing) ·
+[5] [Computer Laboratory: Medalla Lovelace de la BCS (2007)](https://www.cl.cam.ac.uk/misc/news/2007/03-15-ksj.html) ·
+[6] [BCS: Karen Spärck Jones Award](https://www.bcs.org/membership-and-registrations/member-communities/information-retrieval-specialist-group/awards/karen-spaerck-jones-award/) ·
+[7] [IEEE Spectrum: «Computer Science, A Woman's Work»](https://spectrum.ieee.org/computer-science-a-womans-work)
 
 ## Instalación
 
 Necesitas Go 1.27 o posterior. No hace falta cgo ni ninguna base de datos externa.
 
 ```sh
-go install github.com/DDuyn-ENC/library/cmd/library@latest
+go install github.com/DDuyn-ENC/sparck/cmd/sparck@latest
 ```
 
-Esto deja el binario `library` en `$(go env GOPATH)/bin`; añade esa carpeta a tu `PATH` si no lo está.
+Esto deja el binario `sparck` en `$(go env GOPATH)/bin`; añade esa carpeta a tu `PATH` si no lo está.
 
 También puedes clonar el repositorio y compilarlo:
 
 ```sh
-git clone https://github.com/DDuyn-ENC/library.git
-cd library
-go build -o library ./cmd/library
+git clone https://github.com/DDuyn-ENC/sparck.git
+cd sparck
+go build -o sparck ./cmd/sparck
 ```
 
 ## Configuración
@@ -32,10 +53,10 @@ go build -o library ./cmd/library
 Copia el ejemplo y edítalo:
 
 ```sh
-cp library.example.yaml library.yaml
+cp sparck.example.yaml sparck.yaml
 ```
 
-La primera Fuente de `library.example.yaml` es el propio repositorio. Lo mínimo es declarar una Fuente:
+La primera Fuente de `sparck.example.yaml` es el propio repositorio. Lo mínimo es declarar una Fuente:
 
 ```yaml
 sources:
@@ -48,12 +69,12 @@ Claves principales:
 | Clave | Significado |
 |-------|-------------|
 | `server.addr` | Dirección en la que escucha la web (por defecto `127.0.0.1:7777`). |
-| `index.path` | Índice SQLite (por defecto `.library/index.db`). Debe estar en un disco local. |
+| `index.path` | Índice SQLite (por defecto `.sparck/index.db`). Debe estar en un disco local. |
 | `sources` | Carpetas con Markdown: `name`, `path`, `include`, `exclude`. Los `exclude` se suman a los de por defecto (`.git`, `node_modules`, `bin`, `obj`). |
 | `classify` | Reglas glob ordenadas que asignan un Tipo a cada ruta; gana la primera que encaja. Si defines alguna, sustituyen a las de por defecto (orientadas a speckit). |
 | `embeddings` | Proveedor de búsqueda semántica (ver abajo). |
 
-Las rutas relativas se resuelven respecto al archivo de configuración. La referencia completa, con todos los valores por defecto, está en [PRODUCT.md](PRODUCT.md#configuración-libraryyaml).
+Las rutas relativas se resuelven respecto al archivo de configuración. La referencia completa, con todos los valores por defecto, está en [PRODUCT.md](PRODUCT.md#configuración-sparckyaml).
 
 ### Proveedores de embeddings
 
@@ -85,16 +106,16 @@ La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el 
 ## Uso
 
 ```sh
-library serve                       # indexa, vigila los cambios y sirve http://127.0.0.1:7777
-library index                       # indexa desde la terminal (y espera a los embeddings)
-library search "facturación"        # busca desde la terminal
-library search -type spec -source library -spec 001 "login"
-library -config otra.yaml serve     # usa otro archivo de configuración
+sparck serve                        # indexa, vigila los cambios y sirve http://127.0.0.1:7777
+sparck index                        # indexa desde la terminal (y espera a los embeddings)
+sparck search "facturación"         # busca desde la terminal
+sparck search -type spec -source sparck -spec 001 "login"
+sparck -config otra.yaml serve      # usa otro archivo de configuración
 ```
 
 En la web, `/` o `Ctrl/Cmd+K` llevan a la búsqueda. Los resultados se actualizan mientras escribes y cada uno abre el documento en la sección que coincide. El indicador de estado, al pie, muestra cuántos documentos y fragmentos hay y cómo van los embeddings.
 
-`library search` imprime una línea por documento (puntuación, Tipo, Título y `Fuente:ruta#ancla`), su breadcrumb y un snippet con las coincidencias entre corchetes. Termina con código `0` si va bien, `1` ante un error y `2` si el uso es incorrecto.
+`sparck search` imprime una línea por documento (puntuación, Tipo, Título y `Fuente:ruta#ancla`), su breadcrumb y un snippet con las coincidencias entre corchetes. Termina con código `0` si va bien, `1` ante un error y `2` si el uso es incorrecto.
 
 ## Desarrollo
 
@@ -105,6 +126,6 @@ git config core.hooksPath .githooks      # una vez por clon: activa el hook pre-
 
 El hook `pre-push` ejecuta `scripts/check.sh` antes de cada push y lo cancela si algo falla, para que no llegue código roto a `main`. El CI de GitHub Actions (`.github/workflows/ci.yml`) repite esas comprobaciones en cada push a `main` y en cada pull request, y compila el binario sin cgo para Linux, macOS y Windows (amd64 y arm64).
 
-- Arquitectura y decisiones técnicas: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/adr/](docs/adr/). La fachada `library` compone los módulos de `internal/`; la orquestación vive en `internal/indexer` (escritura) e `internal/retrieval` (búsqueda).
+- Arquitectura y decisiones técnicas: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/adr/](docs/adr/). La fachada (`internal/library`) compone los módulos de `internal/`; la orquestación vive en `internal/indexer` (escritura) e `internal/retrieval` (búsqueda).
 - Plan y modelo de datos: [docs/PLAN.md](docs/PLAN.md).
 - Forma de trabajo (TDD, tickets en `.scratch/`): [AGENTS.md](AGENTS.md).

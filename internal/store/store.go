@@ -19,7 +19,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/model"
 )
 
 //go:embed migrations/*.sql

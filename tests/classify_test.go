@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/DDuyn-ENC/library/internal/library"
+	"github.com/DDuyn-ENC/sparck/internal/library"
 )
 
 func TestDefaultClassificationAssignsTypeAndSpecID(t *testing.T) {
@@ -150,7 +150,7 @@ func TestEditingClassificationRulesReclassifiesUnchangedDocuments(t *testing.T) 
 
 func TestLoadConfigReadsClassificationRulesFromYAML(t *testing.T) {
 	dir := t.TempDir()
-	cfgPath := filepath.Join(dir, "library.yaml")
+	cfgPath := filepath.Join(dir, "sparck.yaml")
 	yaml := "sources:\n  - name: a\n    path: .\nclassify:\n  - pattern: \"**/*.md\"\n    type: nota\n"
 	if err := os.WriteFile(cfgPath, []byte(yaml), 0o644); err != nil {
 		t.Fatal(err)

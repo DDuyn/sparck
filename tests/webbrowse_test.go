@@ -145,7 +145,7 @@ func TestHomeOfAnEmptyLibraryExplainsWhatToDo(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	mustContain(t, rec.Body.String(), "No hay documentos", "library index")
+	mustContain(t, rec.Body.String(), "No hay documentos", "sparck index")
 }
 
 func TestHomeAndSpecsFailuresAre500(t *testing.T) {

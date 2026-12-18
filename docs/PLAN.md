@@ -1,27 +1,29 @@
-# Library — Plan de implementación
+# Sparck — Plan de implementación
+
+> El producto se llamaba `library` cuando se escribió este plan; el nombre cambió a Sparck en el ADR 0004.
 
 Biblioteca local de documentación Markdown de proyectos (speckit specs, skills, constitución, docs).
 Navegación cómoda + búsqueda híbrida (texto + semántica). Iteración 2: "bibliotecaria" (RAG con LLM).
 
 ## Decisiones cerradas
 
-- **Lenguaje**: Go, un único binario (`library serve` → `http://localhost:7777`).
+- **Lenguaje**: Go, un único binario (`sparck serve` → `http://localhost:7777`).
 - **Ejecución**: local por usuario (clonar repo / `go install`). Sin auth.
 - **Alcance**: solo `.md`.
-- **Storage**: SQLite con `modernc.org/sqlite` (pure Go, sin cgo) + FTS5. Fichero `./.library/index.db`.
+- **Storage**: SQLite con `modernc.org/sqlite` (pure Go, sin cgo) + FTS5. Fichero `./.sparck/index.db`.
 - **Vectores**: guardados como BLOB float32 en SQLite; similitud coseno por fuerza bruta en Go (≈10k chunks, ms).
 - **Frontend**: Go `html/template` + **htmx**, assets embebidos con `embed`. Sin build de Node.
 - **Markdown**: `goldmark` (+ GFM, frontmatter via `goldmark-meta`, ids en headings). Mermaid y resaltado en cliente.
 - **Proveedores**: configurables. Adaptadores `ollama` y `openai` (compatible: OpenAI, Azure OpenAI, LM Studio, GitHub Models) + `none`.
 - **Semántica en MVP**: sí, pero opcional. Si `embeddings.provider: none` → solo FTS. Embeddings se calculan en segundo plano y no bloquean la búsqueda por texto.
 
-## Configuración (`library.yaml`)
+## Configuración (`sparck.yaml`)
 
 ```yaml
 server:
   addr: 127.0.0.1:7777
 index:
-  path: .library/index.db
+  path: .sparck/index.db
 sources:
   - name: mi-proyecto
     path: ../mi-proyecto
@@ -51,7 +53,7 @@ Ver `docs/adr/0001-arquitectura-modulos-profundos.md` (reglas de dependencia, ac
 
 ```
 internal/library/              # fachada y raíz de composición: Open, Index, Search, Doc, Tree, Specs, Overview, Status, Watch
-cmd/library/main.go            # CLI fina: flags + llamadas a la fachada; monta internal/web
+cmd/sparck/main.go             # CLI fina: flags + llamadas a la fachada; monta internal/web
 internal/model/                # tipos de dominio puros (Document, Chunk, DocType, Filters); no depende de nadie
 internal/config/               # carga + validación yaml, defaults
 internal/source/               # walk + include/exclude + hash + watcher (fsnotify, debounce)

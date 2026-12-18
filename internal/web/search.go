@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/DDuyn-ENC/library/internal/library"
+	"github.com/DDuyn-ENC/sparck/internal/library"
 )
 
 // maxResults es el nº máximo de resultados que se pintan: una búsqueda muy

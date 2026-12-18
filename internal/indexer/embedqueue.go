@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/DDuyn-ENC/library/internal/mdparse"
-	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/mdparse"
+	"github.com/DDuyn-ENC/sparck/internal/model"
 )
 
 // Embedder convierte textos en vectores: es lo que la cola necesita del

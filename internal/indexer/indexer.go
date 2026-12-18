@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DDuyn-ENC/library/internal/classify"
-	"github.com/DDuyn-ENC/library/internal/config"
-	"github.com/DDuyn-ENC/library/internal/mdparse"
-	"github.com/DDuyn-ENC/library/internal/model"
-	"github.com/DDuyn-ENC/library/internal/source"
+	"github.com/DDuyn-ENC/sparck/internal/classify"
+	"github.com/DDuyn-ENC/sparck/internal/config"
+	"github.com/DDuyn-ENC/sparck/internal/mdparse"
+	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/source"
 )
 
 // DocumentStore es lo que el indexado necesita del índice.

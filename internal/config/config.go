@@ -1,5 +1,5 @@
 // Package config carga, completa con valores por defecto y valida la
-// configuración de la biblioteca (library.yaml).
+// configuración de la biblioteca (sparck.yaml).
 package config
 
 import (
@@ -59,7 +59,7 @@ type SourceConfig struct {
 
 const (
 	defaultAddr      = "127.0.0.1:7777"
-	defaultIndexPath = ".library/index.db"
+	defaultIndexPath = ".sparck/index.db"
 
 	defaultEmbeddingsProvider = "none"
 	defaultBatchSize          = 32
@@ -70,7 +70,7 @@ var (
 	defaultExclude = []string{"**/.git/**", "**/node_modules/**", "**/bin/**", "**/obj/**"}
 )
 
-// Load lee un library.yaml. Las rutas relativas (índice y Fuentes) se
+// Load lee un sparck.yaml. Las rutas relativas (índice y Fuentes) se
 // resuelven respecto a la carpeta del propio archivo.
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)

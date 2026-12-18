@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DDuyn-ENC/library/internal/library"
+	"github.com/DDuyn-ENC/sparck/internal/library"
 )
 
 // providerAPI simulates an embeddings HTTP API (Ollama or OpenAI-compatible)

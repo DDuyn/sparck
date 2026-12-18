@@ -1,11 +1,11 @@
 # Glosario
 
-Vocabulario del dominio de Library. Los documentos para personas usan el término en castellano y en mayúscula cuando es un concepto del dominio (Fuente, Documento, Fragmento…). El código usa la traducción al inglés de la columna **Código**.
+Vocabulario del dominio de Sparck. Los documentos para personas usan el término en castellano y en mayúscula cuando es un concepto del dominio (Fuente, Documento, Fragmento…). El código usa la traducción al inglés de la columna **Código**.
 
 ## Contenido
 
 **Biblioteca** · Código: `Library`
-El conjunto de Fuentes que se indexan y se consultan juntas, con su índice. Se abre con `library.Open` a partir de un `library.yaml`.
+El conjunto de Fuentes que se indexan y se consultan juntas, con su índice. Se abre con `library.Open` a partir de un `sparck.yaml`. No confundir con el producto: la herramienta se llama Sparck y lo que abre es una Biblioteca.
 _Evitar_: repositorio, wiki.
 
 **Fuente** · Código: `Source`, `SourceConfig`
@@ -68,7 +68,7 @@ Un archivo o carpeta que no se pudo leer o no es UTF-8 válido. No detiene el in
 El indexado terminado más reciente, lo haya lanzado quien lo haya lanzado (la CLI, `serve`, el vigilante): cuándo terminó, su informe y su error.
 
 **Vigilante** · Código: `Library.Watch`
-Mientras `library serve` está activo, observa las Fuentes y reindexa cuando cambian (agrupa las ráfagas de cambios con un debounce de 300 ms).
+Mientras `sparck serve` está activo, observa las Fuentes y reindexa cuando cambian (agrupa las ráfagas de cambios con un debounce de 300 ms).
 _Evitar_: watcher (en textos en castellano).
 
 ## Búsqueda

@@ -12,8 +12,8 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 
-	"github.com/DDuyn-ENC/library/internal/mdparse"
-	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/mdparse"
+	"github.com/DDuyn-ENC/sparck/internal/model"
 )
 
 // maxTOCLevel es el nivel de encabezado más profundo que entra en el índice de

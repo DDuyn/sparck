@@ -1,21 +1,21 @@
 # Arquitectura
 
-Documento técnico de Library: cómo está construida, qué patrones usa y por qué, y en qué fuentes se apoya cada decisión. Las decisiones vinculantes están en los ADR ([0001](adr/0001-arquitectura-modulos-profundos.md), [0002](adr/0002-orquestacion-en-indexer-y-retrieval.md), [0003](adr/0003-aplicacion-no-libreria.md)); el vocabulario, en el [glosario](../GLOSSARY.md); los contratos de producto, en [PRODUCT.md](../PRODUCT.md). Las referencias numeradas [n] están al final.
+Documento técnico de Sparck: cómo está construida, qué patrones usa y por qué, y en qué fuentes se apoya cada decisión. Las decisiones vinculantes están en los ADR ([0001](adr/0001-arquitectura-modulos-profundos.md), [0002](adr/0002-orquestacion-en-indexer-y-retrieval.md), [0003](adr/0003-aplicacion-no-libreria.md), [0004](adr/0004-nombre-sparck.md)); el vocabulario, en el [glosario](../GLOSSARY.md); los contratos de producto, en [PRODUCT.md](../PRODUCT.md). Las referencias numeradas [n] están al final.
 
 ## 1. Visión general
 
-Library es un **único proceso Go** que cada persona ejecuta en su máquina. No hay servidor central ni servicios auxiliares: el índice es un archivo SQLite local y la interfaz es HTML servido por el propio binario. El único sistema externo, opcional, es el **Proveedor de embeddings** (Ollama local o una API compatible con OpenAI).
+Sparck es un **único proceso Go** que cada persona ejecuta en su máquina. No hay servidor central ni servicios auxiliares: el índice es un archivo SQLite local y la interfaz es HTML servido por el propio binario. El único sistema externo, opcional, es el **Proveedor de embeddings** (Ollama local o una API compatible con OpenAI).
 
 ```mermaid
 flowchart LR
     user([Persona]) -->|navegador| web
     user -->|terminal| cli
-    subgraph proc[Proceso library]
-        cli[CLI<br/>cmd/library] --> facade[Fachada<br/>library]
+    subgraph proc[Proceso sparck]
+        cli[CLI<br/>cmd/sparck] --> facade[Fachada<br/>internal/library]
         web[Web htmx<br/>internal/web] --> facade
     end
     facade -->|lee Markdown| fs[(Fuentes<br/>carpetas .md)]
-    facade -->|SQL| db[(Índice SQLite<br/>.library/index.db)]
+    facade -->|SQL| db[(Índice SQLite<br/>.sparck/index.db)]
     facade -.->|HTTP, opcional| prov[Proveedor de embeddings<br/>Ollama / OpenAI]
 ```
 
@@ -27,10 +27,10 @@ Tres flujos de trabajo:
 
 ## 2. Estructura del código
 
-Library es una aplicación, no una librería (ADR 0003). Por eso sigue la disposición estándar de Go para un módulo que solo ofrece comandos [1]: `cmd/library` es el ejecutable y todo lo demás vive en `internal/`, que ningún otro módulo puede importar (el compilador lo impide) [2]. El módulo no exporta ningún paquete importable.
+Sparck es una aplicación, no una librería (ADR 0003). Por eso sigue la disposición estándar de Go para un módulo que solo ofrece comandos [1]: `cmd/sparck` es el ejecutable y todo lo demás vive en `internal/`, que ningún otro módulo puede importar (el compilador lo impide) [2]. El módulo no exporta ningún paquete importable.
 
 ```
-cmd/library           CLI: flags → fachada; monta la web
+cmd/sparck            CLI: flags → fachada; monta la web
 internal/
   library             fachada de la aplicación y raíz de composición
   web                 HTTP + html/template + htmx; solo conoce la fachada
@@ -39,7 +39,7 @@ internal/
   store               único paquete con SQL (migraciones y consultas .sql embebidas)
   source              único que lee el sistema de archivos (walk + fsnotify)
   embedding           único que habla HTTP con Proveedores
-  config              library.yaml: carga, valores por defecto, validación
+  config              sparck.yaml: carga, valores por defecto, validación
   classify   (puro)   Tipo e id de spec a partir de la ruta
   mdparse    (puro)   título, frontmatter, Fragmentos, enlaces
   search     (puro)   RRF, coseno, agrupado por Documento, snippets
@@ -52,7 +52,7 @@ internal/
 
 ```mermaid
 flowchart TD
-    cmd[cmd/library] --> lib[internal/library<br/>fachada]
+    cmd[cmd/sparck] --> lib[internal/library<br/>fachada]
     cmd --> web
     web --> lib
     lib --> indexer & retrieval & store & embedding & config & classify & tree & render
@@ -231,7 +231,7 @@ flowchart LR
 
 ## 5. Recuperación semántica: ¿es esto un RAG?
 
-**Todavía no.** Library implementa la mitad de recuperación de un RAG, pero no la de generación.
+**Todavía no.** Sparck implementa la mitad de recuperación de un RAG, pero no la de generación.
 
 **Qué es un RAG.** *Retrieval-Augmented Generation* lo definieron Lewis et al. (2020) [18]: un modelo generativo (seq2seq) que, antes de responder, **recupera** pasajes de un índice externo con un recuperador denso y **condiciona su generación** en ellos. La aportación es combinar dos memorias:
 
@@ -240,9 +240,9 @@ flowchart LR
 
 Las dos piezas son inseparables: sin generación es búsqueda; sin recuperación es un modelo de lenguaje a solas.
 
-**Qué tiene Library.** Tiene un sistema de **recuperación híbrida**:
+**Qué tiene Sparck.** Tiene un sistema de **recuperación híbrida**:
 
-| Pieza de un RAG | En Library |
+| Pieza de un RAG | En Sparck |
 |-----------------|-----------|
 | Corpus troceado en pasajes | Fragmentos por encabezados, con breadcrumb y ancla (§4.2). |
 | Codificador denso de pasajes | El Proveedor de embeddings: un modelo externo, no entrenado aquí (§4.4). |

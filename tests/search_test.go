@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DDuyn-ENC/library/internal/library"
+	"github.com/DDuyn-ENC/sparck/internal/library"
 )
 
 func TestIndexAndSearchFindsDocumentsByText(t *testing.T) {

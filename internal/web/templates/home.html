@@ -1,9 +1,9 @@
-{{define "title"}}Library{{end}}
+{{define "title"}}Sparck{{end}}
 
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="home">
 <h1>Biblioteca</h1>
-{{if .Empty}}<p class="empty">No hay documentos indexados. Revisa las Fuentes de <code>library.yaml</code> y ejecuta <code>library index</code>.</p>{{end}}
+{{if .Empty}}<p class="empty">No hay documentos indexados. Revisa las Fuentes de <code>sparck.yaml</code> y ejecuta <code>sparck index</code>.</p>{{end}}
 <div class="source-cards">
 {{range .Summaries}}<section class="source-card">
 <h2>{{.Name}}</h2>

@@ -8,7 +8,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
-	"github.com/DDuyn-ENC/library/internal/config"
+	"github.com/DDuyn-ENC/sparck/internal/config"
 )
 
 // Watch vigila las carpetas de las Fuentes (también las nuevas) y llama a

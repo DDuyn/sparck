@@ -1,6 +1,6 @@
 # Producto
 
-Library es una biblioteca local de documentación Markdown. Reúne en una sola aplicación web, que cada persona ejecuta en su máquina, los Documentos de una o varias Fuentes. Los clasifica por Tipo y ofrece lectura cómoda y búsqueda híbrida: texto completo siempre y, opcionalmente, semántica. Es un único binario Go con SQLite y htmx, sin servicios que levantar. Vocabulario en [GLOSSARY.md](GLOSSARY.md).
+Sparck es una biblioteca local de documentación Markdown. Reúne en una sola aplicación web, que cada persona ejecuta en su máquina, los Documentos de una o varias Fuentes. Los clasifica por Tipo y ofrece lectura cómoda y búsqueda híbrida: texto completo siempre y, opcionalmente, semántica. Es un único binario Go con SQLite y htmx, sin servicios que levantar. Vocabulario en [GLOSSARY.md](GLOSSARY.md). El nombre homenajea a Karen Spärck Jones (ver [README](README.md#por-qué-sparck)).
 
 ## Para quién
 
@@ -8,7 +8,7 @@ Equipos que trabajan con flujos spec-driven (speckit y similares) y agentes, y q
 
 ## Qué hace
 
-- **Indexa** las Fuentes de `library.yaml` respetando `include`/`exclude`. Clasifica cada Documento por Tipo y extrae su id de spec, su Título, su frontmatter, sus Fragmentos y sus enlaces.
+- **Indexa** las Fuentes de `sparck.yaml` respetando `include`/`exclude`. Clasifica cada Documento por Tipo y extrae su id de spec, su Título, su frontmatter, sus Fragmentos y sus enlaces.
 - **Reindexa** de forma incremental (por hash) y, con `serve`, en caliente cuando cambian archivos.
 - **Lee**: árbol de navegación, Markdown renderizado (tablas, listas de tareas, código resaltado, mermaid), índice de contenidos, backlinks, metadatos y frontmatter, página de specs e inicio con contadores por Tipo y recientes.
 - **Busca** en vivo, con resultados agrupados por Documento, snippet resaltado y salto a la sección. Se puede filtrar por Fuente, Tipo e id de spec.
@@ -22,20 +22,20 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 
 | Comando | Efecto | Salida |
 |---------|--------|--------|
-| `library [-config library.yaml] serve` | Indexa, vigila las Fuentes y sirve la web en `server.addr` hasta Ctrl+C. | Informe de indexado y la URL. |
-| `library index` | Indexa y espera a los embeddings pendientes, si hay Proveedor. | `añadidos N, modificados N, borrados N, sin cambios N`; avisos por stderr. |
-| `library search [-source F] [-type T] [-spec ID] <consulta>` | Busca en el índice. | Una línea por resultado: puntuación, `[Tipo] Título (Fuente:ruta#ancla)`, breadcrumb y snippet con las coincidencias entre corchetes. |
+| `sparck [-config sparck.yaml] serve` | Indexa, vigila las Fuentes y sirve la web en `server.addr` hasta Ctrl+C. | Informe de indexado y la URL. |
+| `sparck index` | Indexa y espera a los embeddings pendientes, si hay Proveedor. | `añadidos N, modificados N, borrados N, sin cambios N`; avisos por stderr. |
+| `sparck search [-source F] [-type T] [-spec ID] <consulta>` | Busca en el índice. | Una línea por resultado: puntuación, `[Tipo] Título (Fuente:ruta#ancla)`, breadcrumb y snippet con las coincidencias entre corchetes. |
 
 - Código de salida: `0` si va bien, `1` si hay un error (configuración, índice, búsqueda), `2` si el uso es incorrecto (comando desconocido, falta la consulta).
-- Por defecto la configuración es `library.yaml` del directorio actual.
-- Si el Proveedor falla, `library index` lo avisa pero termina con `0`: el índice de texto ya está listo.
+- Por defecto la configuración es `sparck.yaml` del directorio actual.
+- Si el Proveedor falla, `sparck index` lo avisa pero termina con `0`: el índice de texto ya está listo.
 
-### Configuración (`library.yaml`)
+### Configuración (`sparck.yaml`)
 
 | Clave | Por defecto | Notas |
 |-------|-------------|-------|
 | `server.addr` | `127.0.0.1:7777` | |
-| `index.path` | `.library/index.db` | Relativa al archivo de configuración. Debe estar en un disco local (WAL). |
+| `index.path` | `.sparck/index.db` | Relativa al archivo de configuración. Debe estar en un disco local (WAL). |
 | `sources[].name` | — | Obligatorio, único, sin `/`. |
 | `sources[].path` | — | Obligatorio; carpeta existente; relativa al archivo de configuración. |
 | `sources[].include` | `**/*.md` | |

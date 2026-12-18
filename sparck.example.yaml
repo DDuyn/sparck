@@ -1,13 +1,13 @@
-# Copy to library.yaml and adjust. Relative paths are resolved against this file.
+# Copy to sparck.yaml and adjust. Relative paths are resolved against this file.
 server:
   addr: 127.0.0.1:7777
 
 index:
-  path: .library/index.db
+  path: .sparck/index.db
 
 sources:
   # The first source is this very repo: its specs, tickets and ADRs get indexed.
-  - name: library
+  - name: sparck
     path: .
     exclude:
       - "tests/testdata/**"

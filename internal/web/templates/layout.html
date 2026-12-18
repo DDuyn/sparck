@@ -17,7 +17,7 @@
 {{/* Los enlaces del cuerpo navegan con htmx: reemplazan solo #page y actualizan la URL. Sin JavaScript son enlaces normales. */ -}}
 <body hx-boost="true" hx-target="#page" hx-swap="outerHTML">
 <header class="topbar">
-<a class="brand" href="/">Library</a>
+<a class="brand" href="/">Sparck</a>
 <nav class="topnav"><a href="/specs">Specs</a></nav>
 {{/* Búsqueda en vivo: htmx lanza la petición 250 ms después de la última tecla (o al cambiar un filtro / pulsar Enter) y cancela la anterior. Sin JavaScript es un formulario GET normal. */ -}}
 <form id="searchform" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input changed delay:250ms, submit" hx-target="#page" hx-swap="outerHTML" hx-sync="this:replace">

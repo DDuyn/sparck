@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/model"
 )
 
 // Build agrupa los Documentos por Fuente y Tipo y los anida por carpetas. Las

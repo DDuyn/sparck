@@ -9,15 +9,15 @@ import (
 	"os"
 	"sync"
 
-	"github.com/DDuyn-ENC/library/internal/classify"
-	"github.com/DDuyn-ENC/library/internal/config"
-	"github.com/DDuyn-ENC/library/internal/embedding"
-	"github.com/DDuyn-ENC/library/internal/indexer"
-	"github.com/DDuyn-ENC/library/internal/model"
-	"github.com/DDuyn-ENC/library/internal/render"
-	"github.com/DDuyn-ENC/library/internal/retrieval"
-	"github.com/DDuyn-ENC/library/internal/store"
-	"github.com/DDuyn-ENC/library/internal/tree"
+	"github.com/DDuyn-ENC/sparck/internal/classify"
+	"github.com/DDuyn-ENC/sparck/internal/config"
+	"github.com/DDuyn-ENC/sparck/internal/embedding"
+	"github.com/DDuyn-ENC/sparck/internal/indexer"
+	"github.com/DDuyn-ENC/sparck/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/render"
+	"github.com/DDuyn-ENC/sparck/internal/retrieval"
+	"github.com/DDuyn-ENC/sparck/internal/store"
+	"github.com/DDuyn-ENC/sparck/internal/tree"
 )
 
 // Tipos de configuración y resultado, reexportados para los llamadores.

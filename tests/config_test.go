@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DDuyn-ENC/library/internal/library"
+	"github.com/DDuyn-ENC/sparck/internal/library"
 )
 
 func TestOpenRejectsInvalidConfig(t *testing.T) {
@@ -45,7 +45,7 @@ func TestLoadConfigReadsYAMLAndResolvesRelativePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	yaml := "index:\n  path: data/index.db\nsources:\n  - name: mine\n    path: docs\n"
-	cfgPath := filepath.Join(dir, "library.yaml")
+	cfgPath := filepath.Join(dir, "sparck.yaml")
 	if err := os.WriteFile(cfgPath, []byte(yaml), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestLoadConfigFailsOnMissingFile(t *testing.T) {
 
 func TestLoadConfigAppliesServerAddressDefault(t *testing.T) {
 	dir := t.TempDir()
-	cfgPath := filepath.Join(dir, "library.yaml")
+	cfgPath := filepath.Join(dir, "sparck.yaml")
 	if err := os.WriteFile(cfgPath, []byte("sources:\n  - name: a\n    path: .\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestLoadConfigAppliesServerAddressDefault(t *testing.T) {
 
 func TestLoadConfigDefaultIndexPathLivesNextToTheConfigFile(t *testing.T) {
 	dir := t.TempDir()
-	cfgPath := filepath.Join(dir, "library.yaml")
+	cfgPath := filepath.Join(dir, "sparck.yaml")
 	if err := os.WriteFile(cfgPath, []byte("sources:\n  - name: a\n    path: .\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestLoadConfigDefaultIndexPathLivesNextToTheConfigFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := filepath.Join(dir, ".library", "index.db"); cfg.Index.Path != want {
+	if want := filepath.Join(dir, ".sparck", "index.db"); cfg.Index.Path != want {
 		t.Fatalf("index path = %q, want %q", cfg.Index.Path, want)
 	}
 }
@@ -109,7 +109,7 @@ func TestLoadConfigReadsEmbeddingsAndAppliesDefaults(t *testing.T) {
 	dir := t.TempDir()
 	write := func(yaml string) library.Config {
 		t.Helper()
-		p := filepath.Join(dir, "library.yaml")
+		p := filepath.Join(dir, "sparck.yaml")
 		if err := os.WriteFile(p, []byte("sources:\n  - name: a\n    path: .\n"+yaml), 0o644); err != nil {
 			t.Fatal(err)
 		}

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DDuyn-ENC/library/internal/library"
+	"github.com/DDuyn-ENC/sparck/internal/library"
 )
 
 func TestExampleConfigIndexesThisRepoAndClassifiesTicketsAndADRs(t *testing.T) {
-	cfg, err := library.LoadConfig(filepath.Join("..", "library.example.yaml"))
+	cfg, err := library.LoadConfig(filepath.Join("..", "sparck.example.yaml"))
 	if err != nil {
 		t.Fatalf("LoadConfig: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestReadmeCoversInstallConfigProvidersAndCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	readme := string(data)
-	for _, want := range []string{"go install", "library.example.yaml", "ollama", "openai", "api_key_env", "library serve", "library index", "library search"} {
+	for _, want := range []string{"go install", "sparck.example.yaml", "ollama", "openai", "api_key_env", "sparck serve", "sparck index", "sparck search"} {
 		if !strings.Contains(readme, want) {
 			t.Errorf("README does not mention %q", want)
 		}

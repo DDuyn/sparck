@@ -1,4 +1,4 @@
-// Command library es la CLI de la biblioteca de documentación Markdown.
+// Command sparck es la CLI de Sparck, la biblioteca de documentación Markdown.
 package main
 
 import (
@@ -14,15 +14,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DDuyn-ENC/library/internal/library"
-	"github.com/DDuyn-ENC/library/internal/web"
+	"github.com/DDuyn-ENC/sparck/internal/library"
+	"github.com/DDuyn-ENC/sparck/internal/web"
 )
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-const usage = `uso: library [-config library.yaml] <comando> [argumentos]
+const usage = `uso: sparck [-config sparck.yaml] <comando> [argumentos]
 
 comandos:
   serve                          indexa y sirve la biblioteca en el navegador
@@ -36,9 +36,9 @@ filtros de search:
 `
 
 func run(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("library", flag.ContinueOnError)
+	fs := flag.NewFlagSet("sparck", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	cfgPath := fs.String("config", "library.yaml", "ruta del archivo de configuración")
+	cfgPath := fs.String("config", "sparck.yaml", "ruta del archivo de configuración")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -156,7 +156,7 @@ func printReport(stdout, stderr io.Writer, rep library.IndexReport) {
 }
 
 // waitForEmbeddings espera a que se calculen los embeddings pendientes, si hay
-// Proveedor: `library index` no debe terminar dejando la búsqueda semántica a
+// Proveedor: `sparck index` no debe terminar dejando la búsqueda semántica a
 // medias. Un fallo del Proveedor es un aviso, no un error: el índice de texto
 // ya está listo y lo pendiente se reintenta en el siguiente `index`.
 func waitForEmbeddings(ctx context.Context, lib *library.Library, stdout, stderr io.Writer) {

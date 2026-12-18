@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/sparck/internal/model"
 )
 
 // Counts devuelve cuántos Documentos y Fragmentos hay indexados.
