@@ -73,7 +73,7 @@ Reglas (ADR 0001 §2 y ADR 0002 §4):
 
 ### 3.1 Módulos profundos
 
-La idea guía es la de Ousterhout [3]: un módulo vale por cuánto comportamiento esconde detrás de una interfaz pequeña. La fachada es el ejemplo principal. Con `Open`, `Index`, `Search`, `Doc`, `Tree`, `Specs`, `Overview`, `Status`, `Watch` y `Close`, la CLI y la web obtienen todo el comportamiento sin saber que existen SQLite, fsnotify, goldmark o el Proveedor.
+La idea guía es la de Ousterhout [3]: un módulo vale por cuánto comportamiento esconde detrás de una interfaz pequeña. La fachada es el ejemplo principal. Con `Open`, `Index`, `Reconfigure`, `Search`, `Doc`, `Tree`, `Specs`, `Overview`, `Status`, `Watch` y `Close`, la CLI y la web obtienen todo el comportamiento sin saber que existen SQLite, fsnotify, goldmark o el Proveedor.
 
 Prueba de borrado: si se borra `indexer`, el recorrido source → classify → mdparse → store reaparece en cada sitio que indexa. Por eso es un módulo y no un paso intermedio (ADR 0002).
 
@@ -184,6 +184,12 @@ Una sección de más de unos 800 tokens se parte por párrafos, con un solape de
 ### 4.3 Vigilante
 
 `source.Watch` registra con fsnotify todas las carpetas de las Fuentes, también las que se crean después. Cada evento relevante (un `.md` incluido, una carpeta, un borrado) avisa al bucle de la fachada. Ese bucle aplica un **debounce** de 300 ms: una ráfaga de cambios, como un `git checkout`, da un solo indexado. Un error del vigilante, por ejemplo una cola de eventos desbordada, provoca un reindexado por precaución. El resultado de cada reindexado se puede consultar en `Status().LastIndex`.
+
+`Reconfigure` reapunta cada vigilante activo a las Fuentes nuevas sin parar su bucle de debounce: arranca primero el vigilante de carpetas nuevo y después detiene el anterior, de modo que si no puede vigilar una carpeta conserva lo que vigilaba.
+
+### 4.3.1 Reconfigurar en caliente
+
+`Library.Reconfigure(ctx, cfg, opts...)` valida `cfg`, construye el clasificador y el Proveedor, y delega en `Indexer.Reconfigure`, que toma el mismo mutex que `Run`: espera al indexado en curso, cambia las Fuentes y el clasificador y sincroniza el índice. Como `sync` borra todo Documento que ya no está en alguna Fuente, quitar una Fuente elimina sus Documentos y, por `ON DELETE CASCADE`, sus Fragmentos, vectores y enlaces. Si el indexado falla se restauran las Fuentes anteriores. Después, y solo si cambió `embeddings` (o se inyectó un Proveedor con `WithEmbedder`), la fachada detiene la cola de embeddings anterior y arranca otra con el Proveedor nuevo; su primera ronda descarta los vectores de otros modelos. Sin Proveedor se descartan enseguida. La fachada guarda la cola y el buscador tras un `RWMutex`, porque `Reconfigure` los sustituye mientras otras goroutines buscan.
 
 ### 4.4 Cola de embeddings
 

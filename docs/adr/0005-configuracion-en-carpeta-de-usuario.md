@@ -12,6 +12,7 @@ Para usar Sparck había que copiar `sparck.example.yaml` a `sparck.yaml`, editar
 - Cero Fuentes deja de ser un error de validación. `index` y `search` sin Fuentes fallan con un mensaje que remite a `sparck serve`; `serve` arranca y la web lo avisa.
 - El YAML sigue existiendo y se puede editar a mano. La interfaz (tickets posteriores) será otra forma de escribirlo, no lo sustituye. Un `sparck.yaml` en la carpeta actual tiene prioridad sobre el de usuario, para seguir trabajando en un repositorio como hasta ahora.
 - El cargador público (`library.FindConfig`) devuelve qué archivo usa y si existe, y recibe la carpeta actual y la de usuario por parámetro para poder probarlo sin tocar las reales.
+- `Library.Reconfigure(cfg)` aplica una configuración nueva sin reiniciar, y `library.SaveConfig` la escribe de forma atómica (ver `PRODUCT.md`). La orquestación del cambio vive en `internal/indexer` (ADR 0002); la fachada solo valida, construye el Proveedor y delega.
 
 ## Consecuencias
 

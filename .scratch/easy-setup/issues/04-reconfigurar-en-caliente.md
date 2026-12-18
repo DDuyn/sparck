@@ -4,13 +4,13 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Configuración inválida → error y no cambia nada.
-- [ ] Fuente añadida: sus Documentos aparecen en la búsqueda; Fuente quitada: sus Documentos, Fragmentos, vectores y enlaces desaparecen del índice.
-- [ ] Cambio de Proveedor o de modelo de embeddings: la cola usa el nuevo y los vectores del modelo anterior se invalidan; la búsqueda por texto sigue funcionando mientras tanto.
-- [ ] El vigilante de cambios (`Watch`) pasa a seguir las Fuentes nuevas y deja las quitadas.
-- [ ] `Reconfigure` se serializa con los indexados en curso, igual que `Index`.
-- [ ] La orquestación vive en `internal/indexer` (ADR 0002); la fachada solo delega.
-- [ ] Guardar la configuración: escritura atómica (temporal + renombrar), crea la carpeta si no existe; volver a cargar el archivo da la misma configuración. Se puede saber si el archivo original tenía comentarios.
-- [ ] Tests sobre la fachada para cada caso y sobre el cargador/guardado público con carpetas temporales.
+- [x] Configuración inválida → error y no cambia nada.
+- [x] Fuente añadida: sus Documentos aparecen en la búsqueda; Fuente quitada: sus Documentos, Fragmentos, vectores y enlaces desaparecen del índice.
+- [x] Cambio de Proveedor o de modelo de embeddings: la cola usa el nuevo y los vectores del modelo anterior se invalidan; la búsqueda por texto sigue funcionando mientras tanto.
+- [x] El vigilante de cambios (`Watch`) pasa a seguir las Fuentes nuevas y deja las quitadas.
+- [x] `Reconfigure` se serializa con los indexados en curso, igual que `Index`.
+- [x] La orquestación vive en `internal/indexer` (ADR 0002); la fachada solo delega.
+- [x] Guardar la configuración: escritura atómica (temporal + renombrar), crea la carpeta si no existe; volver a cargar el archivo da la misma configuración. Se puede saber si el archivo original tenía comentarios.
+- [x] Tests sobre la fachada para cada caso y sobre el cargador/guardado público con carpetas temporales.

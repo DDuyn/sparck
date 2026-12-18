@@ -52,6 +52,10 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 
 Una configuración inválida hace fallar el arranque con un mensaje que nombra el campo.
 
+**Aplicar cambios sin reiniciar.** La fachada ofrece `Reconfigure(cfg)`: valida la configuración nueva y, si es válida, la aplica con la aplicación en marcha; si no, devuelve el error y no cambia nada. Cambia las Fuentes y las reglas de Clasificación y reindexa, de modo que los Documentos (y sus Fragmentos, vectores y enlaces) de una Fuente quitada desaparecen del índice y los de una nueva aparecen en la búsqueda. Si cambia el Proveedor de embeddings o su modelo, los vectores del modelo anterior se invalidan y se recalculan en segundo plano; la búsqueda por texto sigue funcionando mientras tanto. El vigilante de cambios pasa a seguir las Fuentes nuevas y deja las quitadas. `server.addr` e `index.path` no se aplican en caliente.
+
+**Guardar.** La configuración se escribe entera de forma atómica (archivo temporal y renombrado) y se crea la carpeta si no existe; volver a cargar el archivo da la misma configuración. Los comentarios de un archivo escrito a mano se pierden al guardar: la fachada permite saber de antemano si el archivo los tiene.
+
 ### Web
 
 | Ruta | Contenido |
