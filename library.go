@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 
 	"github.com/DDuyn-ENC/library/internal/classify"
@@ -15,7 +14,7 @@ import (
 	"github.com/DDuyn-ENC/library/internal/indexer"
 	"github.com/DDuyn-ENC/library/internal/model"
 	"github.com/DDuyn-ENC/library/internal/render"
-	"github.com/DDuyn-ENC/library/internal/search"
+	"github.com/DDuyn-ENC/library/internal/retrieval"
 	"github.com/DDuyn-ENC/library/internal/store"
 	"github.com/DDuyn-ENC/library/internal/tree"
 )
@@ -103,7 +102,7 @@ type Library struct {
 	cfg        Config
 	store      *store.Store
 	classifier classify.Classifier
-	embedder   Embedder            // nil si la búsqueda semántica está desactivada
+	searcher   *retrieval.Searcher
 	queue      *indexer.EmbedQueue // el cálculo de embeddings en segundo plano (nil si no hay embedder)
 	indexer    *indexer.Indexer
 
@@ -149,13 +148,14 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{cfg: cfg, store: st, classifier: cls, embedder: embedder}
+	l := &Library{cfg: cfg, store: st, classifier: cls}
 	var indexed func()
 	if embedder != nil {
 		l.queue = indexer.NewEmbedQueue(embedder, st, cfg.Embeddings.BatchSize)
 		indexed = l.queue.Kick // los Documentos nuevos o modificados tienen Fragmentos sin vector
 	}
 	l.indexer = indexer.New(indexStore{st}, cfg.Sources, cls, indexed)
+	l.searcher = retrieval.New(st, embedder)
 	return l, nil
 }
 
@@ -198,21 +198,7 @@ func (l *Library) Search(ctx context.Context, query string, filters ...Filter) (
 	for _, apply := range filters {
 		apply(&f)
 	}
-	text, err := l.store.SearchChunks(ctx, query, f)
-	if err != nil {
-		return nil, err
-	}
-	if l.embedder == nil || strings.TrimSpace(query) == "" {
-		return search.GroupByDocument(text), nil
-	}
-	semantic := l.semanticHits(ctx, query, f)
-	if len(semantic) == 0 {
-		return search.GroupByDocument(text), nil
-	}
-	if len(text) > searchCandidates {
-		text = text[:searchCandidates]
-	}
-	return search.GroupByDocument(search.Fuse(text, semantic)), nil
+	return l.searcher.Search(ctx, query, f)
 }
 
 // Tree devuelve el árbol de navegación: Fuente → Tipo → carpetas → Documento.

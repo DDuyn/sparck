@@ -7,8 +7,6 @@ import (
 
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/embedding"
-	"github.com/DDuyn-ENC/library/internal/model"
-	"github.com/DDuyn-ENC/library/internal/search"
 )
 
 // Embedder convierte textos en vectores para la búsqueda semántica. La
@@ -95,52 +93,4 @@ func (l *Library) WaitEmbeddings(ctx context.Context) error {
 		return fmt.Errorf("embeddings: %w", err)
 	}
 	return nil
-}
-
-// searchCandidates es el nº de Fragmentos que aporta cada lista (texto y
-// semántica) a la fusión.
-const searchCandidates = 50
-
-// queryEmbedTimeout acota lo que puede tardar el Proveedor en embeber una
-// consulta: pasado ese tiempo la búsqueda sigue solo con texto.
-const queryEmbedTimeout = 3 * time.Second
-
-// semanticHits devuelve los Fragmentos más parecidos a la consulta según el
-// Proveedor, o nil si no se puede (sin vectores, Proveedor caído o lento): la
-// búsqueda semántica es un añadido, nunca una causa de error.
-func (l *Library) semanticHits(ctx context.Context, query string, f model.Filters) []model.ChunkHit {
-	e := l.embedder
-	// Primero los vectores: sin ninguno con el que comparar no hay que molestar
-	// al Proveedor (y un Proveedor colgado no retrasa las búsquedas mientras
-	// todavía no hay nada calculado).
-	candidates, err := l.store.Vectors(ctx, e.Model(), f)
-	if err != nil || len(candidates) == 0 {
-		return nil
-	}
-	qctx, cancel := context.WithTimeout(ctx, queryEmbedTimeout)
-	defer cancel()
-	vecs, err := e.Embed(qctx, []string{query})
-	if err != nil || len(vecs) != 1 {
-		return nil
-	}
-	nearest := search.Nearest(vecs[0], candidates, searchCandidates)
-	if len(nearest) == 0 {
-		return nil
-	}
-	ids := make([]int64, len(nearest))
-	for i, n := range nearest {
-		ids[i] = n.ChunkID
-	}
-	byID, err := l.store.ChunkHits(ctx, ids)
-	if err != nil {
-		return nil
-	}
-	out := make([]model.ChunkHit, 0, len(nearest))
-	for _, n := range nearest {
-		if h, ok := byID[n.ChunkID]; ok {
-			h.Hit.Score = n.Score
-			out = append(out, h)
-		}
-	}
-	return out
 }
