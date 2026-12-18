@@ -23,16 +23,19 @@ const watchDebounce = 300 * time.Millisecond
 // reindexado (informe, avisos o error) se consulta en Status().LastIndex.
 func (l *Library) Watch(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
+	w := &watcher{ctx: ctx, poke: make(chan struct{}, 1)}
+	loop := make(chan struct{})
+	// Leer las Fuentes, vigilarlas y registrar el vigilante bajo watchMu: un
+	// Reconfigure que cambie las Fuentes entretanto espera en rewatch y lo ve.
+	l.watchMu.Lock()
 	l.mu.RLock()
 	sources := l.cfg.Sources
 	l.mu.RUnlock()
-	w := &watcher{ctx: ctx, poke: make(chan struct{}, 1)}
 	if err := w.follow(sources); err != nil {
+		l.watchMu.Unlock()
 		cancel()
 		return err
 	}
-	loop := make(chan struct{})
-	l.watchMu.Lock()
 	l.watchers = append(l.watchers, w)
 	l.watchStops = append(l.watchStops, func() { cancel(); w.unfollow(); <-loop })
 	l.watchMu.Unlock()
@@ -55,17 +58,24 @@ func (l *Library) Watch(ctx context.Context) error {
 	return nil
 }
 
-// rewatch hace que todos los vigilantes activos sigan las Fuentes de sources.
+// rewatch hace que todos los vigilantes activos sigan las Fuentes de sources y
+// olvida los que ya terminaron.
 func (l *Library) rewatch(sources []config.SourceConfig) error {
 	l.watchMu.Lock()
-	watchers := append([]*watcher(nil), l.watchers...)
-	l.watchMu.Unlock()
+	defer l.watchMu.Unlock()
 	var first error
-	for _, w := range watchers {
+	active := l.watchers[:0]
+	for _, w := range l.watchers {
+		if w.ctx.Err() != nil {
+			continue
+		}
+		active = append(active, w)
 		if err := w.follow(sources); err != nil && first == nil {
 			first = err
 		}
 	}
+	clear(l.watchers[len(active):])
+	l.watchers = active
 	return first
 }
 

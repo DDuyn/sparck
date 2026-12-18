@@ -178,7 +178,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 func (l *Library) Close() error {
 	l.watchMu.Lock()
 	stops := l.watchStops
-	l.watchStops = nil
+	l.watchStops, l.watchers = nil, nil
 	l.watchMu.Unlock()
 	for _, stop := range stops {
 		stop()
