@@ -36,6 +36,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	cmd := rest[0]
+	if cmd != "index" && cmd != "search" {
+		fmt.Fprintf(stderr, "comando desconocido %q\n\n%s", cmd, usage)
+		return 2
+	}
+	query := strings.Join(rest[1:], " ")
+	if cmd == "search" && strings.TrimSpace(query) == "" {
+		fmt.Fprintln(stderr, "error: falta la consulta")
+		return 2
+	}
+
 	cfg, err := library.LoadConfig(*cfgPath)
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
@@ -49,7 +60,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	defer lib.Close()
 	ctx := context.Background()
 
-	switch rest[0] {
+	switch cmd {
 	case "index":
 		rep, err := lib.Index(ctx)
 		if err != nil {
@@ -58,11 +69,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "indexados %d documentos\n", rep.Added)
 	case "search":
-		query := strings.Join(rest[1:], " ")
-		if strings.TrimSpace(query) == "" {
-			fmt.Fprintln(stderr, "error: falta la consulta")
-			return 2
-		}
 		results, err := lib.Search(ctx, query)
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)
@@ -74,9 +80,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if len(results) == 0 {
 			fmt.Fprintln(stderr, "sin resultados")
 		}
-	default:
-		fmt.Fprintf(stderr, "comando desconocido %q\n\n%s", rest[0], usage)
-		return 2
 	}
 	return 0
 }

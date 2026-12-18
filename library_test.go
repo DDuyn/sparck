@@ -158,3 +158,93 @@ func TestLoadConfigFailsOnMissingFile(t *testing.T) {
 		t.Fatal("quería error por archivo inexistente")
 	}
 }
+
+func TestSearchEmptyQueryReturnsNothing(t *testing.T) {
+	lib := openBasic(t)
+	ctx := context.Background()
+	if _, err := lib.Index(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"", "   "} {
+		got, err := lib.Search(ctx, q)
+		if err != nil {
+			t.Fatalf("Search(%q): %v", q, err)
+		}
+		if len(got) != 0 {
+			t.Fatalf("Search(%q) = %v, want vacío", q, paths(got))
+		}
+	}
+}
+
+func TestReindexingChangedDocumentReplacesItsContent(t *testing.T) {
+	dir := t.TempDir()
+	doc := filepath.Join(dir, "a.md")
+	write := func(s string) {
+		if err := os.WriteFile(doc, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lib, err := library.Open(library.Config{
+		Index:   library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources: []library.SourceConfig{{Name: "s", Path: dir}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lib.Close()
+	ctx := context.Background()
+
+	write("# A\n\nmanzana")
+	if _, err := lib.Index(ctx); err != nil {
+		t.Fatal(err)
+	}
+	write("# A\n\npera")
+	if _, err := lib.Index(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := lib.Search(ctx, "manzana"); len(got) != 0 {
+		t.Errorf("contenido antiguo sigue buscable: %v", paths(got))
+	}
+	if got, _ := lib.Search(ctx, "pera"); len(got) != 1 {
+		t.Errorf("contenido nuevo no encontrado: %v", paths(got))
+	}
+}
+
+func TestSourceExcludeAddsToDefaultsInsteadOfReplacingThem(t *testing.T) {
+	src, _ := filepath.Abs(filepath.Join("testdata", "basic"))
+	lib, err := library.Open(library.Config{
+		Index: library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources: []library.SourceConfig{{
+			Name: "basic", Path: src, Exclude: []string{"**/docs/**"},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lib.Close()
+	ctx := context.Background()
+	if _, err := lib.Index(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := lib.Search(ctx, "configuración")
+	if g := paths(got); len(g) != 1 || g[0] != "basic:constitution.md" {
+		t.Fatalf("results = %v, want solo constitution.md (docs excluido por el usuario, node_modules por defecto)", g)
+	}
+}
+
+func TestLoadConfigAppliesServerAddressDefault(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "library.yaml")
+	if err := os.WriteFile(cfgPath, []byte("sources:\n  - name: a\n    path: .\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := library.LoadConfig(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Server.Addr != "127.0.0.1:7777" {
+		t.Fatalf("server addr = %q, want 127.0.0.1:7777", cfg.Server.Addr)
+	}
+}
