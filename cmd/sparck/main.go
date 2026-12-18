@@ -39,6 +39,8 @@ type env struct {
 	// Ctx termina el servidor al cancelarse; nil = solo Ctrl+C.
 	Ctx    context.Context
 	NoOpen bool // serve -no-open
+
+	configFile library.ConfigFile // archivo de configuración resuelto; lo guardan los formularios web
 }
 
 const noSourcesMsg = "no hay carpetas configuradas; ejecuta `sparck serve` para configurarlas desde el navegador"
@@ -111,11 +113,12 @@ func (e *env) run(args []string) int {
 		}
 	}
 
-	cfg, _, err := library.FindConfig(library.ConfigSearch{Explicit: *cfgPath, WorkDir: e.WorkDir, UserDir: e.UserDir})
+	cfg, file, err := library.FindConfig(library.ConfigSearch{Explicit: *cfgPath, WorkDir: e.WorkDir, UserDir: e.UserDir})
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
+	e.configFile = file
 	if len(cfg.Sources) == 0 && cmd != "serve" {
 		fmt.Fprintln(stderr, "error:", noSourcesMsg)
 		return 1
@@ -246,7 +249,7 @@ func (e *env) serve(ctx context.Context, lib *library.Library, addr string) erro
 	if err := lib.Watch(ctx); err != nil {
 		return err
 	}
-	handler, err := web.New(lib, ln.Addr().String())
+	handler, err := web.New(lib, ln.Addr().String(), web.WithConfigFile(e.configFile))
 	if err != nil {
 		return err
 	}

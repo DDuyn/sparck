@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,4 +194,33 @@ func TestServeOnAnAddressUsedByAnotherProgramFails(t *testing.T) {
 	if got := rec.opened(); len(got) != 0 {
 		t.Errorf("opened %v, want nothing", got)
 	}
+}
+
+func TestServeSavesSettingsIntoTheResolvedConfigFile(t *testing.T) {
+	e, rec, addr := serveEnv(t)
+	stop := runServe(t, e)
+	waitURL(t, rec)
+	docs := t.TempDir()
+	if err := os.WriteFile(filepath.Join(docs, "a.md"), []byte("# A\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	form := url.Values{"path": {docs}, "name": {"docs"}}
+	req, _ := http.NewRequest("POST", "http://"+addr+"/welcome", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "http://"+addr)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Errorf("status = %d, want 303", resp.StatusCode)
+	}
+	data, err := os.ReadFile(filepath.Join(e.WorkDir, "sparck.yaml"))
+	if err != nil || !strings.Contains(string(data), docs) {
+		t.Errorf("the source should be saved in the resolved sparck.yaml; err=%v\n%s", err, data)
+	}
+	stop()
 }
