@@ -16,6 +16,7 @@ El primer tramo (ticket 01) dejó en un solo archivo el recorrido de disco, el e
 ### 2. Reglas de dependencia
 
 - Todo puede depender de `internal/model`; `model` no depende de ningún otro paquete del proyecto.
+- `source` y la fachada pueden usar los tipos de `internal/config` (`SourceConfig`); `config` no depende de nadie más.
 - `classify`, `mdparse` y `search` son **puros**: sin disco, sin base de datos, sin red.
 - Solo `store` conoce SQLite; solo `embed` conoce HTTP de proveedores; solo `source` recorre el sistema de archivos.
 - Las interfaces se definen donde se consumen (p. ej. `indexer` declara el `Store` y el `Embedder` que necesita), no donde se implementan.

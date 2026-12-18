@@ -248,3 +248,30 @@ func TestLoadConfigAppliesServerAddressDefault(t *testing.T) {
 		t.Fatalf("server addr = %q, want 127.0.0.1:7777", cfg.Server.Addr)
 	}
 }
+
+func TestReopeningExistingIndexKeepsDocumentsAndMigrationsAreIdempotent(t *testing.T) {
+	src, _ := filepath.Abs(filepath.Join("testdata", "basic"))
+	cfg := library.Config{
+		Index:   library.IndexConfig{Path: filepath.Join(t.TempDir(), "i.db")},
+		Sources: []library.SourceConfig{{Name: "basic", Path: src}},
+	}
+	ctx := context.Background()
+
+	first, err := library.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.Index(ctx); err != nil {
+		t.Fatal(err)
+	}
+	first.Close()
+
+	second, err := library.Open(cfg)
+	if err != nil {
+		t.Fatalf("reabrir un índice existente: %v", err)
+	}
+	defer second.Close()
+	if got, _ := second.Search(ctx, "contraseña"); len(got) != 1 {
+		t.Fatalf("tras reabrir, results = %v, want 1", paths(got))
+	}
+}
