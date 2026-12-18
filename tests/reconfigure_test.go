@@ -4,7 +4,9 @@ import (
 	"context"
 	"github.com/dduyn/sparck/internal/library"
 	"path/filepath"
+	"reflect"
 	"testing"
+	"time"
 )
 
 // reconfigured returns the configuration of the library opened by tempLibrary
@@ -100,5 +102,73 @@ func TestReconfigureRemovingASourceDropsItsDocumentsChunksAndLinks(t *testing.T)
 	after, _ := lib.Status(context.Background())
 	if after.Documents != 1 || after.Chunks >= before.Chunks {
 		t.Fatalf("status before %+v, after %+v: the removed source's documents and chunks should be gone", before, after)
+	}
+}
+
+func speckitConfig(t *testing.T) library.Config {
+	t.Helper()
+	src, _ := filepath.Abs(filepath.Join("testdata", "speckit"))
+	return configWith(t, library.SourceConfig{Name: "kit", Path: src})
+}
+
+func TestReconfigureChangingTheModelInvalidatesOldVectorsAndKeepsTextSearchWorking(t *testing.T) {
+	v1 := newFake("fake-v1")
+	lib := openSemantic(t, "speckit", v1)
+	waitEmbeddings(t, lib)
+	if got := searchPaths(t, lib, "dinero"); !reflect.DeepEqual(got, []string{facturacion}) {
+		t.Fatalf("semantic search before: %v", got)
+	}
+	chunks := status(t, lib).Chunks
+
+	v2 := newFake("fake-v2")
+	v2.gate = make(chan struct{})
+	if _, err := lib.Reconfigure(context.Background(), speckitConfig(t), library.WithEmbedder(v2)); err != nil {
+		t.Fatalf("Reconfigure: %v", err)
+	}
+	select {
+	case <-v2.entered: // the new provider is the one being asked now
+	case <-time.After(5 * time.Second):
+		t.Fatal("the new provider was never asked for embeddings")
+	}
+
+	// While v2 is still computing: text search works and the old vectors are not used.
+	if res, err := lib.Search(context.Background(), "zafiro"); err != nil || len(res) == 0 {
+		t.Fatalf("text search while recomputing: %d results, err %v", len(res), err)
+	}
+	if got := searchPaths(t, lib, "dinero"); len(got) != 0 {
+		t.Errorf("v1's vectors must not answer once the model changed: %v", got)
+	}
+	if st := status(t, lib).Embeddings; st.Model != "fake-v2" || st.Embedded != 0 {
+		t.Errorf("status while recomputing = %+v", st)
+	}
+
+	close(v2.gate)
+	waitEmbeddings(t, lib)
+	st := status(t, lib).Embeddings
+	if st.Model != "fake-v2" || st.Embedded != chunks || st.Pending != 0 {
+		t.Errorf("status after recomputing = %+v, want %d embedded", st, chunks)
+	}
+	if got := searchPaths(t, lib, "dinero"); !reflect.DeepEqual(got, []string{facturacion}) {
+		t.Errorf("semantic search with the new model: %v", got)
+	}
+}
+
+func TestReconfigureCanSwitchSemanticSearchOff(t *testing.T) {
+	lib := openSemantic(t, "speckit", newFake("fake-v1"))
+	waitEmbeddings(t, lib)
+
+	cfg := speckitConfig(t)
+	cfg.Embeddings.Provider = "none"
+	if _, err := lib.Reconfigure(context.Background(), cfg); err != nil {
+		t.Fatalf("Reconfigure: %v", err)
+	}
+	if status(t, lib).Embeddings.Enabled {
+		t.Error("embeddings still enabled after switching the provider to none")
+	}
+	if got := searchPaths(t, lib, "dinero"); len(got) != 0 {
+		t.Errorf("semantic results without a provider: %v", got)
+	}
+	if got := searchPaths(t, lib, "zafiro"); len(got) == 0 {
+		t.Error("text search stopped working")
 	}
 }
