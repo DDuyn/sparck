@@ -13,11 +13,9 @@ import (
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/embedding"
 	"github.com/DDuyn-ENC/library/internal/indexer"
-	"github.com/DDuyn-ENC/library/internal/mdparse"
 	"github.com/DDuyn-ENC/library/internal/model"
 	"github.com/DDuyn-ENC/library/internal/render"
 	"github.com/DDuyn-ENC/library/internal/search"
-	"github.com/DDuyn-ENC/library/internal/source"
 	"github.com/DDuyn-ENC/library/internal/store"
 	"github.com/DDuyn-ENC/library/internal/tree"
 )
@@ -98,13 +96,7 @@ func Spec(id string) Filter { return func(f *model.Filters) { f.SpecID = id } }
 func LoadConfig(path string) (Config, error) { return config.Load(path) }
 
 // IndexReport resume el resultado de indexar.
-type IndexReport struct {
-	Added     int      // documentos nuevos
-	Modified  int      // documentos cuyo contenido cambió
-	Deleted   int      // documentos que ya no existen en disco
-	Unchanged int      // documentos idénticos, no reprocesados
-	Warnings  []string // archivos que no se pudieron indexar
-}
+type IndexReport = indexer.Report
 
 // Library es una biblioteca abierta sobre un índice.
 type Library struct {
@@ -113,6 +105,7 @@ type Library struct {
 	classifier classify.Classifier
 	embedder   Embedder            // nil si la búsqueda semántica está desactivada
 	queue      *indexer.EmbedQueue // el cálculo de embeddings en segundo plano (nil si no hay embedder)
+	indexer    *indexer.Indexer
 
 	watchMu    sync.Mutex
 	watchStops []func() // detienen cada Watch activo y esperan a que termine
@@ -157,9 +150,12 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	l := &Library{cfg: cfg, store: st, classifier: cls, embedder: embedder}
+	var indexed func()
 	if embedder != nil {
 		l.queue = indexer.NewEmbedQueue(embedder, st, cfg.Embeddings.BatchSize)
+		indexed = l.queue.Kick // los Documentos nuevos o modificados tienen Fragmentos sin vector
 	}
+	l.indexer = indexer.New(indexStore{st}, cfg.Sources, cls, indexed)
 	return l, nil
 }
 
@@ -181,72 +177,10 @@ func (l *Library) Close() error {
 // Index sincroniza el índice con el disco, en una única transacción: solo se
 // reescriben los Documentos nuevos o modificados (por hash) y se eliminan los
 // que ya no existen. Un archivo que no se puede leer genera un aviso, no un
-// error, y conserva su versión indexada.
+// error, y conserva su versión indexada. Es seguro llamarlo desde varias
+// goroutines (p. ej. mientras Watch reindexa): las ejecuciones se serializan.
 func (l *Library) Index(ctx context.Context) (IndexReport, error) {
-	var rep IndexReport
-	known, err := l.store.Indexed(ctx)
-	if err != nil {
-		return rep, err
-	}
-	batch, err := l.store.Begin(ctx)
-	if err != nil {
-		return rep, err
-	}
-	defer batch.Rollback()
-
-	seen := map[model.DocKey]bool{}
-	var unreadable []model.DocKey // rutas (archivo o carpeta) que no se pudieron leer
-	for _, src := range l.cfg.Sources {
-		visit := func(d model.Document) error {
-			key := model.DocKey{Source: d.Source, Path: d.Path}
-			seen[key] = true
-			c := l.classifier.Classify(d.Path)
-			old, existed := known[key]
-			switch {
-			// Sin cambios: mismo contenido y mismo Tipo (el Tipo puede cambiar
-			// sin tocar el archivo si se editan las reglas de Clasificación).
-			case existed && old.Hash == d.Hash && old.Type == c.Type:
-				rep.Unchanged++
-				return nil
-			case existed:
-				rep.Modified++
-			default:
-				rep.Added++
-			}
-			meta := mdparse.Parse(d.Content, d.Path)
-			d.Type, d.SpecID, d.SpecSlug = c.Type, c.SpecID, c.SpecSlug
-			d.Title, d.Frontmatter, d.Chunks = meta.Title, meta.Frontmatter, meta.Chunks
-			d.Links = meta.Links
-			return batch.Replace(ctx, d)
-		}
-		warn := func(rel string, err error) {
-			// No poder leer algo no es que se haya borrado: lo indexado bajo
-			// esa ruta (el propio archivo, o todo lo que cuelga de una carpeta)
-			// se conserva.
-			unreadable = append(unreadable, model.DocKey{Source: src.Name, Path: rel})
-			rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: %s: %v", src.Name, rel, err))
-		}
-		if err := source.Walk(src, visit, warn); err != nil {
-			return IndexReport{}, err
-		}
-	}
-
-	for key := range known {
-		if seen[key] || underAny(key, unreadable) {
-			continue
-		}
-		if err := batch.Delete(ctx, key); err != nil {
-			return IndexReport{}, err
-		}
-		rep.Deleted++
-	}
-	if err := batch.Commit(); err != nil {
-		return IndexReport{}, err
-	}
-	if l.queue != nil {
-		l.queue.Kick() // los Documentos nuevos o modificados tienen Fragmentos sin vector
-	}
-	return rep, nil
+	return l.indexer.Run(ctx)
 }
 
 // Search busca y devuelve, del más relevante al menos, los Documentos que
@@ -279,20 +213,6 @@ func (l *Library) Search(ctx context.Context, query string, filters ...Filter) (
 		text = text[:searchCandidates]
 	}
 	return search.GroupByDocument(search.Fuse(text, semantic)), nil
-}
-
-// underAny indica si key es una de las rutas de roots o cuelga de alguna de
-// ellas. La ruta "." es la raíz de la Fuente y lo abarca todo.
-func underAny(key model.DocKey, roots []model.DocKey) bool {
-	for _, r := range roots {
-		if r.Source != key.Source {
-			continue
-		}
-		if r.Path == "." || r.Path == key.Path || strings.HasPrefix(key.Path, r.Path+"/") {
-			return true
-		}
-	}
-	return false
 }
 
 // Tree devuelve el árbol de navegación: Fuente → Tipo → carpetas → Documento.
@@ -365,4 +285,16 @@ func (l *Library) sourceNames() []string {
 		names[i] = s.Name
 	}
 	return names
+}
+
+// indexStore adapta el Store de SQLite a lo que necesita el Indexer: su Begin
+// devuelve el lote concreto y el Indexer espera su propia interfaz.
+type indexStore struct{ *store.Store }
+
+func (s indexStore) Begin(ctx context.Context) (indexer.Batch, error) {
+	b, err := s.Store.Begin(ctx)
+	if err != nil {
+		return nil, err // nunca un *store.Batch nil dentro de la interfaz
+	}
+	return b, nil
 }

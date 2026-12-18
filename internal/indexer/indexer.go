@@ -1,0 +1,157 @@
+// Package indexer orquesta la escritura del índice: el indexado de las Fuentes
+// (source → classify → mdparse → store) y la cola que calcula en segundo plano
+// los embeddings de los Fragmentos que no los tienen.
+package indexer
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/DDuyn-ENC/library/internal/classify"
+	"github.com/DDuyn-ENC/library/internal/config"
+	"github.com/DDuyn-ENC/library/internal/mdparse"
+	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/library/internal/source"
+)
+
+// DocumentStore es lo que el indexado necesita del índice.
+type DocumentStore interface {
+	// Indexed devuelve lo que el índice recuerda de cada Documento.
+	Indexed(ctx context.Context) (map[model.DocKey]model.Indexed, error)
+	// Begin abre un lote de escrituras atómico.
+	Begin(ctx context.Context) (Batch, error)
+}
+
+// Batch es un lote de escrituras: o se confirma entero o no queda nada.
+type Batch interface {
+	Replace(ctx context.Context, d model.Document) error
+	Delete(ctx context.Context, k model.DocKey) error
+	Commit() error
+	// Rollback descarta el lote; es seguro llamarlo tras Commit.
+	Rollback()
+}
+
+// Report resume el resultado de un indexado.
+type Report struct {
+	Added     int      // Documentos nuevos
+	Modified  int      // Documentos cuyo contenido o Tipo cambió
+	Deleted   int      // Documentos que ya no existen en disco
+	Unchanged int      // Documentos idénticos, no reprocesados
+	Warnings  []string // archivos o carpetas que no se pudieron leer
+}
+
+// Indexer sincroniza el índice con las Fuentes: recorre el disco, clasifica y
+// trocea lo nuevo o modificado y lo escribe en una única transacción. Las
+// ejecuciones se serializan, así que se puede llamar a Run desde varias
+// goroutines (la CLI, el vigilante) sin que se pisen.
+type Indexer struct {
+	store      DocumentStore
+	sources    []config.SourceConfig
+	classifier classify.Classifier
+	indexed    func() // se llama tras cada indexado confirmado (p. ej. para embeber lo nuevo)
+
+	mu sync.Mutex // serializa Run
+}
+
+// New crea un Indexer. indexed, si no es nil, se llama tras cada indexado que
+// se confirma.
+func New(st DocumentStore, sources []config.SourceConfig, cls classify.Classifier, indexed func()) *Indexer {
+	return &Indexer{store: st, sources: sources, classifier: cls, indexed: indexed}
+}
+
+// Run sincroniza el índice con el disco: solo se reescriben los Documentos
+// nuevos o modificados (por hash y por Tipo) y se eliminan los que ya no
+// existen. Un archivo o carpeta que no se puede leer genera un aviso, no un
+// error, y conserva lo que tenía indexado.
+func (ix *Indexer) Run(ctx context.Context) (Report, error) {
+	ix.mu.Lock()
+	defer ix.mu.Unlock()
+
+	rep, err := ix.sync(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	if ix.indexed != nil {
+		ix.indexed()
+	}
+	return rep, nil
+}
+
+func (ix *Indexer) sync(ctx context.Context) (Report, error) {
+	var rep Report
+	known, err := ix.store.Indexed(ctx)
+	if err != nil {
+		return rep, err
+	}
+	batch, err := ix.store.Begin(ctx)
+	if err != nil {
+		return rep, err
+	}
+	defer batch.Rollback()
+
+	seen := map[model.DocKey]bool{}
+	var unreadable []model.DocKey // rutas (archivo o carpeta) que no se pudieron leer
+	for _, src := range ix.sources {
+		visit := func(d model.Document) error {
+			key := model.DocKey{Source: d.Source, Path: d.Path}
+			seen[key] = true
+			c := ix.classifier.Classify(d.Path)
+			old, existed := known[key]
+			switch {
+			// Sin cambios: mismo contenido y mismo Tipo (el Tipo puede cambiar
+			// sin tocar el archivo si se editan las reglas de Clasificación).
+			case existed && old.Hash == d.Hash && old.Type == c.Type:
+				rep.Unchanged++
+				return nil
+			case existed:
+				rep.Modified++
+			default:
+				rep.Added++
+			}
+			meta := mdparse.Parse(d.Content, d.Path)
+			d.Type, d.SpecID, d.SpecSlug = c.Type, c.SpecID, c.SpecSlug
+			d.Title, d.Frontmatter, d.Chunks, d.Links = meta.Title, meta.Frontmatter, meta.Chunks, meta.Links
+			return batch.Replace(ctx, d)
+		}
+		warn := func(rel string, err error) {
+			// No poder leer algo no es que se haya borrado: lo indexado bajo
+			// esa ruta (el propio archivo, o todo lo que cuelga de una carpeta)
+			// se conserva.
+			unreadable = append(unreadable, model.DocKey{Source: src.Name, Path: rel})
+			rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: %s: %v", src.Name, rel, err))
+		}
+		if err := source.Walk(src, visit, warn); err != nil {
+			return Report{}, err
+		}
+	}
+
+	for key := range known {
+		if seen[key] || underAny(key, unreadable) {
+			continue
+		}
+		if err := batch.Delete(ctx, key); err != nil {
+			return Report{}, err
+		}
+		rep.Deleted++
+	}
+	if err := batch.Commit(); err != nil {
+		return Report{}, err
+	}
+	return rep, nil
+}
+
+// underAny indica si key es una de las rutas de roots o cuelga de alguna de
+// ellas. La ruta "." es la raíz de la Fuente y lo abarca todo.
+func underAny(key model.DocKey, roots []model.DocKey) bool {
+	for _, r := range roots {
+		if r.Source != key.Source {
+			continue
+		}
+		if r.Path == "." || r.Path == key.Path || strings.HasPrefix(key.Path, r.Path+"/") {
+			return true
+		}
+	}
+	return false
+}

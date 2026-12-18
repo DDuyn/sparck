@@ -2,9 +2,11 @@ package tests
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/DDuyn-ENC/library"
@@ -223,5 +225,34 @@ func TestUnavailableSourceFolderDoesNotWipeItsIndexedDocuments(t *testing.T) {
 	}
 	if got, _ := lib.Search(ctx, "manzana"); len(got) != 1 {
 		t.Errorf("el índice se vació: %v", paths(got))
+	}
+}
+
+func TestConcurrentIndexRunsDoNotCountTheSameDocumentTwice(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	const docs = 30
+	for i := range docs {
+		writeFile(t, dir, fmt.Sprintf("d%02d.md", i), fmt.Sprintf("# Doc %d\n\ntext %d\n", i, i))
+	}
+	var wg sync.WaitGroup
+	reports := make([]library.IndexReport, 2)
+	errs := make([]error, 2)
+	for i := range reports {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			reports[i], errs[i] = lib.Index(context.Background())
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatalf("Index: %v", err)
+		}
+	}
+	added := reports[0].Added + reports[1].Added
+	unchanged := reports[0].Unchanged + reports[1].Unchanged
+	if added != docs || unchanged != docs {
+		t.Fatalf("reports = %+v, want %d added in total and the other run seeing them unchanged", reports, docs)
 	}
 }

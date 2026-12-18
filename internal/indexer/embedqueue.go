@@ -1,5 +1,3 @@
-// Package indexer orquesta el trabajo en segundo plano del índice. Hoy es la cola
-// que calcula los embeddings de los Fragmentos que no los tienen.
 package indexer
 
 import (
@@ -12,8 +10,8 @@ import (
 	"github.com/DDuyn-ENC/library/internal/model"
 )
 
-// Store es lo que la cola necesita del índice.
-type Store interface {
+// EmbeddingStore es lo que la cola de embeddings necesita del índice.
+type EmbeddingStore interface {
 	DropOtherModels(ctx context.Context, model string) error
 	PendingChunks(ctx context.Context, model string, limit int) ([]model.PendingChunk, error)
 	SaveEmbeddings(ctx context.Context, model string, items []model.ChunkEmbedding) error
@@ -25,7 +23,7 @@ type Store interface {
 // (Kick) despierta al trabajador, que vacía los pendientes por lotes.
 type EmbedQueue struct {
 	embedder  embedding.Embedder
-	store     Store
+	store     EmbeddingStore
 	batchSize int
 
 	wake   chan struct{}
@@ -38,7 +36,7 @@ type EmbedQueue struct {
 }
 
 // NewEmbedQueue arranca el trabajador. Hay que detenerlo con Shutdown.
-func NewEmbedQueue(e embedding.Embedder, st Store, batchSize int) *EmbedQueue {
+func NewEmbedQueue(e embedding.Embedder, st EmbeddingStore, batchSize int) *EmbedQueue {
 	ctx, cancel := context.WithCancel(context.Background())
 	q := &EmbedQueue{
 		embedder:  e,
