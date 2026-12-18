@@ -79,7 +79,32 @@ func New(st DocumentStore, sources []config.SourceConfig, cls classify.Classifie
 func (ix *Indexer) Run(ctx context.Context) (Report, error) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
+	return ix.runLocked(ctx)
+}
 
+// Reconfigure sustituye las Fuentes y el clasificador y sincroniza el índice
+// con ellos: los Documentos de las Fuentes quitadas se borran (con sus
+// Fragmentos, vectores y enlaces) y los de las nuevas se indexan. Espera a que
+// acabe el indexado en curso. Si el indexado falla, el índice no cambia y la
+// configuración anterior se conserva. applied se llama, con el cambio ya
+// confirmado, para que el llamador actualice lo suyo.
+func (ix *Indexer) Reconfigure(ctx context.Context, sources []config.SourceConfig, cls classify.Classifier, applied func()) (Report, error) {
+	ix.mu.Lock()
+	defer ix.mu.Unlock()
+	prevSources, prevCls := ix.sources, ix.classifier
+	ix.sources, ix.classifier = sources, cls
+	rep, err := ix.runLocked(ctx)
+	if err != nil {
+		ix.sources, ix.classifier = prevSources, prevCls
+		return Report{}, err
+	}
+	if applied != nil {
+		applied()
+	}
+	return rep, nil
+}
+
+func (ix *Indexer) runLocked(ctx context.Context) (Report, error) {
 	rep, err := ix.sync(ctx)
 	ix.lastMu.Lock()
 	ix.last = Run{At: time.Now(), Report: rep, Err: err}

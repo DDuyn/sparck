@@ -114,12 +114,15 @@ type IndexReport = indexer.Report
 
 // Library es una biblioteca abierta sobre un índice.
 type Library struct {
+	store *store.Store
+
+	mu         sync.RWMutex // protege cfg y classifier, que Reconfigure cambia
 	cfg        Config
-	store      *store.Store
 	classifier classify.Classifier
-	searcher   *retrieval.Searcher
-	queue      *indexer.EmbedQueue // el cálculo de embeddings en segundo plano (nil si no hay embedder)
-	indexer    *indexer.Indexer
+
+	searcher *retrieval.Searcher
+	queue    *indexer.EmbedQueue // el cálculo de embeddings en segundo plano (nil si no hay embedder)
+	indexer  *indexer.Indexer
 
 	watchMu    sync.Mutex
 	watchStops []func() // detienen cada Watch activo y esperan a que termine
@@ -151,11 +154,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 			return nil, err
 		}
 	}
-	rules := make([]classify.Rule, len(cfg.Classify))
-	for i, r := range cfg.Classify {
-		rules[i] = classify.Rule{Pattern: r.Pattern, Type: r.Type}
-	}
-	cls, err := classify.New(rules)
+	cls, err := newClassifier(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +223,8 @@ func (l *Library) Tree(ctx context.Context) ([]*TreeNode, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tree.Build(docs, l.sourceNames(), l.classifier.Types()), nil
+	names, types := l.view()
+	return tree.Build(docs, names, types), nil
 }
 
 // Doc devuelve un Documento con su Markdown renderizado y su índice de
@@ -264,7 +264,8 @@ func (l *Library) Specs(ctx context.Context) ([]SpecGroup, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tree.Specs(docs, l.sourceNames(), l.classifier.Types()), nil
+	names, types := l.view()
+	return tree.Specs(docs, names, types), nil
 }
 
 // recentLimit es el nº de Documentos recientes que incluye Overview.
@@ -277,15 +278,20 @@ func (l *Library) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	return tree.Summarize(docs, l.sourceNames(), l.classifier.Types(), recentLimit), nil
+	names, types := l.view()
+	return tree.Summarize(docs, names, types, recentLimit), nil
 }
 
-func (l *Library) sourceNames() []string {
-	names := make([]string, len(l.cfg.Sources))
+// view devuelve los nombres de las Fuentes y los Tipos de la configuración
+// vigente, que Reconfigure puede cambiar en cualquier momento.
+func (l *Library) view() (sources, types []string) {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	sources = make([]string, len(l.cfg.Sources))
 	for i, s := range l.cfg.Sources {
-		names[i] = s.Name
+		sources[i] = s.Name
 	}
-	return names
+	return sources, l.classifier.Types()
 }
 
 // indexStore adapta el Store de SQLite a lo que necesita el Indexer: su Begin
@@ -300,11 +306,32 @@ func (s indexStore) Begin(ctx context.Context) (indexer.Batch, error) {
 	return b, nil
 }
 
-// Reconfigure valida cfg y, si es válida, la aplica sin reiniciar.
+// newClassifier construye el clasificador de las reglas de cfg.
+func newClassifier(cfg Config) (classify.Classifier, error) {
+	rules := make([]classify.Rule, len(cfg.Classify))
+	for i, r := range cfg.Classify {
+		rules[i] = classify.Rule{Pattern: r.Pattern, Type: r.Type}
+	}
+	return classify.New(rules)
+}
+
+// Reconfigure valida cfg y, si es válida, la aplica sin reiniciar: cambia las
+// Fuentes y las reglas de Clasificación y reindexa, de modo que los Documentos
+// de las Fuentes nuevas aparecen y los de las quitadas desaparecen del índice.
+// Si cfg no es válida devuelve el error y no cambia nada. Se serializa con los
+// indexados en curso, igual que Index.
 func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (IndexReport, error) {
 	cfg = cfg.WithDefaults()
 	if err := cfg.Validate(); err != nil {
 		return IndexReport{}, err
 	}
-	return IndexReport{}, nil
+	cls, err := newClassifier(cfg)
+	if err != nil {
+		return IndexReport{}, err
+	}
+	return l.indexer.Reconfigure(ctx, cfg.Sources, cls, func() {
+		l.mu.Lock()
+		l.cfg, l.classifier = cfg, cls
+		l.mu.Unlock()
+	})
 }
