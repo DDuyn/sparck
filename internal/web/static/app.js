@@ -66,7 +66,13 @@
   // --- Salto a la sección: htmx no resuelve anclas con letras no ASCII --------
   function scrollToHash() {
     if (!location.hash) return;
-    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    var id;
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch (_) {
+      return; // hash mal formado (p. ej. "#%E0%A4%A"): no hay sección a la que saltar
+    }
+    var el = document.getElementById(id);
     if (el) el.scrollIntoView();
   }
 
@@ -87,7 +93,7 @@
   // --- Atajos: "/" y Ctrl/Cmd+K enfocan la búsqueda; Esc la suelta -----------
   document.addEventListener("keydown", function (e) {
     var q = document.getElementById("q");
-    if (!q) return;
+    if (!q || e.isComposing || !e.key) return;
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
     var slash = e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey;
     var ctrlK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";

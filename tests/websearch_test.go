@@ -3,18 +3,9 @@ package tests
 import (
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
-
-func kitServer(t *testing.T) func(method, path string, headers ...string) *httptest.ResponseRecorder {
-	t.Helper()
-	return serve(t, openSpeckit(t))
-}
-
-// countResults cuenta los resultados pintados en la página.
-func countResults(body string) int { return strings.Count(body, `<article class="result"`) }
 
 func TestSearchPageIsDeepLinkableAndShowsEveryMatchingDocument(t *testing.T) {
 	get := kitServer(t)
