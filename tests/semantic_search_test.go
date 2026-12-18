@@ -32,17 +32,17 @@ func TestSemanticResultsCarryTheirSectionAndASnippetWithoutHighlights(t *testing
 	}
 	r := res[0]
 	if r.Title != "Facturación mensual" || r.Breadcrumb != "Otro encabezado" || r.Anchor != "otro-encabezado" {
-		t.Errorf("título/breadcrumb/ancla: %q %q %q", r.Title, r.Breadcrumb, r.Anchor)
+		t.Errorf("title/breadcrumb/anchor: %q %q %q", r.Title, r.Breadcrumb, r.Anchor)
 	}
 	var text strings.Builder
 	for _, s := range r.Snippet {
 		if s.Match {
-			t.Errorf("un resultado semántico no tiene coincidencias de texto que resaltar: %+v", r.Snippet)
+			t.Errorf("a semantic result has no text matches to highlight: %+v", r.Snippet)
 		}
 		text.WriteString(s.Text)
 	}
 	if !strings.Contains(text.String(), "cobros cada mes") {
-		t.Errorf("el snippet debería traer el arranque de la sección: %q", text.String())
+		t.Errorf("the snippet should carry the start of the section: %q", text.String())
 	}
 }
 
@@ -99,7 +99,7 @@ func TestWithoutAnEmbedderSearchIsTextOnly(t *testing.T) {
 	lib := openSpeckit(t) // sin proveedor: "none"
 
 	if got := searchPaths(t, lib, "dinero"); len(got) != 0 {
-		t.Errorf("sin semántica 'dinero' no debería encontrar nada: %v", got)
+		t.Errorf("without semantics 'dinero' should find nothing: %v", got)
 	}
 	st := status(t, lib)
 	if st.Embeddings.Enabled || st.Embeddings.Pending != 0 {
@@ -107,7 +107,7 @@ func TestWithoutAnEmbedderSearchIsTextOnly(t *testing.T) {
 	}
 	// WaitEmbeddings no espera a nada.
 	if err := lib.WaitEmbeddings(context.Background()); err != nil {
-		t.Errorf("WaitEmbeddings sin proveedor: %v", err)
+		t.Errorf("WaitEmbeddings without a provider: %v", err)
 	}
 }
 
@@ -118,9 +118,9 @@ func TestAProviderThatFailsDegradesToTextSearchWithoutErrors(t *testing.T) {
 
 	fake.fail.Store(true) // ...el proveedor se cae
 	if got := searchPaths(t, lib, "cobros"); !reflect.DeepEqual(got, []string{facturacion}) {
-		t.Errorf("con el proveedor caído la búsqueda de texto debe seguir funcionando: %v", got)
+		t.Errorf("with the provider down, text search must keep working: %v", got)
 	}
 	if got := searchPaths(t, lib, "dinero"); len(got) != 0 {
-		t.Errorf("sin proveedor no hay semántica, pero tampoco error: %v", got)
+		t.Errorf("without a provider there is no semantics, but no error either: %v", got)
 	}
 }

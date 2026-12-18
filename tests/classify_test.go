@@ -65,7 +65,7 @@ func TestFrontmatterIsStoredWithTheDocument(t *testing.T) {
 		t.Errorf("tags = %v, want [billing mensual]", fm["tags"])
 	}
 	if fm := got["docs/guide.md"].Frontmatter; len(fm) != 0 {
-		t.Errorf("sin frontmatter: %v", fm)
+		t.Errorf("without frontmatter: %v", fm)
 	}
 }
 
@@ -108,7 +108,7 @@ func TestOpenRejectsInvalidClassificationRules(t *testing.T) {
 			})
 			if err == nil {
 				lib.Close()
-				t.Fatal("quería error")
+				t.Fatal("wanted an error")
 			}
 		})
 	}
@@ -138,13 +138,13 @@ func TestEditingClassificationRulesReclassifiesUnchangedDocuments(t *testing.T) 
 	rep := mustIndex(t, second)
 
 	if rep.Modified == 0 {
-		t.Fatalf("report = %+v: los documentos cuyo Tipo cambia deberían reprocesarse", rep)
+		t.Fatalf("report = %+v: documents whose type changes should be reprocessed", rep)
 	}
 	if typ := byPath(t, second)["docs/guide.md"].Type; typ != "manual" {
 		t.Errorf("docs/guide.md type = %q, want manual", typ)
 	}
 	if rep := mustIndex(t, second); rep.Modified != 0 || rep.Added != 0 {
-		t.Errorf("segunda pasada = %+v, want todo sin cambios", rep)
+		t.Errorf("second run = %+v, want everything unchanged", rep)
 	}
 }
 

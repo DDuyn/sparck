@@ -35,7 +35,7 @@ func TestADocumentListsTheDocumentsThatLinkToIt(t *testing.T) {
 	}
 	for path, want := range cases {
 		if got := backlinks(t, lib, "links", path); !reflect.DeepEqual(got, want) {
-			t.Errorf("backlinks de %s = %v, want %v", path, got, want)
+			t.Errorf("backlinks of %s = %v, want %v", path, got, want)
 		}
 	}
 }
@@ -65,10 +65,10 @@ func TestLinksAreUpdatedWhenADocumentChangesOrDisappears(t *testing.T) {
 	writeFile(t, dir, "c.md", "# C\n\ntexto")
 	mustIndex(t, lib)
 	if got := backlinks(t, lib, "s", "b.md"); got != nil {
-		t.Errorf("tras quitar el enlace, b.md aún tiene backlinks: %v", got)
+		t.Errorf("after removing the link, b.md still has backlinks: %v", got)
 	}
 	if got := backlinks(t, lib, "s", "c.md"); !reflect.DeepEqual(got, []string{"a.md"}) {
-		t.Errorf("tras añadir el enlace: %v", got)
+		t.Errorf("after adding the link: %v", got)
 	}
 
 	// a.md se borra: sus enlaces desaparecen con él.
@@ -77,7 +77,7 @@ func TestLinksAreUpdatedWhenADocumentChangesOrDisappears(t *testing.T) {
 	}
 	mustIndex(t, lib)
 	if got := backlinks(t, lib, "s", "c.md"); got != nil {
-		t.Errorf("tras borrar a.md, c.md aún tiene backlinks: %v", got)
+		t.Errorf("after deleting a.md, c.md still has backlinks: %v", got)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestALinkToADocumentThatAppearsLaterCountsOnceItExists(t *testing.T) {
 	mustIndex(t, lib)
 
 	if got := backlinks(t, lib, "s", "later.md"); !reflect.DeepEqual(got, []string{"a.md"}) {
-		t.Errorf("backlinks = %v, want [a.md]: el orden de indexado no debe importar", got)
+		t.Errorf("backlinks = %v, want [a.md]: indexing order must not matter", got)
 	}
 }
 
@@ -109,7 +109,7 @@ func TestLinksStayInsideTheirOwnSource(t *testing.T) {
 	mustIndex(t, lib)
 
 	if got := backlinks(t, lib, "two", "b.md"); got != nil {
-		t.Errorf("un enlace relativo no cruza de Fuente: %v", got)
+		t.Errorf("a relative link does not cross sources: %v", got)
 	}
 }
 
@@ -126,6 +126,6 @@ func TestExistingIndexesAreRelinkedOnTheNextIndex(t *testing.T) {
 	mustIndex(t, lib)
 
 	if got := backlinks(t, lib, "s", "c.md"); got != nil {
-		t.Errorf("c.md conserva un enlace que ya no existe: %v", got)
+		t.Errorf("c.md keeps a link that no longer exists: %v", got)
 	}
 }

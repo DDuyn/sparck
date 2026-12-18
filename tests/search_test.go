@@ -55,7 +55,7 @@ func TestSearchEmptyQueryReturnsNothing(t *testing.T) {
 			t.Fatalf("Search(%q): %v", q, err)
 		}
 		if len(got) != 0 {
-			t.Fatalf("Search(%q) = %v, want vacío", q, paths(got))
+			t.Fatalf("Search(%q) = %v, want empty", q, paths(got))
 		}
 	}
 }

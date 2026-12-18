@@ -54,7 +54,7 @@ func TestTreeGroupsBySourceThenTypeThenFolder(t *testing.T) {
 	walk = func(ns []*library.TreeNode) {
 		for _, n := range ns {
 			if n.Source != "reader" {
-				t.Errorf("nodo %s:%s con Source=%q", n.Kind, n.Name, n.Source)
+				t.Errorf("node %s:%s with Source=%q", n.Kind, n.Name, n.Source)
 			}
 			walk(n.Children)
 		}
@@ -78,12 +78,12 @@ func TestTreeKeepsConfiguredSourceOrderAndEmptyLibraryHasNoTree(t *testing.T) {
 	ctx := context.Background()
 
 	if tree, _ := lib.Tree(ctx); len(tree) != 0 {
-		t.Errorf("antes de indexar: %d nodos, want 0", len(tree))
+		t.Errorf("before indexing: %d nodes, want 0", len(tree))
 	}
 	mustIndex(t, lib)
 	tree, _ := lib.Tree(ctx)
 	if len(tree) != 2 || tree[0].Name != "z" || tree[1].Name != "a" {
-		t.Errorf("orden de Fuentes: %s", dumpTree(tree, ""))
+		t.Errorf("source order: %s", dumpTree(tree, ""))
 	}
 }
 
@@ -108,7 +108,7 @@ func TestDocReturnsMetadataAndRenderedMarkdown(t *testing.T) {
 		`class="language-go"`,
 	} {
 		if !strings.Contains(d.HTML, want) {
-			t.Errorf("el HTML no contiene %q", want)
+			t.Errorf("the HTML does not contain %q", want)
 		}
 	}
 }
@@ -137,10 +137,10 @@ func TestDocFrontmatterIsExposedAndNotRendered(t *testing.T) {
 		t.Errorf("title=%q frontmatter=%v", d.Title, d.Frontmatter)
 	}
 	if strings.Contains(d.HTML, "status") || strings.Contains(d.HTML, "---") {
-		t.Errorf("el frontmatter no debe aparecer en el HTML:\n%s", d.HTML)
+		t.Errorf("the frontmatter must not appear in the HTML:\n%s", d.HTML)
 	}
 	if !strings.Contains(d.HTML, `<h1 id="encabezado">`) {
-		t.Errorf("falta el cuerpo del documento:\n%s", d.HTML)
+		t.Errorf("the document body is missing:\n%s", d.HTML)
 	}
 }
 
@@ -164,12 +164,12 @@ func TestDocRewritesRelativeMarkdownLinksToAppRoutes(t *testing.T) {
 	}
 	// Tres formas de escribir el enlace a la guía ("docs/...", "/docs/..." desde la raíz de la Fuente y <...> con espacios).
 	if n := strings.Count(d.HTML, `href="/doc/reader/docs/gu%C3%ADa%20de%20uso.md"`); n != 3 {
-		t.Errorf("enlaces a la guía = %d, want 3", n)
+		t.Errorf("links to the guide = %d, want 3", n)
 	}
 
 	guide, _ := lib.Doc(context.Background(), "reader", "docs/guía de uso.md")
 	if !strings.Contains(guide.HTML, `href="/doc/reader/README.md"`) {
-		t.Errorf("'../README.md' desde docs/ debería resolverse a README.md:\n%s", guide.HTML)
+		t.Errorf("'../README.md' from docs/ should resolve to README.md:\n%s", guide.HTML)
 	}
 }
 
@@ -180,7 +180,7 @@ func TestDocDoesNotRenderRawHTMLOrScriptLinks(t *testing.T) {
 
 	for _, bad := range []string{"<script", "alert(", "javascript:"} {
 		if strings.Contains(d.HTML, bad) {
-			t.Errorf("el HTML contiene %q:\n%s", bad, d.HTML)
+			t.Errorf("the HTML contains %q:\n%s", bad, d.HTML)
 		}
 	}
 }
@@ -213,7 +213,7 @@ func TestChunkAnchorsExistAsHeadingIDsInTheRenderedDocument(t *testing.T) {
 			t.Fatal(err)
 		}
 		if want := fmt.Sprintf(`id="%s"`, res[0].Anchor); !strings.Contains(doc.HTML, want) {
-			t.Errorf("%s: el ancla %q del Fragmento no existe en el HTML renderizado:\n%s", word, res[0].Anchor, doc.HTML)
+			t.Errorf("%s: the chunk anchor %q does not exist in the rendered HTML:\n%s", word, res[0].Anchor, doc.HTML)
 		}
 	}
 }

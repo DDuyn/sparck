@@ -30,10 +30,10 @@ func TestOpenRejectsInvalidConfig(t *testing.T) {
 			lib, err := library.Open(library.Config{Index: idx, Sources: tc.sources})
 			if err == nil {
 				lib.Close()
-				t.Fatal("Open devolvió nil, quería error")
+				t.Fatal("Open returned nil, wanted an error")
 			}
 			if !strings.Contains(err.Error(), tc.wantMsg) {
-				t.Fatalf("error = %q, debería mencionar %q", err, tc.wantMsg)
+				t.Fatalf("error = %q, should mention %q", err, tc.wantMsg)
 			}
 		})
 	}
@@ -64,14 +64,14 @@ func TestLoadConfigReadsYAMLAndResolvesRelativePaths(t *testing.T) {
 	}
 	lib, err := library.Open(cfg)
 	if err != nil {
-		t.Fatalf("la config cargada debería abrir: %v", err)
+		t.Fatalf("the loaded config should open: %v", err)
 	}
 	lib.Close()
 }
 
 func TestLoadConfigFailsOnMissingFile(t *testing.T) {
 	if _, err := library.LoadConfig(filepath.Join(t.TempDir(), "nope.yaml")); err == nil {
-		t.Fatal("quería error por archivo inexistente")
+		t.Fatal("wanted an error for a missing file")
 	}
 }
 
@@ -152,10 +152,10 @@ func TestOpenRejectsInvalidEmbeddingsConfig(t *testing.T) {
 			lib, err := library.Open(base(tc.cfg))
 			if err == nil {
 				lib.Close()
-				t.Fatal("Open devolvió nil, quería error")
+				t.Fatal("Open returned nil, wanted an error")
 			}
 			if !strings.Contains(err.Error(), tc.wantMsg) {
-				t.Errorf("error = %q, debería mencionar %q", err, tc.wantMsg)
+				t.Errorf("error = %q, should mention %q", err, tc.wantMsg)
 			}
 		})
 	}

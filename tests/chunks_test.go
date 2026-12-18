@@ -37,7 +37,7 @@ func TestHashLinesInsideCodeBlocksAndDeepHeadingsDoNotStartNewSections(t *testin
 	for _, q := range []string{"comentario", "ambar", "berilo"} {
 		r := searchDoc(t, lib, q, "constitution.md")
 		if r.Breadcrumb != "Constitución › Gobierno" || r.Anchor != "gobierno" {
-			t.Errorf("%q: breadcrumb=%q anchor=%q, want la sección Gobierno", q, r.Breadcrumb, r.Anchor)
+			t.Errorf("%q: breadcrumb=%q anchor=%q, want the Gobierno section", q, r.Breadcrumb, r.Anchor)
 		}
 	}
 }
@@ -55,7 +55,7 @@ func TestTheBestSectionOfTheDocumentRepresentsIt(t *testing.T) {
 	r := searchDoc(t, lib, "turmalina", "ranking.md")
 
 	if r.Breadcrumb != "Ranking › Sección dedicada" || r.Anchor != "sección-dedicada" {
-		t.Errorf("breadcrumb=%q anchor=%q, want la sección donde aparece más veces", r.Breadcrumb, r.Anchor)
+		t.Errorf("breadcrumb=%q anchor=%q, want the section where it appears most", r.Breadcrumb, r.Anchor)
 	}
 }
 
@@ -73,10 +73,10 @@ func TestSnippetHighlightsTheMatchedTerms(t *testing.T) {
 		}
 	}
 	if len(matches) != 1 || matches[0] != "ópalo" {
-		t.Errorf("coincidencias resaltadas = %v, want [ópalo]", matches)
+		t.Errorf("highlighted matches = %v, want [ópalo]", matches)
 	}
 	if !strings.Contains(text.String(), "Se prefiere el formato texto") {
-		t.Errorf("el snippet debería incluir contexto: %q", text.String())
+		t.Errorf("the snippet should include context: %q", text.String())
 	}
 }
 
@@ -87,7 +87,7 @@ func TestAMatchOnlyInAHeadingStillFindsTheDocument(t *testing.T) {
 	r := searchDoc(t, lib, "principios", "constitution.md")
 
 	if !strings.Contains(r.Breadcrumb, "Principios") {
-		t.Errorf("breadcrumb = %q, debería pasar por Principios", r.Breadcrumb)
+		t.Errorf("breadcrumb = %q, should go through Principios", r.Breadcrumb)
 	}
 }
 
@@ -101,10 +101,10 @@ func TestReindexingDropsSectionsThatNoLongerExist(t *testing.T) {
 	mustIndex(t, lib)
 
 	if got, _ := lib.Search(ctx, "pera"); len(got) != 0 {
-		t.Errorf("la sección eliminada sigue buscable: %v", paths(got))
+		t.Errorf("the removed section is still searchable: %v", paths(got))
 	}
 	if got, _ := lib.Search(ctx, "manzana"); len(got) != 1 {
-		t.Errorf("la sección que queda se perdió: %v", paths(got))
+		t.Errorf("the remaining section was lost: %v", paths(got))
 	}
 }
 
@@ -144,6 +144,6 @@ func TestADocumentWithManyMatchingSectionsDoesNotHideTheOthers(t *testing.T) {
 	}
 
 	if got := paths(res); len(got) != 2 {
-		t.Fatalf("results = %v, want los dos documentos", got)
+		t.Fatalf("results = %v, want both documents", got)
 	}
 }

@@ -123,7 +123,7 @@ func TestNoResultsExplainsItselfAndSuggestsDroppingFilters(t *testing.T) {
 
 	plain := get("GET", "/search?q=nadaquecoincida")
 	if plain.Code != http.StatusOK {
-		t.Fatalf("status = %d, una búsqueda sin resultados no es un error", plain.Code)
+		t.Fatalf("status = %d, a search without results is not an error", plain.Code)
 	}
 	mustContain(t, plain.Body.String(), "No hay resultados", "nadaquecoincida")
 	mustNotContain(t, plain.Body.String(), "quitar los filtros")
@@ -163,7 +163,7 @@ func TestHtmxSearchReturnsTheFragmentAndSetsTheURL(t *testing.T) {
 		t.Errorf("HX-Push-Url = %q", got)
 	}
 	if got := rec.Header().Get("HX-Replace-Url"); got != "" {
-		t.Errorf("HX-Replace-Url = %q, no debería estar", got)
+		t.Errorf("HX-Replace-Url = %q, should not be set", got)
 	}
 
 	// Estando ya en la búsqueda: las siguientes la reemplazan (el botón atrás no recorre cada tecla).
@@ -173,7 +173,7 @@ func TestHtmxSearchReturnsTheFragmentAndSetsTheURL(t *testing.T) {
 		t.Errorf("HX-Replace-Url = %q", got)
 	}
 	if got := rec.Header().Get("HX-Push-Url"); got != "" {
-		t.Errorf("HX-Push-Url = %q, no debería estar", got)
+		t.Errorf("HX-Push-Url = %q, should not be set", got)
 	}
 }
 

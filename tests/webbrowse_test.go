@@ -57,11 +57,11 @@ func TestSpecsPageListsEverySpecWithLinksToItsArtifacts(t *testing.T) {
 	// Dentro de una spec, los artefactos van en orden: spec, plan, tasks.
 	i, j, k := strings.Index(body, "001-login/spec.md"), strings.Index(body, "001-login/plan.md"), strings.Index(body, "001-login/tasks.md")
 	if !(i < j && j < k) {
-		t.Errorf("orden de artefactos: spec=%d plan=%d tasks=%d", i, j, k)
+		t.Errorf("artifact order: spec=%d plan=%d tasks=%d", i, j, k)
 	}
 	// Las specs en orden de id.
 	if strings.Index(body, `class="spec-id">001`) > strings.Index(body, `class="spec-id">002`) {
-		t.Error("las specs deberían ir por orden de id")
+		t.Error("specs should be sorted by id")
 	}
 }
 
@@ -74,7 +74,7 @@ func TestSpecsPageFragmentAndEmptyLibrary(t *testing.T) {
 	empty, _ := tempLibrary(t)
 	rec := serve(t, empty)("GET", "/specs")
 	if rec.Code != http.StatusOK {
-		t.Fatalf("biblioteca vacía: status = %d", rec.Code)
+		t.Fatalf("empty library: status = %d", rec.Code)
 	}
 	mustContain(t, rec.Body.String(), "No hay specs")
 }
@@ -126,13 +126,13 @@ func TestHomeListsRecentlyModifiedDocumentsNewestFirst(t *testing.T) {
 	// el orden que importa es el de la sección de recientes.
 	i := strings.Index(body, `class="recent-docs"`)
 	if i < 0 {
-		t.Fatal("no hay sección de recientes")
+		t.Fatal("no recent documents section")
 	}
 	body = body[i:]
 
 	n, m, v := strings.Index(body, `href="/doc/s/nuevo.md"`), strings.Index(body, `href="/doc/s/medio.md"`), strings.Index(body, `href="/doc/s/viejo.md"`)
 	if n < 0 || !(n < m && m < v) {
-		t.Errorf("orden de recientes: nuevo=%d medio=%d viejo=%d", n, m, v)
+		t.Errorf("recent order: new=%d middle=%d old=%d", n, m, v)
 	}
 	mustContain(t, body, `datetime="2024-03-01`) // la fecha va en un <time> legible por máquina
 }

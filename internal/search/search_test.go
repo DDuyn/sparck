@@ -35,7 +35,7 @@ func TestGroupByDocumentKeepsTheBestChunkOfEachDocumentInRankOrder(t *testing.T)
 
 func TestGroupByDocumentWithoutHitsReturnsNothing(t *testing.T) {
 	if got := GroupByDocument(nil); len(got) != 0 {
-		t.Fatalf("got %v, want vacío", got)
+		t.Fatalf("got %v, want empty", got)
 	}
 }
 
@@ -103,10 +103,10 @@ func TestNearestRanksByCosineSimilarity(t *testing.T) {
 	got := Nearest(query, cands, 10)
 
 	if want := []int64{3, 5, 2}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("orden = %v, want %v", ids(got), want)
+		t.Fatalf("order = %v, want %v", ids(got), want)
 	}
 	if got[0].Score < 0.999 || got[0].Score > 1.001 {
-		t.Errorf("el coseno de vectores paralelos debería ser 1, es %v", got[0].Score)
+		t.Errorf("the cosine of parallel vectors should be 1, it is %v", got[0].Score)
 	}
 }
 
@@ -135,13 +135,13 @@ func TestNearestIgnoresVectorsItCannotCompare(t *testing.T) {
 		t.Fatalf("got %v, want [4]", ids(got))
 	}
 	if got := Nearest([]float32{0, 0}, cands, 5); len(got) != 0 {
-		t.Errorf("una consulta de vector nulo no se parece a nada: %v", got)
+		t.Errorf("a zero query vector resembles nothing: %v", got)
 	}
 	if got := Nearest(nil, cands, 5); len(got) != 0 {
-		t.Errorf("consulta vacía: %v", got)
+		t.Errorf("empty query: %v", got)
 	}
 	if got := Nearest(query, nil, 5); len(got) != 0 {
-		t.Errorf("sin candidatos: %v", got)
+		t.Errorf("no candidates: %v", got)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestFuseRanksByReciprocalRankFusion(t *testing.T) {
 	//   2: 1/62          = 0,01613 (solo texto, 2º)
 	//   4: 1/62          = 0,01613 (solo semántica, 2º; empata con 2, va después)
 	if want := []int64{1, 3, 2, 4}; !reflect.DeepEqual(chunkIDs(got), want) {
-		t.Fatalf("orden = %v, want %v", chunkIDs(got), want)
+		t.Fatalf("order = %v, want %v", chunkIDs(got), want)
 	}
 	if want := 1.0/61 + 1.0/63; got[0].Hit.Score < want-1e-9 || got[0].Hit.Score > want+1e-9 {
 		t.Errorf("score = %v, want %v", got[0].Hit.Score, want)
@@ -185,7 +185,7 @@ func TestFuseKeepsTheFirstListsHitForAChunkInBothLists(t *testing.T) {
 	got := Fuse([]model.ChunkHit{withSnippet}, []model.ChunkHit{plain})
 
 	if len(got) != 1 || got[0].RawSnippet != withSnippet.RawSnippet {
-		t.Fatalf("got %+v: el Fragmento que está en las dos listas debe conservar el snippet de la primera", got)
+		t.Fatalf("got %+v: a chunk in both lists must keep the first list's snippet", got)
 	}
 }
 
@@ -199,6 +199,6 @@ func TestFuseWithOneEmptyListKeepsTheOtherInOrder(t *testing.T) {
 		t.Errorf("got %v", chunkIDs(got))
 	}
 	if got := Fuse(); len(got) != 0 {
-		t.Errorf("sin listas: %v", got)
+		t.Errorf("no lists: %v", got)
 	}
 }

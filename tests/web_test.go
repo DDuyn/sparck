@@ -91,7 +91,7 @@ func TestHtmxRequestsGetOnlyThePageFragment(t *testing.T) {
 	)
 	mustNotContain(t, body, "<html", "<!doctype", `<aside id="tree"`)
 	if v := rec.Header().Get("Vary"); !strings.Contains(v, "HX-Request") {
-		t.Errorf("Vary = %q, debe incluir HX-Request (misma URL, dos respuestas)", v)
+		t.Errorf("Vary = %q, must include HX-Request (same URL, two responses)", v)
 	}
 }
 
@@ -143,7 +143,7 @@ func TestUnknownRoutesAre404AndOtherMethodsAre405(t *testing.T) {
 		t.Errorf("GET /no-existe = %d, want 404", rec.Code)
 	}
 	if rec := get("GET", "/doc/reader/"); rec.Code != http.StatusNotFound {
-		t.Errorf("GET /doc/reader/ (sin ruta de documento) = %d, want 404", rec.Code)
+		t.Errorf("GET /doc/reader/ (no document path) = %d, want 404", rec.Code)
 	}
 	if rec := get("POST", specURL); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST = %d, want 405", rec.Code)
@@ -165,7 +165,7 @@ func TestHomeShowsTheTreeAndAnEmptyLibraryExplainsItself(t *testing.T) {
 	empty, _ := tempLibrary(t)
 	rec := serve(t, empty)("GET", "/")
 	if rec.Code != http.StatusOK {
-		t.Fatalf("biblioteca vacía: status = %d", rec.Code)
+		t.Fatalf("empty library: status = %d", rec.Code)
 	}
 	mustContain(t, rec.Body.String(), "No hay documentos")
 }

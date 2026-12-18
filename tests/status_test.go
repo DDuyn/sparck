@@ -41,7 +41,7 @@ func TestStatusPartialReportsPendingEmbeddingsAndProviderErrors(t *testing.T) {
 	_ = lib.WaitEmbeddings(t.Context()) // fails: the provider is down
 	body := serve(t, lib)("GET", "/status").Body.String()
 
-	mustContain(t, body, "fake-v1", "pendientes", "el proveedor no responde")
+	mustContain(t, body, "fake-v1", "pendientes", "the provider is not responding")
 }
 
 func TestStatusPartialShowsEmbeddedCountWhenComplete(t *testing.T) {

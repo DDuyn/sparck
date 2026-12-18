@@ -48,7 +48,7 @@ func TestParseFrontmatter(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fm := Parse(tc.content, "a.md").Frontmatter
 			if fm == nil {
-				t.Fatal("Frontmatter nunca debe ser nil")
+				t.Fatal("Frontmatter must never be nil")
 			}
 			if len(fm) != tc.wantKeys {
 				t.Errorf("keys = %v, want %d", fm, tc.wantKeys)

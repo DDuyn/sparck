@@ -27,15 +27,15 @@ func TestIndexingAndSearchingDoNotWaitForEmbeddings(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("Index se quedó esperando a los embeddings")
+		t.Fatal("Index waited for the embeddings")
 	}
 
 	// Con el proveedor colgado la búsqueda de texto funciona y los embeddings constan como pendientes.
 	if got := searchPaths(t, lib, "zafiro"); len(got) != 9 {
-		t.Errorf("búsqueda de texto con embeddings pendientes: %d documentos, want 9", len(got))
+		t.Errorf("text search with pending embeddings: %d documents, want 9", len(got))
 	}
 	if got := searchPaths(t, lib, "dinero"); len(got) != 0 {
-		t.Errorf("sin vectores todavía no hay semántica: %v", got)
+		t.Errorf("without vectors there is no semantics yet: %v", got)
 	}
 	st := status(t, lib)
 	if !st.Embeddings.Enabled || st.Embeddings.Pending == 0 || st.Embeddings.Pending != st.Chunks {
@@ -46,7 +46,7 @@ func TestIndexingAndSearchingDoNotWaitForEmbeddings(t *testing.T) {
 	close(fake.gate)
 	waitEmbeddings(t, lib)
 	if got := searchPaths(t, lib, "dinero"); !reflect.DeepEqual(got, []string{facturacion}) {
-		t.Errorf("tras completar: %v", got)
+		t.Errorf("after completing: %v", got)
 	}
 	if st := status(t, lib); st.Embeddings.Pending != 0 || st.Embeddings.Embedded != st.Chunks {
 		t.Errorf("status final = %+v (chunks %d)", st.Embeddings, st.Chunks)
@@ -64,7 +64,7 @@ func TestClosingDoesNotHangOnAStuckProvider(t *testing.T) {
 	select {
 	case <-closed:
 	case <-time.After(5 * time.Second):
-		t.Fatal("Close se quedó esperando al proveedor")
+		t.Fatal("Close waited for the provider")
 	}
 }
 
@@ -82,7 +82,7 @@ func TestEmbeddingsAreComputedInBatchesOfTheConfiguredSize(t *testing.T) {
 		sizes = append(sizes, len(b))
 	}
 	if want := []int{10, 10, 5}; !reflect.DeepEqual(sizes, want) {
-		t.Errorf("tamaños de lote = %v, want %v", sizes, want)
+		t.Errorf("batch sizes = %v, want %v", sizes, want)
 	}
 }
 
@@ -105,7 +105,7 @@ func TestEmbeddedTextIsTitleBreadcrumbAndContent(t *testing.T) {
 		"c\n\nsin encabezados, solo texto", // sin ruta: el título (nombre de archivo) + contenido
 	} {
 		if !got[want] {
-			t.Errorf("no se embebió %q\nembebidos: %q", want, fake.texts())
+			t.Errorf("%q was not embedded\nembedded: %q", want, fake.texts())
 		}
 	}
 }
@@ -123,7 +123,7 @@ func TestOnlyNewOrModifiedDocumentsAreEmbeddedAgain(t *testing.T) {
 	mustIndex(t, lib.Library)
 	waitEmbeddings(t, lib.Library)
 	if n := len(fake.texts()); n != 0 {
-		t.Fatalf("sin cambios se embebieron %d textos", n)
+		t.Fatalf("%d texts were embedded without changes", n)
 	}
 
 	// Solo cambia a.md: solo se embebe a.md.
@@ -131,7 +131,7 @@ func TestOnlyNewOrModifiedDocumentsAreEmbeddedAgain(t *testing.T) {
 	mustIndex(t, lib.Library)
 	waitEmbeddings(t, lib.Library)
 	if got := fake.texts(); len(got) != 1 || !strings.Contains(got[0], "texto nuevo de a") {
-		t.Errorf("tras modificar a.md se embebió %q", got)
+		t.Errorf("after modifying a.md, %q was embedded", got)
 	}
 }
 
@@ -151,7 +151,7 @@ func TestDeletingADocumentDropsItsEmbeddings(t *testing.T) {
 
 	st := status(t, lib.Library)
 	if st.Chunks != 1 || st.Embeddings.Embedded != 1 || st.Embeddings.Pending != 0 {
-		t.Errorf("status = %+v chunks=%d: no debe quedar el embedding del documento borrado", st.Embeddings, st.Chunks)
+		t.Errorf("status = %+v chunks=%d: the deleted document's embedding must not remain", st.Embeddings, st.Chunks)
 	}
 }
 
@@ -176,7 +176,7 @@ func TestChangingTheModelInvalidatesAndRecomputesEveryVector(t *testing.T) {
 	first := open(v1)
 	chunks := status(t, first).Chunks
 	if n := len(v1.texts()); n != chunks {
-		t.Fatalf("v1 embebió %d textos, hay %d Fragmentos", n, chunks)
+		t.Fatalf("v1 embedded %d texts, there are %d chunks", n, chunks)
 	}
 	first.Close()
 
@@ -184,14 +184,14 @@ func TestChangingTheModelInvalidatesAndRecomputesEveryVector(t *testing.T) {
 	v2 := newFake("fake-v2")
 	second := open(v2)
 	if n := len(v2.texts()); n != chunks {
-		t.Errorf("v2 embebió %d textos, want %d (todos)", n, chunks)
+		t.Errorf("v2 embedded %d texts, want %d (all)", n, chunks)
 	}
 	st := status(t, second)
 	if st.Embeddings.Model != "fake-v2" || st.Embeddings.Embedded != chunks || st.Embeddings.Pending != 0 {
 		t.Errorf("status = %+v", st.Embeddings)
 	}
 	if got := searchPaths(t, second, "dinero"); !reflect.DeepEqual(got, []string{facturacion}) {
-		t.Errorf("la semántica debería funcionar con el modelo nuevo: %v", got)
+		t.Errorf("semantics should work with the new model: %v", got)
 	}
 
 	// Reabrir con el mismo modelo no recalcula nada.
@@ -199,7 +199,7 @@ func TestChangingTheModelInvalidatesAndRecomputesEveryVector(t *testing.T) {
 	again := newFake("fake-v2")
 	open(again)
 	if n := len(again.texts()); n != 0 {
-		t.Errorf("con el mismo modelo se recalcularon %d textos", n)
+		t.Errorf("with the same model %d texts were recomputed", n)
 	}
 }
 
@@ -212,11 +212,11 @@ func TestAFailingProviderLeavesEmbeddingsPendingAndReportsTheError(t *testing.T)
 	defer cancel()
 	err := lib.WaitEmbeddings(ctx)
 
-	if err == nil || !strings.Contains(err.Error(), "no responde") {
-		t.Fatalf("WaitEmbeddings err = %v, want el error del proveedor", err)
+	if err == nil || !strings.Contains(err.Error(), "not responding") {
+		t.Fatalf("WaitEmbeddings err = %v, want the provider's error", err)
 	}
 	st := status(t, lib)
-	if st.Embeddings.Pending == 0 || !strings.Contains(st.Embeddings.Error, "no responde") {
+	if st.Embeddings.Pending == 0 || !strings.Contains(st.Embeddings.Error, "not responding") {
 		t.Errorf("status = %+v", st.Embeddings)
 	}
 	// La búsqueda de texto sigue funcionando.
@@ -229,10 +229,10 @@ func TestAFailingProviderLeavesEmbeddingsPendingAndReportsTheError(t *testing.T)
 	mustIndex(t, lib)
 	waitEmbeddings(t, lib)
 	if st := status(t, lib); st.Embeddings.Pending != 0 || st.Embeddings.Error != "" {
-		t.Errorf("tras recuperarse: %+v", st.Embeddings)
+		t.Errorf("after recovering: %+v", st.Embeddings)
 	}
 	if got := searchPaths(t, lib, "dinero"); !reflect.DeepEqual(got, []string{facturacion}) {
-		t.Errorf("tras recuperarse: %v", got)
+		t.Errorf("after recovering: %v", got)
 	}
 }
 
@@ -290,10 +290,10 @@ func TestSearchingWhileIndexingAndEmbeddingNeverFails(t *testing.T) {
 	wg.Wait()
 
 	if failures.Load() != 0 {
-		t.Fatalf("%d búsquedas fallaron de %d; la primera: %v", failures.Load(), searches.Load(), firstErr.Load())
+		t.Fatalf("%d of %d searches failed; the first: %v", failures.Load(), searches.Load(), firstErr.Load())
 	}
 	if searches.Load() == 0 {
-		t.Fatal("no se ejecutó ninguna búsqueda")
+		t.Fatal("no search ran")
 	}
 }
 
@@ -309,7 +309,7 @@ func TestAVectorComputedForReplacedContentIsDiscarded(t *testing.T) {
 	select {
 	case <-fake.entered: // el trabajador ya tiene en manos el Fragmento viejo
 	case <-time.After(5 * time.Second):
-		t.Fatal("el trabajador no llegó a llamar al Proveedor")
+		t.Fatal("the worker never called the provider")
 	}
 
 	writeFile(t, dir, "a.md", "# A\n\nlogin y acceso")
@@ -318,10 +318,10 @@ func TestAVectorComputedForReplacedContentIsDiscarded(t *testing.T) {
 	waitEmbeddings(t, lib.Library)
 
 	if got := searchPaths(t, lib.Library, "dinero"); len(got) != 0 {
-		t.Errorf("'dinero' encuentra %v: se guardó el vector del texto viejo para el nuevo", got)
+		t.Errorf("'dinero' finds %v: the old text's vector was saved for the new one", got)
 	}
 	if got := searchPaths(t, lib.Library, "contrasena"); !reflect.DeepEqual(got, []string{"s:a.md"}) {
-		t.Errorf("'contrasena' debería encontrar a.md por el texto nuevo: %v", got)
+		t.Errorf("'contrasena' should find a.md by its new text: %v", got)
 	}
 	if st := status(t, lib.Library); st.Embeddings.Embedded != st.Chunks || st.Embeddings.Pending != 0 {
 		t.Errorf("status = %+v chunks=%d", st.Embeddings, st.Chunks)
@@ -338,10 +338,10 @@ func TestAProviderThatPanicsDoesNotTakeTheProcessDown(t *testing.T) {
 	err := lib.WaitEmbeddings(ctx)
 
 	if err == nil || !strings.Contains(err.Error(), "panicked") {
-		t.Fatalf("WaitEmbeddings err = %v, want un error que diga que el Proveedor entró en pánico", err)
+		t.Fatalf("WaitEmbeddings err = %v, want an error saying the provider panicked", err)
 	}
 	if got := searchPaths(t, lib, "zafiro"); len(got) != 9 {
-		t.Errorf("la búsqueda de texto debe seguir funcionando: %v", got)
+		t.Errorf("text search must keep working: %v", got)
 	}
 
 	// Cuando el Proveedor se recupera, el siguiente Index lo reintenta.
@@ -349,6 +349,6 @@ func TestAProviderThatPanicsDoesNotTakeTheProcessDown(t *testing.T) {
 	mustIndex(t, lib)
 	waitEmbeddings(t, lib)
 	if st := status(t, lib); st.Embeddings.Pending != 0 || st.Embeddings.Error != "" {
-		t.Errorf("tras recuperarse: %+v", st.Embeddings)
+		t.Errorf("after recovering: %+v", st.Embeddings)
 	}
 }

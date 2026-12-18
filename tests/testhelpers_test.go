@@ -147,7 +147,7 @@ func searchDoc(t *testing.T, lib *library.Library, q, path string) library.Resul
 		}
 	}
 	if len(found) != 1 {
-		t.Fatalf("Search(%q): %d resultados para %s (total %d), want exactamente 1", q, len(found), path, len(res))
+		t.Fatalf("Search(%q): %d results for %s (total %d), want exactly 1", q, len(found), path, len(res))
 	}
 	return found[0]
 }
@@ -172,7 +172,7 @@ func mustContain(t *testing.T, body string, wants ...string) {
 	t.Helper()
 	for _, w := range wants {
 		if !strings.Contains(body, w) {
-			t.Errorf("la respuesta no contiene %q\n%s", w, body)
+			t.Errorf("the response does not contain %q\n%s", w, body)
 		}
 	}
 }
@@ -181,7 +181,7 @@ func mustNotContain(t *testing.T, body string, nots ...string) {
 	t.Helper()
 	for _, n := range nots {
 		if strings.Contains(body, n) {
-			t.Errorf("la respuesta no debería contener %q\n%s", n, body)
+			t.Errorf("the response should not contain %q\n%s", n, body)
 		}
 	}
 }
@@ -236,10 +236,10 @@ func (f *fakeEmbedder) Embed(ctx context.Context, texts []string) ([][]float32, 
 		}
 	}
 	if f.panics.Load() {
-		panic("el proveedor se ha roto")
+		panic("the provider broke")
 	}
 	if f.fail.Load() {
-		return nil, errors.New("el proveedor no responde")
+		return nil, errors.New("the provider is not responding")
 	}
 	f.mu.Lock()
 	f.batches = append(f.batches, append([]string(nil), texts...))

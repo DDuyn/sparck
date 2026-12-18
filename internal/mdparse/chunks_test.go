@@ -244,7 +244,7 @@ func TestLongSectionsAreSplitByParagraphsWithOverlap(t *testing.T) {
 	chunks := Parse(doc, "doc.md").Chunks
 
 	if len(chunks) < 3 {
-		t.Fatalf("got %d Fragmentos, want al menos 3 para ~2400 tokens", len(chunks))
+		t.Fatalf("got %d chunks, want at least 3 for ~2400 tokens", len(chunks))
 	}
 	prevLast := -1
 	for i, c := range chunks {
@@ -252,22 +252,22 @@ func TestLongSectionsAreSplitByParagraphsWithOverlap(t *testing.T) {
 			t.Errorf("chunk %d: breadcrumb=%q anchor=%q ord=%d", i, c.Breadcrumb, c.Anchor, c.Ord)
 		}
 		if limit := MaxChunkTokens + OverlapTokens; c.Tokens > limit {
-			t.Errorf("chunk %d: %d tokens, máximo %d", i, c.Tokens, limit)
+			t.Errorf("chunk %d: %d tokens, max %d", i, c.Tokens, limit)
 		}
 		idx := indexesIn(c.Content, ps)
 		if len(idx) == 0 {
-			t.Fatalf("chunk %d no contiene ningún párrafo entero", i)
+			t.Fatalf("chunk %d contains no whole paragraph", i)
 		}
 		if i == 0 && idx[0] != 0 {
-			t.Errorf("el primer Fragmento empieza en el párrafo %d, no en el 0", idx[0])
+			t.Errorf("the first chunk starts at paragraph %d, not 0", idx[0])
 		}
 		if i > 0 && idx[0] != prevLast {
-			t.Errorf("chunk %d empieza en el párrafo %d; el anterior acabó en %d (el solape es el último párrafo)", i, idx[0], prevLast)
+			t.Errorf("chunk %d starts at paragraph %d; the previous one ended at %d (the overlap is the last paragraph)", i, idx[0], prevLast)
 		}
 		prevLast = idx[len(idx)-1]
 	}
 	if prevLast != len(ps)-1 {
-		t.Errorf("el último Fragmento acaba en el párrafo %d, no en el %d", prevLast, len(ps)-1)
+		t.Errorf("the last chunk ends at paragraph %d, not %d", prevLast, len(ps)-1)
 	}
 }
 
@@ -283,7 +283,7 @@ func TestParagraphsTooBigToOverlapStartTheNextChunkClean(t *testing.T) {
 	for i := 1; i < len(chunks); i++ {
 		prev, cur := indexesIn(chunks[i-1].Content, ps), indexesIn(chunks[i].Content, ps)
 		if cur[0] != prev[len(prev)-1]+1 {
-			t.Errorf("chunk %d empieza en %d, tras acabar el anterior en %d: sin solape debería ser el siguiente", i, cur[0], prev[len(prev)-1])
+			t.Errorf("chunk %d starts at %d after the previous ended at %d: without overlap it should be the next one", i, cur[0], prev[len(prev)-1])
 		}
 	}
 }
@@ -317,7 +317,7 @@ func TestAnOversizedParagraphIsSplitByLines(t *testing.T) {
 			found = found || strings.Contains(c.Content, want)
 		}
 		if !found {
-			t.Errorf("se perdió %q", want)
+			t.Errorf("%q was lost", want)
 		}
 	}
 }
@@ -330,7 +330,7 @@ func TestAFencedBlockWithBlankLinesStaysInOnePiece(t *testing.T) {
 
 	for i, c := range chunks {
 		if strings.Count(c.Content, "```")%2 != 0 {
-			t.Errorf("chunk %d parte el bloque de código por la mitad:\n%.80s…", i, c.Content)
+			t.Errorf("chunk %d splits the code block in half:\n%.80s…", i, c.Content)
 		}
 	}
 }

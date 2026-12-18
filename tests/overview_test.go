@@ -39,10 +39,10 @@ func TestSpecsGroupsTheArtifactsOfEachSpecByID(t *testing.T) {
 		"specs/001-login/tasks.md", "specs/001-login/research.md",
 	}
 	if !reflect.DeepEqual(types, wantTypes) || !reflect.DeepEqual(paths, wantPaths) {
-		t.Errorf("artefactos de 001:\n types %v\n paths %v", types, paths)
+		t.Errorf("artifacts of 001:\n types %v\n paths %v", types, paths)
 	}
 	if first.Docs[0].Title != "Spec de login" || first.Docs[1].Title != "Plan de login" {
-		t.Errorf("títulos de los artefactos: %+v", first.Docs)
+		t.Errorf("artifact titles: %+v", first.Docs)
 	}
 	if second.ID != "002" || second.Slug != "facturacion-mensual" || second.Title != "Facturación mensual" || len(second.Docs) != 1 {
 		t.Errorf("segunda spec: %+v", second)
@@ -64,7 +64,7 @@ func TestSpecsAreSortedNumericallyByID(t *testing.T) {
 	}
 	// 9 < 10 < 100 (numérico, no alfabético); los ids no numéricos van después.
 	if want := []string{"9", "10", "100"}; !reflect.DeepEqual(ids[:3], want) {
-		t.Errorf("ids = %v, want que empiece por %v", ids, want)
+		t.Errorf("ids = %v, want them to start with %v", ids, want)
 	}
 }
 
@@ -98,7 +98,7 @@ func TestLibrariesWithoutSpecsHaveNone(t *testing.T) {
 
 	empty, _ := tempLibrary(t)
 	if specs, err := empty.Specs(context.Background()); err != nil || len(specs) != 0 {
-		t.Errorf("biblioteca vacía: %v %v", specs, err)
+		t.Errorf("empty library: %v %v", specs, err)
 	}
 }
 
@@ -125,7 +125,7 @@ func TestOverviewCountsDocumentsBySourceAndType(t *testing.T) {
 	}
 	// En el orden de las reglas de Clasificación.
 	if wantOrder := []string{"constitution", "spec", "plan", "tasks", "spec-artifact", "skill", "doc"}; !reflect.DeepEqual(order, wantOrder) {
-		t.Errorf("orden = %v, want %v", order, wantOrder)
+		t.Errorf("order = %v, want %v", order, wantOrder)
 	}
 }
 
