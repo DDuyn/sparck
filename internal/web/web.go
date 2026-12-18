@@ -102,6 +102,7 @@ type pageData struct {
 	Summaries []library.SourceSummary // inicio: resumen por Fuente
 	Recent    []recentView            // inicio: modificados recientemente
 	Empty     bool                    // inicio: no hay ningún documento indexado
+	NoSources bool                    // inicio: no hay ninguna Fuente configurada
 	Specs     []specView
 	Backlinks []docLink // documento: quién lo enlaza
 
