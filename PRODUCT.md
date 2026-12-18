@@ -60,13 +60,17 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 
 | Ruta | Contenido |
 |------|-----------|
-| `GET /` | Inicio: Fuentes con contadores por Tipo y Documentos recientes. Sin Fuentes, un aviso («no hay carpetas configuradas»). |
+| `GET /` | Inicio: Fuentes con contadores por Tipo y Documentos recientes. Sin Fuentes redirige (`303`) a `/welcome`. |
+| `GET /welcome`, `POST /welcome` | Bienvenida: pide la carpeta del proyecto (el nombre se propone a partir de ella). Al guardar, escribe la configuración, la aplica con `Reconfigure` y redirige a `/`. Con Fuentes ya configuradas, `GET` redirige a `/`. |
+| `GET /settings`, `POST /settings` | Ajustes: muestra el archivo de configuración en uso (y avisa si tiene comentarios, que se perderían al guardar) y permite ver, añadir, editar (`include`/`exclude`) y quitar Fuentes. Campos repetidos por fila (`name`, `path`, `include`, `exclude`); `action=add` añade una fila vacía sin guardar, `remove=<fila>` quita esa fila y guarda. Los errores de validación salen en castellano junto al campo (`422`); nada se escribe si hay alguno. Las rutas se guardan absolutas. |
+| `GET /settings/preview?row=&path=&include=&exclude=&name=` | Parcial que se pide al escribir una ruta: si existe, si es una carpeta y cuántos `.md` encontraría; si el nombre está vacío, lo propone (swap fuera de banda). |
 | `GET /doc/<Fuente>/<ruta>` | El Documento renderizado (`DocRoute`); `#<ancla>` salta a un Fragmento. |
 | `GET /search?q=&source=&type=&spec=` | Resultados de búsqueda (como mucho 50 pintados, más el total). |
 | `GET /specs` | Las specs por id con sus artefactos. |
 | `GET /status` | Parcial con el estado; se refresca solo cada 4 s. |
 | `GET /static/...` | Recursos embebidos. |
 
+- Tras guardar, la respuesta lleva `HX-Trigger: sparck:refresh-status` para que el indicador de estado se actualice al momento; los embeddings pendientes se ven avanzar ahí.
 - Toda vista tiene su URL y funciona al recargar o compartir. Con la cabecera `HX-Request` se devuelve solo el fragmento de página.
 - Un Documento inexistente o una ruta desconocida dan `404` con un mensaje claro; otros métodos distintos de GET/HEAD, `405`; un fallo interno, `500` sin detalles.
 - El HTML crudo del Markdown no se sirve.
