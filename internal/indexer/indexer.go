@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/DDuyn-ENC/library/internal/classify"
 	"github.com/DDuyn-ENC/library/internal/config"
@@ -53,6 +54,16 @@ type Indexer struct {
 	indexed    func() // se llama tras cada indexado confirmado (p. ej. para embeber lo nuevo)
 
 	mu sync.Mutex // serializa Run
+
+	lastMu sync.Mutex
+	last   Run // el último indexado, para quien quiera consultarlo
+}
+
+// Run describe un indexado ya terminado.
+type Run struct {
+	At     time.Time // cuándo terminó; cero si aún no hubo ninguno
+	Report Report    // vacío si falló
+	Err    error     // el error, si falló
 }
 
 // New crea un Indexer. indexed, si no es nil, se llama tras cada indexado que
@@ -70,6 +81,9 @@ func (ix *Indexer) Run(ctx context.Context) (Report, error) {
 	defer ix.mu.Unlock()
 
 	rep, err := ix.sync(ctx)
+	ix.lastMu.Lock()
+	ix.last = Run{At: time.Now(), Report: rep, Err: err}
+	ix.lastMu.Unlock()
 	if err != nil {
 		return Report{}, err
 	}
@@ -77,6 +91,14 @@ func (ix *Indexer) Run(ctx context.Context) (Report, error) {
 		ix.indexed()
 	}
 	return rep, nil
+}
+
+// Last devuelve el último indexado terminado, lo lanzara quien lo lanzara (una
+// llamada a Run o el vigilante).
+func (ix *Indexer) Last() Run {
+	ix.lastMu.Lock()
+	defer ix.lastMu.Unlock()
+	return ix.last
 }
 
 func (ix *Indexer) sync(ctx context.Context) (Report, error) {

@@ -16,7 +16,8 @@ const watchDebounce = 300 * time.Millisecond
 // archivos Markdown (creados, editados, borrados, también en carpetas nuevas).
 // Devuelve en cuanto el vigilante está activo y sigue en segundo plano hasta que
 // ctx se cancela o se cierra la biblioteca. Un fallo al reindexar no detiene la
-// vigilancia: el siguiente cambio lo reintenta.
+// vigilancia: el siguiente cambio lo reintenta. El resultado de cada reindexado
+// (informe, avisos o error) se consulta en Status().LastIndex.
 func (l *Library) Watch(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	poke := make(chan struct{}, 1)
@@ -46,7 +47,7 @@ func (l *Library) Watch(ctx context.Context) error {
 			case <-poke:
 				timer.Reset(watchDebounce) // cada cambio nuevo aplaza el indexado
 			case <-timer.C:
-				_, _ = l.Index(ctx)
+				_, _ = l.Index(ctx) // el resultado queda en Status().LastIndex
 			}
 		}
 	}()

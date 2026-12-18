@@ -3,7 +3,9 @@ package tests
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,4 +119,29 @@ func TestWatchFailsWhenASourceFolderDisappears(t *testing.T) {
 	if err := lib.Watch(context.Background()); err == nil {
 		t.Fatal("Watch on a missing source folder returned nil")
 	}
+}
+
+func TestStatusShowsTheLastIndexingIncludingTheWatchersWarnings(t *testing.T) {
+	lib, dir := watching(t, map[string]string{"a.md": "# A\n"})
+	first := status(t, lib).LastIndex
+	if first.At.IsZero() || first.Report.Added != 1 || first.Error != "" {
+		t.Fatalf("LastIndex after the first Index = %+v, want 1 added and a time", first)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "broken.md"), []byte{0xff, 0xfe, 0x00}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		last := status(t, lib).LastIndex
+		if last.At.After(first.At) {
+			if len(last.Report.Warnings) != 1 || !strings.Contains(last.Report.Warnings[0], "broken.md") {
+				t.Fatalf("LastIndex after the watcher reindexed = %+v, want a warning about broken.md", last)
+			}
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("the watcher's reindexing never showed up in Status")
 }

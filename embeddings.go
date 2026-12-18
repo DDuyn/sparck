@@ -35,7 +35,15 @@ func WithEmbedder(e Embedder) Option {
 type Status struct {
 	Documents  int
 	Chunks     int
+	LastIndex  IndexRun // el último indexado, también los que lanza Watch
 	Embeddings EmbeddingsStatus
+}
+
+// IndexRun describe el último indexado terminado.
+type IndexRun struct {
+	At     time.Time   // cuándo terminó; cero si aún no hubo ninguno
+	Report IndexReport // vacío si falló
+	Error  string      // el error, si falló
 }
 
 // EmbeddingsStatus es el estado de la búsqueda semántica.
@@ -54,6 +62,11 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 	var err error
 	if st.Documents, st.Chunks, err = l.store.Counts(ctx); err != nil {
 		return Status{}, err
+	}
+	last := l.indexer.Last()
+	st.LastIndex = IndexRun{At: last.At, Report: last.Report}
+	if last.Err != nil {
+		st.LastIndex.Error = last.Err.Error()
 	}
 	if l.queue == nil {
 		return st, nil
