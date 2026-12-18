@@ -412,3 +412,26 @@ func TestLoadConfigDefaultIndexPathLivesNextToTheConfigFile(t *testing.T) {
 		t.Fatalf("index path = %q, want %q", cfg.Index.Path, want)
 	}
 }
+
+func TestUnavailableSourceFolderDoesNotWipeItsIndexedDocuments(t *testing.T) {
+	lib, dir := tempLibrary(t)
+	ctx := context.Background()
+	writeFile(t, dir, "docs/a.md", "# A\n\nmanzana")
+	mustIndex(t, lib)
+
+	// La carpeta de la Fuente desaparece (disco desmontado, ruta renombrada...).
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	rep := mustIndex(t, lib)
+
+	if rep.Deleted != 0 {
+		t.Errorf("Deleted = %d, want 0: no se puede leer la Fuente, no es que los documentos se hayan borrado", rep.Deleted)
+	}
+	if len(rep.Warnings) == 0 {
+		t.Error("quería un aviso por la Fuente ilegible")
+	}
+	if got, _ := lib.Search(ctx, "manzana"); len(got) != 1 {
+		t.Errorf("el índice se vació: %v", paths(got))
+	}
+}

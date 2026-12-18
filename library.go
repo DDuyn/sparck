@@ -5,6 +5,7 @@ package library
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/model"
@@ -72,6 +73,7 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	defer batch.Rollback()
 
 	seen := map[model.DocKey]bool{}
+	var unreadable []model.DocKey // rutas (archivo o carpeta) que no se pudieron leer
 	for _, src := range l.cfg.Sources {
 		visit := func(d model.Document) error {
 			key := model.DocKey{Source: d.Source, Path: d.Path}
@@ -89,8 +91,10 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 			return batch.Replace(ctx, d)
 		}
 		warn := func(path string, err error) {
-			// El archivo sigue en disco: no lo damos por borrado.
-			seen[model.DocKey{Source: src.Name, Path: path}] = true
+			// No poder leer algo no es que se haya borrado: lo indexado bajo
+			// esa ruta (el propio archivo, o todo lo que cuelga de una carpeta)
+			// se conserva.
+			unreadable = append(unreadable, model.DocKey{Source: src.Name, Path: path})
 			rep.Warnings = append(rep.Warnings, fmt.Sprintf("%s: %s: %v", src.Name, path, err))
 		}
 		if err := source.Walk(src, visit, warn); err != nil {
@@ -99,7 +103,7 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	}
 
 	for key := range known {
-		if seen[key] {
+		if seen[key] || underAny(key, unreadable) {
 			continue
 		}
 		if err := batch.Delete(ctx, key); err != nil {
@@ -116,4 +120,18 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 // Search busca texto completo y devuelve los Documentos coincidentes.
 func (l *Library) Search(ctx context.Context, query string) ([]Result, error) {
 	return l.store.SearchText(ctx, query)
+}
+
+// underAny indica si key es una de las rutas de roots o cuelga de alguna de
+// ellas. La ruta "." es la raíz de la Fuente y lo abarca todo.
+func underAny(key model.DocKey, roots []model.DocKey) bool {
+	for _, r := range roots {
+		if r.Source != key.Source {
+			continue
+		}
+		if r.Path == "." || r.Path == key.Path || strings.HasPrefix(key.Path, r.Path+"/") {
+			return true
+		}
+	}
+	return false
 }
