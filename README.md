@@ -50,7 +50,9 @@ go build -o sparck ./cmd/sparck
 
 ## Configuración
 
-Copia el ejemplo y edítalo:
+Sparck arranca aunque no exista ningún `sparck.yaml`. Busca `-config ruta`, luego `sparck.yaml` en la carpeta actual y por último en la carpeta de usuario (`~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows); sin ninguno, arranca sin carpetas y con el índice en la carpeta de usuario.
+
+Para configurarlo a mano, copia el ejemplo y edítalo:
 
 ```sh
 cp sparck.example.yaml sparck.yaml
@@ -106,6 +108,7 @@ La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el 
 ## Uso
 
 ```sh
+sparck                              # igual que `sparck serve`
 sparck serve                        # indexa, vigila los cambios y sirve http://127.0.0.1:7777
 sparck index                        # indexa desde la terminal (y espera a los embeddings)
 sparck search "facturación"         # busca desde la terminal

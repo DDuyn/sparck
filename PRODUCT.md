@@ -22,12 +22,13 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 
 | Comando | Efecto | Salida |
 |---------|--------|--------|
-| `sparck [-config sparck.yaml] serve` | Indexa, vigila las Fuentes y sirve la web en `server.addr` hasta Ctrl+C. | Informe de indexado y la URL. |
+| `sparck [-config sparck.yaml] [serve]` | Sin subcomando equivale a `serve`. Indexa, vigila las Fuentes y sirve la web en `server.addr` hasta Ctrl+C. | Informe de indexado y la URL. |
 | `sparck index` | Indexa y espera a los embeddings pendientes, si hay Proveedor. | `añadidos N, modificados N, borrados N, sin cambios N`; avisos por stderr. |
 | `sparck search [-source F] [-type T] [-spec ID] <consulta>` | Busca en el índice. | Una línea por resultado: puntuación, `[Tipo] Título (Fuente:ruta#ancla)`, breadcrumb y snippet con las coincidencias entre corchetes. |
 
 - Código de salida: `0` si va bien, `1` si hay un error (configuración, índice, búsqueda), `2` si el uso es incorrecto (comando desconocido, falta la consulta).
-- Por defecto la configuración es `sparck.yaml` del directorio actual.
+- La configuración se busca en este orden: `-config ruta`; `sparck.yaml` en la carpeta actual; `sparck.yaml` en la carpeta de usuario (`os.UserConfigDir()/sparck`: `~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows). Si no existe ninguno, se usan los valores por defecto con cero Fuentes y el índice va a la carpeta de usuario.
+- Sin Fuentes configuradas, `sparck index` y `sparck search` terminan con `1` y un mensaje que remite a `sparck serve`; `serve` arranca igualmente.
 - Si el Proveedor falla, `sparck index` lo avisa pero termina con `0`: el índice de texto ya está listo.
 
 ### Configuración (`sparck.yaml`)
@@ -36,6 +37,7 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 |-------|-------------|-------|
 | `server.addr` | `127.0.0.1:7777` | |
 | `index.path` | `.sparck/index.db` | Relativa al archivo de configuración. Debe estar en un disco local (WAL). |
+| `sources[]` | ninguna | Cero Fuentes es válido (la biblioteca queda vacía). |
 | `sources[].name` | — | Obligatorio, único, sin `/`. |
 | `sources[].path` | — | Obligatorio; carpeta existente; relativa al archivo de configuración. |
 | `sources[].include` | `**/*.md` | |
@@ -53,7 +55,7 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 
 | Ruta | Contenido |
 |------|-----------|
-| `GET /` | Inicio: Fuentes con contadores por Tipo y Documentos recientes. |
+| `GET /` | Inicio: Fuentes con contadores por Tipo y Documentos recientes. Sin Fuentes, un aviso («no hay carpetas configuradas»). |
 | `GET /doc/<Fuente>/<ruta>` | El Documento renderizado (`DocRoute`); `#<ancla>` salta a un Fragmento. |
 | `GET /search?q=&source=&type=&spec=` | Resultados de búsqueda (como mucho 50 pintados, más el total). |
 | `GET /specs` | Las specs por id con sus artefactos. |
