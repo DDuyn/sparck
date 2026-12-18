@@ -10,13 +10,17 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
 - Arranca sin `sparck.yaml`: valores por defecto y configuración en una carpeta por usuario (`~/.config/sparck/`, `%AppData%\sparck`); `-config` sigue disponible.
 - `sparck serve` abre el navegador solo (`-no-open` para evitarlo).
 - Pantalla de bienvenida y configuración de las Fuentes desde la interfaz (ruta escrita o pegada, validada al momento con el recuento de `.md`); al guardar se reescribe el YAML y se reindexa sin reiniciar.
-- Configuración del Proveedor de embeddings desde la interfaz: `none`/`ollama`/`openai`, modelo, endpoint y variable de la clave; botón para probar la conexión y, con Ollama, lista de modelos instalados. Al cambiar de modelo se recalculan los vectores.
+- Configuración del Proveedor de embeddings desde la interfaz, eligiendo entre opciones preparadas que rellenan el endpoint y piden solo lo necesario; botón para probar la conexión y lista de modelos disponibles. Al cambiar de modelo se recalculan los vectores. Opciones:
+  - **GitHub Copilot (suscripción)**: la que usa la empresa. Inicio de sesión con GitHub (código de dispositivo, como opencode), también para GitHub Enterprise. Es la API interna de Copilot, no documentada para terceros: riesgo con los términos de servicio, a confirmar con la empresa.
+  - **GitHub Models**: API oficial `https://models.github.ai/inference`, compatible con OpenAI; token con `models:read` y Models activado en la organización.
+  - **OpenAI**, **Ollama** y **Otro compatible con OpenAI** (lo que ya existe).
+- Embeddings y chat se configuran por separado: no todos los Proveedores ofrecen los dos.
 - Requiere un ADR y cambiar `PRODUCT.md`: la configuración deja de editarse solo a mano.
 - Antes de publicar: renombrar el repo a `sparck` para que coincida con el módulo Go.
 
 ## 2. Configurar el modelo de chat desde la interfaz
 
-Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de embeddings de la 1 (probar conexión, listar modelos de Ollama). Depende de la 1.
+Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de la 1 (opciones preparadas, probar conexión, listar modelos) y añade **OpenCode Go**: suscripción con API compatible con OpenAI, solo chat (sin embeddings documentados). Sus modelos gratuitos de Zen solo se pueden usar desde el propio OpenCode. Depende de la 1.
 
 ## 3. Investigación de lectores de Markdown
 
