@@ -105,11 +105,35 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		for _, r := range results {
-			fmt.Fprintf(stdout, "%.3g  [%s] %s  (%s:%s)\n", r.Score, r.Type, r.Title, r.Source, r.Path)
+			where := r.Source + ":" + r.Path
+			if r.Anchor != "" {
+				where += "#" + r.Anchor
+			}
+			fmt.Fprintf(stdout, "%.3g  [%s] %s  (%s)\n", r.Score, r.Type, r.Title, where)
+			if r.Breadcrumb != "" {
+				fmt.Fprintf(stdout, "      %s\n", r.Breadcrumb)
+			}
+			if s := renderSnippet(r.Snippet); s != "" {
+				fmt.Fprintf(stdout, "      %s\n", s)
+			}
 		}
 		if len(results) == 0 {
 			fmt.Fprintln(stderr, "sin resultados")
 		}
 	}
 	return 0
+}
+
+// renderSnippet pone el snippet en una línea y marca las coincidencias entre
+// corchetes.
+func renderSnippet(spans []library.Span) string {
+	var b strings.Builder
+	for _, s := range spans {
+		if s.Match {
+			b.WriteString("[" + s.Text + "]")
+		} else {
+			b.WriteString(s.Text)
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
 }

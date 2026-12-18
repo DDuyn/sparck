@@ -7,4 +7,5 @@ ON CONFLICT (source, rel_path) DO UPDATE SET
 	title            = excluded.title,
 	spec_id          = excluded.spec_id,
 	spec_slug        = excluded.spec_slug,
-	frontmatter_json = excluded.frontmatter_json;
+	frontmatter_json = excluded.frontmatter_json
+RETURNING id;

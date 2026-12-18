@@ -140,19 +140,43 @@ func (s *Store) Begin(ctx context.Context) (*Batch, error) {
 	return &Batch{tx: tx}, nil
 }
 
-// Replace inserta el Documento o sustituye el que tenía la misma Fuente y ruta.
+// Replace inserta el Documento y sus Fragmentos, o sustituye todo lo que tenía
+// la misma Fuente y ruta.
 func (b *Batch) Replace(ctx context.Context, d model.Document) error {
-	fm, err := json.Marshal(d.Frontmatter)
-	if err != nil || d.Frontmatter == nil {
-		fm = []byte("{}")
+	fm := []byte("{}")
+	if d.Frontmatter != nil {
+		var err error
+		if fm, err = json.Marshal(d.Frontmatter); err != nil {
+			return fmt.Errorf("store: frontmatter of %s: %w", d.Path, err)
+		}
 	}
-	_, err = b.tx.ExecContext(ctx, query("upsert_document"),
-		d.Source, d.Path, d.Content, d.Hash, d.Type, d.Title, d.SpecID, d.SpecSlug, string(fm))
-	return err
+	if _, err := b.tx.ExecContext(ctx, query("delete_chunks"), d.Source, d.Path); err != nil {
+		return err
+	}
+	var id int64
+	err := b.tx.QueryRowContext(ctx, query("upsert_document"),
+		d.Source, d.Path, d.Content, d.Hash, d.Type, d.Title, d.SpecID, d.SpecSlug, string(fm)).Scan(&id)
+	if err != nil {
+		return err
+	}
+	stmt, err := b.tx.PrepareContext(ctx, query("insert_chunk"))
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for _, c := range d.Chunks {
+		if _, err := stmt.ExecContext(ctx, id, c.Ord, c.Breadcrumb, c.Anchor, c.Content, c.Tokens); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-// Delete elimina el Documento (y todo lo derivado de él) del índice.
+// Delete elimina el Documento y sus Fragmentos del índice.
 func (b *Batch) Delete(ctx context.Context, k model.DocKey) error {
+	if _, err := b.tx.ExecContext(ctx, query("delete_chunks"), k.Source, k.Path); err != nil {
+		return err
+	}
 	_, err := b.tx.ExecContext(ctx, query("delete_document"), k.Source, k.Path)
 	return err
 }
@@ -163,30 +187,33 @@ func (b *Batch) Commit() error { return b.tx.Commit() }
 // Rollback descarta el lote; es seguro llamarlo tras Commit.
 func (b *Batch) Rollback() { _ = b.tx.Rollback() }
 
-// SearchText busca texto completo y devuelve los Documentos coincidentes que
-// cumplen los filtros, los más relevantes primero. Una consulta vacía no
-// devuelve nada.
-func (s *Store) SearchText(ctx context.Context, text string, f model.Filters) ([]model.Hit, error) {
+// SearchChunks busca texto completo y devuelve, del más relevante al menos,
+// hasta limit Fragmentos que cumplen los filtros. Una consulta vacía no
+// devuelve nada. Agrupar por Documento es cosa del paquete search.
+func (s *Store) SearchChunks(ctx context.Context, text string, f model.Filters, limit int) ([]model.ChunkHit, error) {
 	q := matchExpr(text)
 	if q == "" {
 		return nil, nil
 	}
-	rows, err := s.db.QueryContext(ctx, query("search_text"), q, f.Source, f.Type, f.SpecID)
+	rows, err := s.db.QueryContext(ctx, query("search_chunks"),
+		q, f.Source, f.Type, f.SpecID, limit, model.MatchStart, model.MatchEnd)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []model.Hit
+	var out []model.ChunkHit
 	for rows.Next() {
-		var h model.Hit
+		var ch model.ChunkHit
 		var fm string
-		if err := rows.Scan(&h.Source, &h.Path, &h.Score, &h.Type, &h.Title, &h.SpecID, &h.SpecSlug, &fm); err != nil {
+		h := &ch.Hit
+		if err := rows.Scan(&h.Source, &h.Path, &h.Type, &h.Title, &h.SpecID, &h.SpecSlug, &fm,
+			&h.Breadcrumb, &h.Anchor, &h.Score, &ch.RawSnippet); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(fm), &h.Frontmatter); err != nil || h.Frontmatter == nil {
 			h.Frontmatter = map[string]any{}
 		}
-		out = append(out, h)
+		out = append(out, ch)
 	}
 	return out, rows.Err()
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/DDuyn-ENC/library/internal/config"
 	"github.com/DDuyn-ENC/library/internal/mdparse"
 	"github.com/DDuyn-ENC/library/internal/model"
+	"github.com/DDuyn-ENC/library/internal/search"
 	"github.com/DDuyn-ENC/library/internal/source"
 	"github.com/DDuyn-ENC/library/internal/store"
 )
@@ -26,6 +27,8 @@ type (
 	// ClassifyRule asigna un Tipo a las rutas que casan con un glob.
 	ClassifyRule = config.ClassifyRule
 	Result       = model.Hit
+	// Span es un tramo de un snippet: contexto o término coincidente.
+	Span = model.Span
 )
 
 // Filter acota una búsqueda; se combinan todos los que se pasen (AND).
@@ -121,7 +124,7 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 			}
 			meta := mdparse.Parse(d.Content, path.Base(d.Path))
 			d.Type, d.SpecID, d.SpecSlug = c.Type, c.SpecID, c.SpecSlug
-			d.Title, d.Frontmatter = meta.Title, meta.Frontmatter
+			d.Title, d.Frontmatter, d.Chunks = meta.Title, meta.Frontmatter, meta.Chunks
 			return batch.Replace(ctx, d)
 		}
 		warn := func(rel string, err error) {
@@ -151,14 +154,24 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	return rep, nil
 }
 
-// Search busca texto completo y devuelve los Documentos coincidentes que
-// cumplen todos los filtros, los más relevantes primero.
+// searchCandidates es el máximo de Fragmentos que se piden al índice antes de
+// agrupar por Documento.
+const searchCandidates = 200
+
+// Search busca texto completo y devuelve, del más relevante al menos, los
+// Documentos coincidentes que cumplen todos los filtros. Cada Documento
+// aparece una vez, representado por su mejor Fragmento (con su breadcrumb, su
+// ancla y un snippet con las coincidencias marcadas).
 func (l *Library) Search(ctx context.Context, query string, filters ...Filter) ([]Result, error) {
 	var f model.Filters
 	for _, apply := range filters {
 		apply(&f)
 	}
-	return l.store.SearchText(ctx, query, f)
+	hits, err := l.store.SearchChunks(ctx, query, f, searchCandidates)
+	if err != nil {
+		return nil, err
+	}
+	return search.GroupByDocument(hits), nil
 }
 
 // underAny indica si key es una de las rutas de roots o cuelga de alguna de

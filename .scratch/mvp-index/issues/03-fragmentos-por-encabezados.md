@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] División por H1–H3; el texto previo al primer encabezado forma su propio Fragmento.
-- [ ] Cada Fragmento guarda breadcrumb y ancla compatibles con los ids de encabezado que generará el renderizador Markdown.
-- [ ] Líneas `#` dentro de bloques de código no se tratan como encabezados.
-- [ ] Secciones > ~800 tokens se parten por párrafos con un pequeño solape.
-- [ ] Resultados agrupados por Documento (un resultado por Documento, con su mejor Fragmento).
-- [ ] Snippet con los términos coincidentes resaltados.
-- [ ] `library search` muestra breadcrumb y snippet.
-- [ ] Tests de integración sobre la fachada con fixtures que cubren anidamiento, preámbulo, código y secciones largas.
+- [x] División por H1–H3; el texto previo al primer encabezado forma su propio Fragmento.
+- [x] Cada Fragmento guarda breadcrumb y ancla compatibles con los ids de encabezado que generará el renderizador Markdown.
+- [x] Líneas `#` dentro de bloques de código no se tratan como encabezados.
+- [x] Secciones > ~800 tokens se parten por párrafos con un pequeño solape.
+- [x] Resultados agrupados por Documento (un resultado por Documento, con su mejor Fragmento).
+- [x] Snippet con los términos coincidentes resaltados.
+- [x] `library search` muestra breadcrumb y snippet.
+- [x] Tests de integración sobre la fachada con fixtures que cubren anidamiento, preámbulo, código y secciones largas.
