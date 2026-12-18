@@ -7,7 +7,11 @@ import (
 	"fmt"
 	"strings"
 
+	"path"
+
+	"github.com/DDuyn-ENC/library/internal/classify"
 	"github.com/DDuyn-ENC/library/internal/config"
+	"github.com/DDuyn-ENC/library/internal/mdparse"
 	"github.com/DDuyn-ENC/library/internal/model"
 	"github.com/DDuyn-ENC/library/internal/source"
 	"github.com/DDuyn-ENC/library/internal/store"
@@ -19,8 +23,23 @@ type (
 	ServerConfig = config.ServerConfig
 	IndexConfig  = config.IndexConfig
 	SourceConfig = config.SourceConfig
+	// ClassifyRule asigna un Tipo a las rutas que casan con un glob.
+	ClassifyRule = config.ClassifyRule
 	Result       = model.Hit
 )
+
+// Filter acota una búsqueda; se combinan todos los que se pasen (AND).
+type Filter func(*model.Filters)
+
+// Source limita la búsqueda a una Fuente.
+func Source(name string) Filter { return func(f *model.Filters) { f.Source = name } }
+
+// OfType limita la búsqueda a un Tipo de Documento (p. ej. "spec").
+func OfType(typ string) Filter { return func(f *model.Filters) { f.Type = typ } }
+
+// Spec limita la búsqueda a los Documentos de una spec, por su id tal como
+// aparece en la carpeta (p. ej. "001").
+func Spec(id string) Filter { return func(f *model.Filters) { f.SpecID = id } }
 
 // LoadConfig lee un library.yaml (ver config.Load).
 func LoadConfig(path string) (Config, error) { return config.Load(path) }
@@ -36,8 +55,9 @@ type IndexReport struct {
 
 // Library es una biblioteca abierta sobre un índice.
 type Library struct {
-	cfg   Config
-	store *store.Store
+	cfg        Config
+	store      *store.Store
+	classifier classify.Classifier
 }
 
 // Open valida la configuración y abre (o crea) el índice.
@@ -46,11 +66,19 @@ func Open(cfg Config) (*Library, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+	rules := make([]classify.Rule, len(cfg.Classify))
+	for i, r := range cfg.Classify {
+		rules[i] = classify.Rule{Pattern: r.Pattern, Type: r.Type}
+	}
+	cls, err := classify.New(rules)
+	if err != nil {
+		return nil, err
+	}
 	st, err := store.Open(cfg.Index.Path)
 	if err != nil {
 		return nil, err
 	}
-	return &Library{cfg: cfg, store: st}, nil
+	return &Library{cfg: cfg, store: st, classifier: cls}, nil
 }
 
 // Close libera el índice.
@@ -62,7 +90,7 @@ func (l *Library) Close() error { return l.store.Close() }
 // error, y conserva su versión indexada.
 func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	var rep IndexReport
-	known, err := l.store.Hashes(ctx)
+	known, err := l.store.Indexed(ctx)
 	if err != nil {
 		return rep, err
 	}
@@ -78,9 +106,12 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 		visit := func(d model.Document) error {
 			key := model.DocKey{Source: d.Source, Path: d.Path}
 			seen[key] = true
-			oldHash, existed := known[key]
+			c := l.classifier.Classify(d.Path)
+			old, existed := known[key]
 			switch {
-			case existed && oldHash == d.Hash:
+			// Sin cambios: mismo contenido y mismo Tipo (el Tipo puede cambiar
+			// sin tocar el archivo si se editan las reglas de Clasificación).
+			case existed && old.Hash == d.Hash && old.Type == c.Type:
 				rep.Unchanged++
 				return nil
 			case existed:
@@ -88,6 +119,9 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 			default:
 				rep.Added++
 			}
+			meta := mdparse.Parse(d.Content, path.Base(d.Path))
+			d.Type, d.SpecID, d.SpecSlug = c.Type, c.SpecID, c.SpecSlug
+			d.Title, d.Frontmatter = meta.Title, meta.Frontmatter
 			return batch.Replace(ctx, d)
 		}
 		warn := func(path string, err error) {
@@ -117,9 +151,14 @@ func (l *Library) Index(ctx context.Context) (IndexReport, error) {
 	return rep, nil
 }
 
-// Search busca texto completo y devuelve los Documentos coincidentes.
-func (l *Library) Search(ctx context.Context, query string) ([]Result, error) {
-	return l.store.SearchText(ctx, query)
+// Search busca texto completo y devuelve los Documentos coincidentes que
+// cumplen todos los filtros, los más relevantes primero.
+func (l *Library) Search(ctx context.Context, query string, filters ...Filter) ([]Result, error) {
+	var f model.Filters
+	for _, apply := range filters {
+		apply(&f)
+	}
+	return l.store.SearchText(ctx, query, f)
 }
 
 // underAny indica si key es una de las rutas de roots o cuelga de alguna de

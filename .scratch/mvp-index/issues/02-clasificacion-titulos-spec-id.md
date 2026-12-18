@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] Reglas de Clasificación como lista ordenada de globs sobre la ruta relativa; la primera que encaja gana.
-- [ ] Reglas por defecto orientadas a speckit; redefinibles en `library.yaml`.
-- [ ] Extracción de id y slug de spec de rutas `specs/<id>-<slug>/...`.
-- [ ] Título: frontmatter `title` → primer H1 → nombre del archivo.
-- [ ] Frontmatter YAML leído y guardado con el Documento.
-- [ ] Resultados de búsqueda incluyen Tipo, título e id de spec.
-- [ ] Filtros por Fuente, Tipo e id de spec en `Search` y flags equivalentes en la CLI.
-- [ ] Tests de integración sobre la fachada que cubren reglas por defecto, reglas personalizadas, títulos y filtros.
+- [x] Reglas de Clasificación como lista ordenada de globs sobre la ruta relativa; la primera que encaja gana.
+- [x] Reglas por defecto orientadas a speckit; redefinibles en `library.yaml`.
+- [x] Extracción de id y slug de spec de rutas `specs/<id>-<slug>/...`.
+- [x] Título: frontmatter `title` → primer H1 → nombre del archivo.
+- [x] Frontmatter YAML leído y guardado con el Documento.
+- [x] Resultados de búsqueda incluyen Tipo, título e id de spec.
+- [x] Filtros por Fuente, Tipo e id de spec en `Search` y flags equivalentes en la CLI.
+- [x] Tests de integración sobre la fachada que cubren reglas por defecto, reglas personalizadas, títulos y filtros.

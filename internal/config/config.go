@@ -16,6 +16,15 @@ type Config struct {
 	Server  ServerConfig   `yaml:"server"`
 	Index   IndexConfig    `yaml:"index"`
 	Sources []SourceConfig `yaml:"sources"`
+	// Classify son las reglas de Clasificación, en orden (gana la primera que
+	// encaja). Vacío = reglas por defecto.
+	Classify []ClassifyRule `yaml:"classify"`
+}
+
+// ClassifyRule asigna un Tipo a las rutas que casan con un glob.
+type ClassifyRule struct {
+	Pattern string `yaml:"pattern"`
+	Type    string `yaml:"type"`
 }
 
 // ServerConfig configura el servidor web.

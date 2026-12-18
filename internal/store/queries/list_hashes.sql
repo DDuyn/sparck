@@ -1,1 +1,1 @@
-SELECT source, rel_path, hash FROM documents;
+SELECT source, rel_path, hash, type FROM documents;

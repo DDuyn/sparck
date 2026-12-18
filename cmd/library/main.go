@@ -19,8 +19,13 @@ func main() {
 const usage = `uso: library [-config library.yaml] <comando> [argumentos]
 
 comandos:
-  index             indexa las Fuentes configuradas
-  search <consulta> busca texto en el índice
+  index                          indexa las Fuentes configuradas
+  search [filtros] <consulta>    busca texto en el índice
+
+filtros de search:
+  -source <nombre>   solo esa Fuente
+  -type <tipo>       solo ese Tipo (constitution, spec, plan, tasks, skill, doc...)
+  -spec <id>         solo los documentos de esa spec (p. ej. 001)
 `
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -41,10 +46,31 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "comando desconocido %q\n\n%s", cmd, usage)
 		return 2
 	}
-	query := strings.Join(rest[1:], " ")
-	if cmd == "search" && strings.TrimSpace(query) == "" {
-		fmt.Fprintln(stderr, "error: falta la consulta")
-		return 2
+	var query string
+	var filters []library.Filter
+	if cmd == "search" {
+		sf := flag.NewFlagSet("search", flag.ContinueOnError)
+		sf.SetOutput(stderr)
+		src := sf.String("source", "", "solo esa Fuente")
+		typ := sf.String("type", "", "solo ese Tipo")
+		spec := sf.String("spec", "", "solo esa spec")
+		if err := sf.Parse(rest[1:]); err != nil {
+			return 2
+		}
+		query = strings.Join(sf.Args(), " ")
+		if strings.TrimSpace(query) == "" {
+			fmt.Fprintln(stderr, "error: falta la consulta")
+			return 2
+		}
+		if *src != "" {
+			filters = append(filters, library.Source(*src))
+		}
+		if *typ != "" {
+			filters = append(filters, library.OfType(*typ))
+		}
+		if *spec != "" {
+			filters = append(filters, library.Spec(*spec))
+		}
 	}
 
 	cfg, err := library.LoadConfig(*cfgPath)
@@ -73,13 +99,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "aviso:", w)
 		}
 	case "search":
-		results, err := lib.Search(ctx, query)
+		results, err := lib.Search(ctx, query, filters...)
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return 1
 		}
 		for _, r := range results {
-			fmt.Fprintf(stdout, "%.3g  %s:%s\n", r.Score, r.Source, r.Path)
+			fmt.Fprintf(stdout, "%.3g  [%s] %s  (%s:%s)\n", r.Score, r.Type, r.Title, r.Source, r.Path)
 		}
 		if len(results) == 0 {
 			fmt.Fprintln(stderr, "sin resultados")

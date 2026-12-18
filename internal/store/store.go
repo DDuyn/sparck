@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -106,21 +107,21 @@ func query(name string) string {
 	return string(b)
 }
 
-// Hashes devuelve el hash de contenido de cada Documento indexado.
-func (s *Store) Hashes(ctx context.Context) (map[model.DocKey]string, error) {
+// Indexed devuelve lo que el índice recuerda de cada Documento.
+func (s *Store) Indexed(ctx context.Context) (map[model.DocKey]model.Indexed, error) {
 	rows, err := s.db.QueryContext(ctx, query("list_hashes"))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[model.DocKey]string{}
+	out := map[model.DocKey]model.Indexed{}
 	for rows.Next() {
 		var k model.DocKey
-		var h string
-		if err := rows.Scan(&k.Source, &k.Path, &h); err != nil {
+		var ix model.Indexed
+		if err := rows.Scan(&k.Source, &k.Path, &ix.Hash, &ix.Type); err != nil {
 			return nil, err
 		}
-		out[k] = h
+		out[k] = ix
 	}
 	return out, rows.Err()
 }
@@ -141,7 +142,12 @@ func (s *Store) Begin(ctx context.Context) (*Batch, error) {
 
 // Replace inserta el Documento o sustituye el que tenía la misma Fuente y ruta.
 func (b *Batch) Replace(ctx context.Context, d model.Document) error {
-	_, err := b.tx.ExecContext(ctx, query("upsert_document"), d.Source, d.Path, d.Content, d.Hash)
+	fm, err := json.Marshal(d.Frontmatter)
+	if err != nil || d.Frontmatter == nil {
+		fm = []byte("{}")
+	}
+	_, err = b.tx.ExecContext(ctx, query("upsert_document"),
+		d.Source, d.Path, d.Content, d.Hash, d.Type, d.Title, d.SpecID, d.SpecSlug, string(fm))
 	return err
 }
 
@@ -157,14 +163,15 @@ func (b *Batch) Commit() error { return b.tx.Commit() }
 // Rollback descarta el lote; es seguro llamarlo tras Commit.
 func (b *Batch) Rollback() { _ = b.tx.Rollback() }
 
-// SearchText busca texto completo y devuelve los Documentos coincidentes,
-// los más relevantes primero. Una consulta vacía no devuelve nada.
-func (s *Store) SearchText(ctx context.Context, text string) ([]model.Hit, error) {
+// SearchText busca texto completo y devuelve los Documentos coincidentes que
+// cumplen los filtros, los más relevantes primero. Una consulta vacía no
+// devuelve nada.
+func (s *Store) SearchText(ctx context.Context, text string, f model.Filters) ([]model.Hit, error) {
 	q := matchExpr(text)
 	if q == "" {
 		return nil, nil
 	}
-	rows, err := s.db.QueryContext(ctx, query("search_text"), q)
+	rows, err := s.db.QueryContext(ctx, query("search_text"), q, f.Source, f.Type, f.SpecID)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +179,12 @@ func (s *Store) SearchText(ctx context.Context, text string) ([]model.Hit, error
 	var out []model.Hit
 	for rows.Next() {
 		var h model.Hit
-		if err := rows.Scan(&h.Source, &h.Path, &h.Score); err != nil {
+		var fm string
+		if err := rows.Scan(&h.Source, &h.Path, &h.Score, &h.Type, &h.Title, &h.SpecID, &h.SpecSlug, &fm); err != nil {
 			return nil, err
+		}
+		if err := json.Unmarshal([]byte(fm), &h.Frontmatter); err != nil || h.Frontmatter == nil {
+			h.Frontmatter = map[string]any{}
 		}
 		out = append(out, h)
 	}
