@@ -47,22 +47,23 @@ chat:                # iteración 2
 
 ## Estructura
 
-Ver `docs/adr/0001-arquitectura-modulos-profundos.md` (reglas de dependencia, acceso a SQL, política de tests).
+Ver `docs/adr/0001-arquitectura-modulos-profundos.md` (reglas de dependencia, acceso a SQL, política de tests) y `docs/adr/0002-orquestacion-en-indexer-y-retrieval.md` (la fachada como raíz de composición, orquestación en `indexer` y `retrieval`, idioma del código).
 
 ```
-library.go (raíz)              # fachada pública: Open, Index, Search, Doc, Tree, Specs, Status, Watch
-cmd/library/main.go            # CLI fina: flags + llamadas a la fachada
+library.go (raíz)              # fachada pública y raíz de composición: Open, Index, Search, Doc, Tree, Specs, Overview, Status, Watch
+cmd/library/main.go            # CLI fina: flags + llamadas a la fachada; monta internal/web
 internal/model/                # tipos de dominio puros (Document, Chunk, DocType, Filters); no depende de nadie
 internal/config/               # carga + validación yaml, defaults
 internal/source/               # walk + include/exclude + hash + watcher (fsnotify, debounce)
 internal/classify/             # PURO. reglas glob → tipo; extrae spec id/slug de specs/<id>-<slug>/
-internal/mdparse/              # PURO. goldmark: título, frontmatter, chunks por heading, enlaces
+internal/mdparse/              # PURO. título, frontmatter, chunks por heading, enlaces (ResolveLink)
 internal/store/                # ÚNICO con SQL. migrations/*.sql y queries/*.sql embebidos (go:embed)
-internal/embed/                # interfaz Embedder + ollama, openai, none
+internal/embedding/            # interfaz Embedder + ollama, openai, none
 internal/search/               # PURO. fusión RRF + agrupado por documento + snippet en tramos
 internal/tree/                 # PURO. árbol Fuente → Tipo → carpetas → documento
 internal/render/               # PURO. goldmark (GFM) → HTML, TOC, reescritura de enlaces .md; ids = anclas de mdparse
-internal/indexer/              # orquesta: source → classify → mdparse → store → cola de embeddings
+internal/indexer/              # orquesta la escritura: Indexer (source → classify → mdparse → store, serializado) y EmbedQueue
+internal/retrieval/            # orquesta la búsqueda híbrida: texto + vectores + fusión con search
 internal/web/                  # handlers, templates (layout + parciales), static embebido (htmx, highlight.js, mermaid)
 ```
 
@@ -117,11 +118,11 @@ Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos c
 
 ## Búsqueda semántica (ticket 08)
 
-- **Costura**: `embed.Embedder` (`Model()`, `Embed(ctx, textos)`), reexportada como `library.Embedder`; se inyecta con `library.Open(cfg, library.WithEmbedder(e))`. `provider: none` (por defecto) la desactiva. Los Proveedores reales (Ollama, OpenAI-compatible) son el ticket 09.
-- **Cola**: es el propio índice (Fragmentos sin vector del modelo actual). Un trabajador en segundo plano, que arranca con `Open` y se detiene con `Close`, la vacía por lotes (`batch_size`) tras cada `Index`. `Index` y `Search` no esperan; `WaitEmbeddings` espera (CLI y tests); `Status` expone embebidos, pendientes y el último error.
+- **Costura**: `embedding.Embedder` (`Model()`, `Embed(ctx, textos)`), reexportada como `library.Embedder`; se inyecta con `library.Open(cfg, library.WithEmbedder(e))`. `provider: none` (por defecto) la desactiva. Los Proveedores reales (Ollama, OpenAI-compatible) son el ticket 09.
+- **Cola**: es el propio índice (Fragmentos sin vector del modelo actual). Un trabajador en segundo plano, que arranca con `Open` y se detiene con `Close`, la vacía por lotes (`batch_size`) tras cada `Index`. `Index` y `Search` no esperan; `WaitEmbeddings` espera a una ronda completa (CLI y tests); `Status` expone embebidos, pendientes y el error de la última ronda.
 - **Texto embebido**: `título › ruta de encabezados`, línea en blanco, contenido (sin repetir el título si la ruta ya empieza por él).
 - **Búsqueda híbrida**: top 50 Fragmentos por FTS + top 50 por coseno (solo similitud > 0), fusionados con RRF (k=60) y agrupados por Documento. Si no hay Proveedor, vectores o el Proveedor falla o tarda más de 3 s, solo texto y sin error. Sin vectores calculados ni siquiera se llama al Proveedor.
 - **SQLite**: modo WAL y `busy_timeout` de 10 s en cada conexión; sin ellos, indexar, buscar y escribir embeddings a la vez da `database is locked` (hay un test que lo comprueba, y falla si se quitan). Efectos: junto al índice aparecen `index.db-wal` y `index.db-shm` mientras está abierto (ya cubiertos por el `.gitignore` de `.library/`), y WAL no funciona sobre unidades de red: el índice debe estar en un disco local.
 - **Vectores obsoletos**: guardar un vector comprueba que el Fragmento siga existiendo con el mismo contenido y ruta con los que se calculó. Si el Documento se reindexó mientras el Proveedor calculaba (el Fragmento nuevo puede reutilizar el id del viejo), el vector se descarta y el Fragmento sigue pendiente.
-- **Cola**: vive en `internal/indexer` (`EmbedQueue`) y depende de una interfaz mínima de `store`. Un Proveedor que entra en pánico no tumba el proceso: es un error de la ronda.
+- **Cola**: vive en `internal/indexer` (`EmbedQueue`) y declara las interfaces mínimas de índice y Proveedor que necesita. Un Proveedor que entra en pánico no tumba el proceso: es un error de la ronda.
 - **Límites conocidos**: un Documento modificado vuelve a embeber todos sus Fragmentos (no se reutilizan vectores por contenido); no hay reintento automático si el Proveedor falla (se reintenta en el siguiente `Index`); solo cuentan los Fragmentos con coseno > 0 y no hay umbral configurable, así que con semántica activa una consulta casi siempre devuelve algo; un Proveedor caído o lento retrasa cada búsqueda hasta 3 s (el tiempo máximo para embeber la consulta; no hay disyuntor); cada búsqueda lee todos los vectores del modelo (suficiente para ~10k Fragmentos).
