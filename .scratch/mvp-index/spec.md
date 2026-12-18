@@ -121,11 +121,11 @@ La semántica es opcional y no bloquea nada: sin proveedor, la búsqueda funcion
 
 - **TDD obligatorio** (red → green → refactor) por ticket.
 - **Buenos tests**: verifican comportamiento observable a través de interfaces públicas, no detalles internos (ni SQL, ni estructuras privadas, ni HTML exacto más allá de lo significativo). Deben sobrevivir a refactors internos.
-- **Costura 1 — fachada `library`**: tests de integración que crean una carpeta temporal con fixtures Markdown (copias de `testdata/`), un índice SQLite temporal, llaman a `Open/Index/Search/Doc/Tree/Specs/Status` y comprueban resultados. Cubren: include/exclude, clasificación, id de spec, títulos, Fragmentos y breadcrumbs, incremental (modificar/borrar/sin cambios), insensibilidad a tildes, filtros, backlinks, degradación sin embeddings, invalidación al cambiar modelo, watcher.
+- **Costura 1 — fachada `library`**: tests de integración que crean una carpeta temporal con fixtures Markdown (copias de `tests/testdata/`), un índice SQLite temporal, llaman a `Open/Index/Search/Doc/Tree/Specs/Status` y comprueban resultados. Cubren: include/exclude, clasificación, id de spec, títulos, Fragmentos y breadcrumbs, incremental (modificar/borrar/sin cambios), insensibilidad a tildes, filtros, backlinks, degradación sin embeddings, invalidación al cambiar modelo, watcher.
 - **Costura 2 — HTTP**: tests con `httptest` sobre el servidor completo construido con una `Library` real sobre fixtures. Comprueban códigos de estado, página completa vs parcial según `HX-Request`, presencia de resultados/anclas/TOC/backlinks, 404 en documentos inexistentes.
 - **Embedder falso determinista** inyectado por la interfaz `Embedder` (vectores derivados de palabras clave/sinónimos definidos en el test) para probar la búsqueda semántica y la fusión sin red. Los adaptadores `ollama`/`openai` se prueban contra un `httptest.Server` que simula la API.
 - **Configuración**: tests de carga/validación a través de `Open` o del cargador público con YAML en memoria.
-- **Prior art**: no hay código previo en el repo; estos tests fijan el patrón. Fixtures en `testdata/` con contenido ficticio que imita una estructura speckit típica (constitución, `specs/<id>-<slug>/`, skills, docs).
+- **Prior art**: no hay código previo en el repo; estos tests fijan el patrón. Fixtures en `tests/testdata/` con contenido ficticio que imita una estructura speckit típica (constitución, `specs/<id>-<slug>/`, skills, docs).
 - **Rendimiento** (< 10 s / < 1 s) se verifica manualmente contra un repositorio real con ~1.000 `.md`, no en la suite.
 
 ## Out of Scope

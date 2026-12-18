@@ -95,7 +95,7 @@ Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos c
 
 **Iteración 1 (MVP)** — en este orden, con tests en cada paso:
 1. Scaffold: `go mod init`, CLI, config + validación.
-2. Walk + classify + mdparse (tests con fixtures en `testdata/`).
+2. Walk + classify + mdparse (tests con fixtures en `tests/testdata/`).
 3. Store SQLite + indexado incremental por hash; comando `library index`.
 4. FTS search + comando `library search` (verificar contra AllInOne).
 5. Web: layout, árbol, visor de doc, búsqueda htmx.

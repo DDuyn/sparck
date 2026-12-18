@@ -14,4 +14,4 @@
 - [x] Búsqueda de texto completo insensible a mayúsculas y tildes ("configuracion" encuentra "configuración").
 - [x] `library search` imprime Fuente, ruta relativa y puntuación de cada resultado.
 - [x] Tests de integración (TDD) sobre la fachada `library` con fixtures temporales e índice SQLite temporal.
-- [x] Fixtures ficticios en `testdata/` con estructura speckit típica (constitución, `specs/<id>-<slug>/`, skills, docs), sin referencias a proyectos reales.
+- [x] Fixtures ficticios en `tests/testdata/` con estructura speckit típica (constitución, `specs/<id>-<slug>/`, skills, docs), sin referencias a proyectos reales.
