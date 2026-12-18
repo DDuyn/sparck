@@ -8,7 +8,7 @@ import (
 
 // Summarize resume la biblioteca: por cada Fuente, cuántos Documentos tiene en
 // total y por Tipo, y los recent Documentos con el archivo modificado más
-// recientemente. Salen todas las Fuentes de sourceOrder, aunque estén vacías,
+// recientemente (los de fecha desconocida no cuentan). Salen todas las Fuentes de sourceOrder, aunque estén vacías,
 // y después las que solo aparezcan en docs. Los Tipos van en el orden de
 // typeOrder y los que no estén en él, después y alfabéticamente.
 func Summarize(docs []model.Document, sourceOrder, typeOrder []string, recent int) model.Overview {
@@ -32,7 +32,8 @@ func Summarize(docs []model.Document, sourceOrder, typeOrder []string, recent in
 		ov.Sources = append(ov.Sources, sum)
 	}
 
-	latest := slices.Clone(docs)
+	// Los Documentos sin fecha conocida no pueden ser "recientes".
+	latest := slices.DeleteFunc(slices.Clone(docs), func(d model.Document) bool { return d.ModTime.IsZero() })
 	slices.SortFunc(latest, func(a, b model.Document) int {
 		if c := b.ModTime.Compare(a.ModTime); c != 0 {
 			return c

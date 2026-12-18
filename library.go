@@ -284,8 +284,8 @@ func (l *Library) Specs(ctx context.Context) ([]SpecGroup, error) {
 	return tree.Specs(docs, l.sourceNames(), l.classifier.Types()), nil
 }
 
-// recentDocs es el nº de Documentos recientes que incluye Overview.
-const recentDocs = 10
+// recentLimit es el nº de Documentos recientes que incluye Overview.
+const recentLimit = 10
 
 // Overview devuelve la vista general: por cada Fuente configurada, sus
 // Documentos por Tipo, y los últimos Documentos modificados.
@@ -294,7 +294,7 @@ func (l *Library) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	return tree.Summarize(docs, l.sourceNames(), l.classifier.Types(), recentDocs), nil
+	return tree.Summarize(docs, l.sourceNames(), l.classifier.Types(), recentLimit), nil
 }
 
 func (l *Library) sourceNames() []string {

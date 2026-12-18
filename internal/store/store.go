@@ -144,7 +144,9 @@ func (s *Store) List(ctx context.Context) ([]model.Document, error) {
 		if err := rows.Scan(&d.Source, &d.Path, &d.Type, &d.Title, &d.SpecID, &d.SpecSlug, &mtime); err != nil {
 			return nil, err
 		}
-		d.ModTime = time.Unix(mtime, 0)
+		if mtime != 0 { // 0 = fecha desconocida (fila anterior a la migración 0004)
+			d.ModTime = time.Unix(mtime, 0)
+		}
 		out = append(out, d)
 	}
 	return out, rows.Err()
@@ -219,7 +221,7 @@ func (b *Batch) Replace(ctx context.Context, d model.Document) error {
 	}
 	var id int64
 	err := b.tx.QueryRowContext(ctx, query("upsert_document"),
-		d.Source, d.Path, d.Content, d.Hash, d.Type, d.Title, d.SpecID, d.SpecSlug, string(fm), d.ModTime.Unix()).Scan(&id)
+		d.Source, d.Path, d.Content, d.Hash, d.Type, d.Title, d.SpecID, d.SpecSlug, string(fm), unixOrZero(d.ModTime)).Scan(&id)
 	if err != nil {
 		return err
 	}
@@ -299,4 +301,13 @@ func matchExpr(text string) string {
 		words[i] = `"` + strings.ReplaceAll(w, `"`, `""`) + `"`
 	}
 	return strings.Join(words, " ")
+}
+
+// unixOrZero convierte una fecha a segundos Unix; una fecha desconocida (el
+// valor cero de time.Time) se guarda como 0.
+func unixOrZero(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.Unix()
 }

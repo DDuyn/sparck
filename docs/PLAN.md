@@ -72,7 +72,7 @@ internal/web/                  # handlers, templates (layout + parciales), stati
 - `chunks(id, doc_id, ord, heading_path, anchor, content, token_estimate)`
 - `chunks_fts` (FTS5, content=chunks: heading_path, content; tokenizer `unicode61 remove_diacritics 2`)
 - `embeddings(chunk_id, model, dim, vector BLOB)` — si cambia `model`, se invalidan.
-- `links(from_doc, to_doc)` — enlaces relativos entre .md para backlinks.
+- `links(from_doc, to_path)`: enlaces relativos entre .md de una misma Fuente, para backlinks. Se guarda la **ruta** de destino y no su id: un enlace a un .md que todavía no está indexado cuenta en cuanto aparezca, sin depender del orden de indexado (migración 0004, junto con `documents.mtime`: fecha de modificación del archivo, para "recientes").
 
 Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos con solape pequeño. El texto embebido = `título doc › heading path\n\ncontenido`.
 
@@ -85,7 +85,7 @@ Chunking: dividir por H1–H3; si un chunk > ~800 tokens, partir por párrafos c
 
 ## UX / Frontend
 
-- Layout 3 zonas: sidebar (árbol por source → tipo → carpeta), contenido, panel derecho (TOC + backlinks).
+- Layout 3 zonas: sidebar (árbol por source → tipo → carpeta), contenido, panel derecho (TOC). Los backlinks van en un panel al final del contenido, visible también en pantallas estrechas donde el panel derecho se oculta. Además: `/specs` (specs por id con sus artefactos) y un inicio con Fuentes, contadores por Tipo y recientes (fachada: `Specs`, `Overview`).
 - Barra de búsqueda global con atajo `/` o `Ctrl+K`; resultados como lista con badges de tipo, breadcrumb y snippet.
 - Click en resultado → abre doc y hace scroll al anchor del chunk.
 - Páginas: `/` (inicio: fuentes, contadores por tipo, recientes), `/doc/{source}/{path}`, `/search?q=`, `/specs` (índice de specs por id).

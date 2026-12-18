@@ -105,7 +105,7 @@ La semántica es opcional y no bloquea nada: sin proveedor, la búsqueda funcion
   - `chunks(id, doc_id, ord, heading_path, anchor, content, token_estimate)`
   - `chunks_fts` (FTS5 externo sobre `heading_path`, `content`)
   - `embeddings(chunk_id, model, dim, vector BLOB float32)`
-  - `links(from_doc, to_doc)`
+  - `links(from_doc, to_path)` (se guarda la ruta de destino, no su id, para que un enlace a un documento aún no indexado cuente cuando aparezca)
   Migraciones versionadas al abrir.
 - **Indexado incremental** por hash del contenido; documentos sin cambios no se reparsean ni re-embeben. Borrados en disco eliminan documento, Fragmentos, vectores y enlaces.
 - **Clasificación**: lista ordenada de reglas glob sobre la ruta relativa; la primera que encaja gana. Defaults orientados a speckit (constitución, spec, plan, tasks, artefacto de spec, skill, doc). El id de spec se extrae de `specs/<id>-<slug>/`.
@@ -113,7 +113,7 @@ La semántica es opcional y no bloquea nada: sin proveedor, la búsqueda funcion
 - **Búsqueda**: FTS5 `bm25()` top 50 + coseno por fuerza bruta en Go sobre vectores del modelo activo top 50, fusionados con RRF (k=60); agrupado por Documento. Si el embedder falla o no hay vectores, degrada a solo FTS sin error.
 - **Cola de embeddings** asíncrona en lotes (`batch_size`), sin bloquear `Index` ni `Search`; vectores de un modelo distinto al configurado se invalidan.
 - **Watcher** con fsnotify y debounce, que dispara indexado incremental sólo en `serve`.
-- **Web**: `html/template` + htmx, assets embebidos. Layout de 3 zonas (árbol, contenido, TOC+backlinks). Cada handler devuelve página completa o parcial según la cabecera `HX-Request`; navegación con `hx-push-url` para URLs deep-linkables. Rutas: `/`, `/doc/{source}/{path}`, `/search?q=&source=&type=&spec=`, `/specs`, `/status` (parcial con polling). CSS propio con variables y modo claro/oscuro; mermaid y resaltado en cliente.
+- **Web**: `html/template` + htmx, assets embebidos. Layout de 3 zonas (árbol, contenido, TOC); los backlinks van al final del contenido. Cada handler devuelve página completa o parcial según la cabecera `HX-Request`; navegación con `hx-push-url` para URLs deep-linkables. Rutas: `/`, `/doc/{source}/{path}`, `/search?q=&source=&type=&spec=`, `/specs`, `/status` (parcial con polling). CSS propio con variables y modo claro/oscuro; mermaid y resaltado en cliente.
 - **Renderizado Markdown** con goldmark (GFM, frontmatter, ids automáticos en encabezados); enlaces relativos entre `.md` reescritos a rutas `/doc/...`.
 - **Configuración** YAML con defaults y validación al arrancar; secretos solo vía variable de entorno.
 
