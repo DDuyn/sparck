@@ -109,7 +109,8 @@ La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el 
 
 ```sh
 sparck                              # igual que `sparck serve`
-sparck serve                        # indexa, vigila los cambios y sirve http://127.0.0.1:7777
+sparck serve -no-open               # igual, sin abrir el navegador
+sparck serve                        # abre el navegador, indexa, vigila los cambios y sirve http://127.0.0.1:7777
 sparck index                        # indexa desde la terminal (y espera a los embeddings)
 sparck search "facturación"         # busca desde la terminal
 sparck search -type spec -source sparck -spec 001 "login"

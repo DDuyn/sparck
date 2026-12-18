@@ -22,12 +22,13 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 
 | Comando | Efecto | Salida |
 |---------|--------|--------|
-| `sparck [-config sparck.yaml] [serve]` | Sin subcomando equivale a `serve`. Indexa, vigila las Fuentes y sirve la web en `server.addr` hasta Ctrl+C. | Informe de indexado y la URL. |
+| `sparck [-config sparck.yaml] [serve [-no-open]]` | Sin subcomando equivale a `serve`. Indexa, vigila las Fuentes y sirve la web en `server.addr` hasta Ctrl+C. | Informe de indexado y la URL. |
 | `sparck index` | Indexa y espera a los embeddings pendientes, si hay Proveedor. | `añadidos N, modificados N, borrados N, sin cambios N`; avisos por stderr. |
 | `sparck search [-source F] [-type T] [-spec ID] <consulta>` | Busca en el índice. | Una línea por resultado: puntuación, `[Tipo] Título (Fuente:ruta#ancla)`, breadcrumb y snippet con las coincidencias entre corchetes. |
 
 - Código de salida: `0` si va bien, `1` si hay un error (configuración, índice, búsqueda), `2` si el uso es incorrecto (comando desconocido, falta la consulta).
 - La configuración se busca en este orden: `-config ruta`; `sparck.yaml` en la carpeta actual; `sparck.yaml` en la carpeta de usuario (`os.UserConfigDir()/sparck`: `~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows). Si no existe ninguno, se usan los valores por defecto con cero Fuentes y el índice va a la carpeta de usuario.
+- `serve` abre el navegador en la dirección del servidor, salvo con `-no-open`; si no puede abrirlo, avisa y sigue. Si `server.addr` ya está ocupada por otra instancia de Sparck (responde a `/status` con la cabecera `X-Sparck`), abre el navegador en ella, lo dice y termina con `0`; si la ocupa otro programa, termina con `1` y sugiere cambiar `server.addr`.
 - Sin Fuentes configuradas, `sparck index` y `sparck search` terminan con `1` y un mensaje que remite a `sparck serve`; `serve` arranca igualmente.
 - Si el Proveedor falla, `sparck index` lo avisa pero termina con `0`: el índice de texto ya está listo.
 
