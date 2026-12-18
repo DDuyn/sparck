@@ -23,3 +23,11 @@ func TestHomeWithoutSourcesShowsAProvisionalNotice(t *testing.T) {
 	mustContain(t, rec.Body.String(), "no hay carpetas configuradas")
 	mustNotContain(t, rec.Body.String(), "sparck index")
 }
+
+func TestStatusIdentifiesTheServerAsSparck(t *testing.T) {
+	rec := serve(t, openBasic(t))("GET", "/status")
+
+	if rec.Header().Get("X-Sparck") == "" {
+		t.Error("/status should carry X-Sparck so a second instance can recognise it")
+	}
+}

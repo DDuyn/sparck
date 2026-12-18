@@ -10,7 +10,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
+	"runtime"
 	"strings"
 	"time"
 
@@ -20,7 +22,7 @@ import (
 
 func main() {
 	e := &env{Stdout: os.Stdout, Stderr: os.Stderr}
-	e.Serve = e.serve
+	e.Open = openBrowser
 	os.Exit(e.run(os.Args[1:]))
 }
 
@@ -30,8 +32,13 @@ type env struct {
 	UserDir string // carpeta de usuario de Sparck; vacío = os.UserConfigDir()/sparck
 	Stdout  io.Writer
 	Stderr  io.Writer
-	// Serve indexa y sirve la web en addr hasta que se cancela ctx.
+	// Serve indexa y sirve la web en addr hasta que se cancela ctx; nil = el real.
 	Serve func(ctx context.Context, lib *library.Library, addr string) error
+	// Open abre url en el navegador; se sustituye en los tests.
+	Open func(url string) error
+	// Ctx termina el servidor al cancelarse; nil = solo Ctrl+C.
+	Ctx    context.Context
+	NoOpen bool // serve -no-open
 }
 
 const noSourcesMsg = "no hay carpetas configuradas; ejecuta `sparck serve` para configurarlas desde el navegador"
@@ -41,7 +48,7 @@ const usage = `uso: sparck [-config sparck.yaml] [comando] [argumentos]
 sin comando equivale a serve.
 
 comandos:
-  serve                          indexa y sirve la biblioteca en el navegador
+  serve [-no-open]               indexa y sirve la biblioteca en el navegador
   index                          indexa las Fuentes configuradas
   search [filtros] <consulta>    busca texto en el índice
 
@@ -68,6 +75,14 @@ func (e *env) run(args []string) int {
 	if cmd != "index" && cmd != "search" && cmd != "serve" {
 		fmt.Fprintf(stderr, "comando desconocido %q\n\n%s", cmd, usage)
 		return 2
+	}
+	if cmd == "serve" {
+		sf := flag.NewFlagSet("serve", flag.ContinueOnError)
+		sf.SetOutput(stderr)
+		sf.BoolVar(&e.NoOpen, "no-open", false, "no abrir el navegador al arrancar")
+		if err := sf.Parse(rest); err != nil {
+			return 2
+		}
 	}
 	var query string
 	var filters []library.Filter
@@ -111,11 +126,18 @@ func (e *env) run(args []string) int {
 		return 1
 	}
 	defer lib.Close()
-	ctx := context.Background()
+	ctx := e.Ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
 
 	switch cmd {
 	case "serve":
-		if err := e.Serve(ctx, lib, cfg.Server.Addr); err != nil {
+		serve := e.Serve
+		if serve == nil {
+			serve = e.serve
+		}
+		if err := serve(ctx, lib, cfg.Server.Addr); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return 1
 		}
@@ -199,6 +221,19 @@ func (e *env) serve(ctx context.Context, lib *library.Library, addr string) erro
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 
+	// Escuchar antes de indexar: si la dirección está ocupada, falla ya.
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		url := browserURL(addr)
+		if isSparck(url) {
+			fmt.Fprintf(stdout, "Sparck ya está en marcha en %s\n", url)
+			e.openBrowser(url)
+			return nil
+		}
+		return fmt.Errorf("la dirección %s está ocupada por otro programa; cambia server.addr en sparck.yaml: %w", addr, err)
+	}
+	defer ln.Close()
+
 	rep, err := lib.Index(ctx)
 	if err != nil {
 		return err
@@ -215,15 +250,14 @@ func (e *env) serve(ctx context.Context, lib *library.Library, addr string) erro
 	if err != nil {
 		return err
 	}
-	// Escuchar antes de anunciar la URL: si el puerto está ocupado, falla aquí.
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
-	fmt.Fprintf(stdout, "escuchando en http://%s (Ctrl+C para salir)\n", ln.Addr())
+	url := browserURL(ln.Addr().String())
+	fmt.Fprintf(stdout, "escuchando en %s (Ctrl+C para salir)\n", url)
+	if !e.NoOpen {
+		e.openBrowser(url)
+	}
 
 	select {
 	case err := <-errc:
@@ -235,5 +269,57 @@ func (e *env) serve(ctx context.Context, lib *library.Library, addr string) erro
 	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	return nil
+}
+
+// openBrowser abre url; si falla, solo avisa.
+func (e *env) openBrowser(url string) {
+	if e.Open == nil {
+		return
+	}
+	if err := e.Open(url); err != nil {
+		fmt.Fprintf(e.Stderr, "aviso: no se pudo abrir el navegador (%v); abre %s a mano\n", err, url)
+	}
+}
+
+// browserURL convierte una dirección de escucha en una URL que el navegador
+// pueda abrir.
+func browserURL(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "http://" + addr
+	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port)
+}
+
+// isSparck dice si hay otra instancia de Sparck respondiendo en url.
+func isSparck(url string) bool {
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get(url + "/status")
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	return resp.Header.Get("X-Sparck") != ""
+}
+
+// openBrowser abre url con el navegador predeterminado del sistema.
+func openBrowser(url string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", url)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait() // recoge el proceso; no importa su resultado
 	return nil
 }
