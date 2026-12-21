@@ -5,6 +5,7 @@ package folderpicker
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"os/exec"
 	"runtime"
@@ -27,7 +28,7 @@ func New() *Picker { return newPicker(runtime.GOOS, execRun) }
 func newPicker(goos string, run runFunc) *Picker { return &Picker{goos: goos, run: run} }
 
 // Available dice si el sistema tiene selector de carpetas.
-func (p *Picker) Available() bool { return p.goos == "darwin" }
+func (p *Picker) Available() bool { return p.goos == "darwin" || p.goos == "windows" }
 
 // Pick abre el diálogo en initial y devuelve la carpeta elegida. Si la persona
 // cancela devuelve picked=false sin error; un fallo del diálogo es un error.
@@ -35,6 +36,9 @@ func (p *Picker) Available() bool { return p.goos == "darwin" }
 func (p *Picker) Pick(ctx context.Context, initial string) (path string, picked bool, err error) {
 	if !p.Available() {
 		return "", false, errors.New("folderpicker: no folder picker on " + p.goos)
+	}
+	if p.goos == "windows" {
+		return p.pickWindows(ctx, initial)
 	}
 	stdout, stderr, err := p.run(ctx, "osascript",
 		"-e", "on run argv",
@@ -66,4 +70,29 @@ func execRun(ctx context.Context, name string, args ...string) (string, string, 
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
 	return out.String(), errb.String(), err
+}
+
+// windowsScript abre FolderBrowserDialog. La carpeta inicial viaja en base64
+// dentro de la línea de comandos y se decodifica en PowerShell, así ninguna
+// comilla ni carácter especial del nombre puede alterar el script. Si la
+// persona cancela, no imprime nada.
+const windowsScript = `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ` +
+	`Add-Type -AssemblyName System.Windows.Forms; ` +
+	`$d = New-Object System.Windows.Forms.FolderBrowserDialog; ` +
+	`$d.SelectedPath = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s')); ` +
+	`if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }`
+
+func (p *Picker) pickWindows(ctx context.Context, initial string) (string, bool, error) {
+	encoded := base64.StdEncoding.EncodeToString([]byte(initial))
+	stdout, stderr, err := p.run(ctx, "powershell.exe",
+		"-NoProfile", "-NonInteractive", "-STA",
+		"-Command", strings.Replace(windowsScript, "%s", encoded, 1))
+	if err != nil {
+		return "", false, errors.New("folderpicker: powershell: " + strings.TrimSpace(stderr) + ": " + err.Error())
+	}
+	path := strings.TrimRight(stdout, "\r\n")
+	if path == "" {
+		return "", false, nil // cancelled
+	}
+	return path, true, nil
 }

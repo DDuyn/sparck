@@ -75,7 +75,10 @@ func TestAvailableDependsOnTheSystem(t *testing.T) {
 	if !newPicker("darwin", run).Available() {
 		t.Error("darwin: want available")
 	}
-	for _, goos := range []string{"linux", "windows", "plan9"} {
+	if !newPicker("windows", run).Available() {
+		t.Error("windows: want always available")
+	}
+	for _, goos := range []string{"linux", "plan9"} {
 		if newPicker(goos, run).Available() {
 			t.Errorf("%s: not supported yet, want unavailable", goos)
 		}
@@ -87,5 +90,52 @@ func TestUnavailablePickerRefusesToPick(t *testing.T) {
 	_, picked, err := newPicker("linux", f.run).Pick(t.Context(), "/")
 	if picked || err == nil || f.name != "" {
 		t.Errorf("got picked=%v err=%v ran=%q; want an error and no command", picked, err, f.name)
+	}
+}
+
+func TestWindowsPickLaunchesPowerShellInSTAAndReadsThePath(t *testing.T) {
+	cases := []struct {
+		name      string
+		run       fakeRun
+		wantPath  string
+		wantPick  bool
+		wantError bool
+	}{
+		{"plain path", fakeRun{stdout: "C:\\Users\\me\\docs\r\n"}, "C:\\Users\\me\\docs", true, false},
+		{"unc path", fakeRun{stdout: "\\\\server\\share\r\n"}, "\\\\server\\share", true, false},
+		{"drive root", fakeRun{stdout: "C:\\\r\n"}, "C:\\", true, false},
+		{"cancel prints nothing", fakeRun{}, "", false, false},
+		{"cancel prints a blank line", fakeRun{stdout: "\r\n"}, "", false, false},
+		{"failure", fakeRun{stderr: "boom", err: errors.New("exit status 1")}, "", false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := c.run
+			p := newPicker("windows", f.run)
+			path, picked, err := p.Pick(t.Context(), `C:\start`)
+			if path != c.wantPath || picked != c.wantPick || (err != nil) != c.wantError {
+				t.Errorf("got (%q, %v, %v), want (%q, %v, error=%v)", path, picked, err, c.wantPath, c.wantPick, c.wantError)
+			}
+		})
+	}
+}
+
+func TestWindowsPickCommandUsesSTAAndKeepsTheInitialFolderOutOfTheScript(t *testing.T) {
+	f := &fakeRun{stdout: "C:\\x\r\n"}
+	initial := `C:\it's "quoted" ‘smart’ $(calc)`
+	if _, _, err := newPicker("windows", f.run).Pick(t.Context(), initial); err != nil {
+		t.Fatal(err)
+	}
+	if f.name != "powershell.exe" {
+		t.Errorf("command %q, want powershell.exe", f.name)
+	}
+	all := strings.Join(f.args, " ")
+	for _, want := range []string{"-STA", "-NoProfile", "FolderBrowserDialog"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("arguments lack %q: %q", want, all)
+		}
+	}
+	if strings.Contains(all, initial) || strings.Contains(all, "calc") {
+		t.Errorf("initial folder interpolated into the command: %q", all)
 	}
 }
