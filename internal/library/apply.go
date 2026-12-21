@@ -52,6 +52,10 @@ func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
 	return nil
 }
 
+// ErrConfigNotSaved indica que Apply aplicó la configuración pero no pudo
+// escribirla: Sparck la usa hasta reiniciar y el archivo sigue con la anterior.
+var ErrConfigNotSaved = errors.New("config: applied but not saved")
+
 // ApplyOptions son los efectos secundarios de Apply, que solo se ejecutan si la
 // configuración es válida y se ha aplicado.
 type ApplyOptions struct {
@@ -83,7 +87,7 @@ func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (Ind
 	}
 	if opts.ConfigPath != "" {
 		if err := SaveConfig(opts.ConfigPath, cfg); err != nil {
-			return rep, errors.Join(errors.New("config: applied but not saved"), err)
+			return rep, errors.Join(ErrConfigNotSaved, err)
 		}
 	}
 	return rep, nil

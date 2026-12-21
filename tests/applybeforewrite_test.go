@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/dduyn/sparck/internal/library"
@@ -40,4 +41,19 @@ func TestApplyFailingLeavesTheConfigFileUntouched(t *testing.T) {
 	if _, statErr := os.Stat(e.cfgPath); !os.IsNotExist(statErr) {
 		t.Errorf("the YAML must not be written, stat err = %v", statErr)
 	}
+}
+
+func TestAppliedButUnwritableConfigSaysSoInsteadOfAGeneric500(t *testing.T) {
+	api := ollamaAPI(t)
+	e := newSettingsEnv(t)
+	// The config folder is a file: the YAML cannot be written.
+	if err := os.WriteFile(filepath.Dir(e.cfgPath), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic-embed-text"}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422: %s", rec.Code, rec.Body.String())
+	}
+	mustContain(t, rec.Body.String(), "se ha aplicado, pero no se pudo guardar")
+	mustNotContain(t, rec.Body.String(), "no se ha guardado nada")
 }
