@@ -8,6 +8,7 @@ import (
 
 	"github.com/dduyn/sparck/internal/classify"
 	"github.com/dduyn/sparck/internal/config"
+	"github.com/dduyn/sparck/internal/embedding"
 )
 
 // watchDebounce es lo que se espera sin nuevos cambios antes de reindexar, para
@@ -20,9 +21,7 @@ const watchDebounce = 300 * time.Millisecond
 type Settings struct {
 	Sources    []config.SourceConfig
 	Classifier classify.Classifier
-	Embeddings config.EmbeddingsConfig
-	Embedder   Embedder // nil: sin Proveedor
-	Injected   bool     // el Proveedor lo inyecta quien abre la biblioteca, no sale de Embeddings
+	Provider   Provider
 	// Applied se llama, con el cambio ya confirmado y bajo el bloqueo del
 	// indexado, para que el llamador actualice lo suyo.
 	Applied func()
@@ -34,14 +33,9 @@ type Settings struct {
 type Engine struct {
 	indexer    *Indexer
 	embeddings *Embeddings
-	onProvider func(Embedder) // avisa a quien embebe las consultas
 
-	mu         sync.Mutex // protege el resto de estado de aplicación
-	sources    []config.SourceConfig
-	embCfg     config.EmbeddingsConfig
-	injected   bool
-	credGen    int // se incrementa al guardar un secreto
-	appliedGen int // credGen con el que se construyó el Proveedor vigente
+	mu      sync.Mutex // protege las Fuentes aplicadas
+	sources []config.SourceConfig
 
 	watchMu    sync.Mutex
 	watchers   []*watcher
@@ -49,17 +43,13 @@ type Engine struct {
 }
 
 // NewEngine crea el Engine con la configuración s ya en uso (sin tocar el
-// índice). onProvider, si no es nil, recibe el Proveedor vigente cada vez que
-// cambia (el inicial lo trae s). Si el Proveedor no arranca devuelve el error.
+// índice). Si el Proveedor no arranca devuelve el error.
 func NewEngine(ctx context.Context, st interface {
 	DocumentStore
 	EmbeddingStore
-}, s Settings, onProvider func(Embedder)) (*Engine, error) {
-	e := &Engine{
-		embeddings: NewEmbeddings(st), onProvider: onProvider,
-		sources: s.Sources, embCfg: s.Embeddings, injected: s.Injected,
-	}
-	if err := e.embeddings.Use(ctx, s.Embedder, s.Embeddings.BatchSize); err != nil {
+}, s Settings) (*Engine, error) {
+	e := &Engine{embeddings: NewEmbeddings(st), sources: s.Sources}
+	if err := e.embeddings.Use(ctx, s.Provider); err != nil {
 		return nil, err
 	}
 	// Los Documentos nuevos o modificados tienen Fragmentos sin vector.
@@ -81,17 +71,17 @@ func (e *Engine) Progress(ctx context.Context) (Progress, bool, error) {
 // Wait espera a una ronda de embeddings (ver Embeddings.Wait).
 func (e *Engine) Wait(ctx context.Context) error { return e.embeddings.Wait(ctx) }
 
-// CredentialSaved anota que se guardó un secreto: el siguiente Reconfigure
-// reconstruye el Proveedor aunque su configuración no haya cambiado.
-func (e *Engine) CredentialSaved() {
-	e.mu.Lock()
-	e.credGen++
-	e.mu.Unlock()
-}
+// Embedder devuelve el Proveedor vigente para embeber consultas (ver
+// Embeddings.Embedder).
+func (e *Engine) Embedder() Embedder { return e.embeddings.Embedder() }
+
+// Resolved devuelve los ajustes del Proveedor vigente (ver Embeddings.Resolved).
+func (e *Engine) Resolved() (embedding.Settings, bool) { return e.embeddings.Resolved() }
 
 // Reconfigure aplica s sin reiniciar: cambia las Fuentes y las reglas de
 // Clasificación y reindexa; el Proveedor se cambia solo si cambió su
-// configuración, se inyecta uno o se guardó un secreto desde la última vez; y
+// configuración resuelta (Adaptador, endpoint, modelo y clave efectiva) o se
+// inyecta uno; y
 // los vigilantes activos pasan a seguir las Fuentes nuevas. Si el indexado
 // falla no cambia nada. Si la configuración ya se aplicó pero falló el
 // Proveedor o la vigilancia, devuelve el informe y ese error.
@@ -99,18 +89,12 @@ func (e *Engine) Reconfigure(ctx context.Context, s Settings) (Report, error) {
 	var embedErr error
 	rep, err := e.indexer.Reconfigure(ctx, s.Sources, s.Classifier, func() {
 		e.mu.Lock()
-		changed := s.Injected || e.injected || e.embCfg != s.Embeddings || e.appliedGen != e.credGen
-		e.sources, e.embCfg, e.injected, e.appliedGen = s.Sources, s.Embeddings, s.Injected, e.credGen
+		e.sources = s.Sources
 		e.mu.Unlock()
 		if s.Applied != nil {
 			s.Applied()
 		}
-		if changed {
-			if e.onProvider != nil {
-				e.onProvider(s.Embedder)
-			}
-			embedErr = e.embeddings.Use(ctx, s.Embedder, s.Embeddings.BatchSize)
-		}
+		embedErr = e.embeddings.Use(ctx, s.Provider)
 	})
 	if err != nil {
 		return Report{}, err

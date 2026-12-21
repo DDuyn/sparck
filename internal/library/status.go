@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/dduyn/sparck/internal/embedding"
 )
 
 // Status es el estado del índice.
@@ -44,6 +46,7 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 	if last.Err != nil {
 		st.LastIndex.Error = last.Err.Error()
 	}
+	resolved, _ := l.engine.Resolved()
 	p, enabled, err := l.engine.Progress(ctx)
 	if err != nil {
 		return Status{}, err
@@ -52,7 +55,7 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 		return st, nil
 	}
 	st.Embeddings = EmbeddingsStatus{Enabled: true, Model: p.Model, Embedded: p.Embedded, Pending: p.Pending,
-		Provider: ProviderOf(l.Config().Embeddings).ID}
+		Provider: providerID(resolved)}
 	if p.Err != nil {
 		st.Embeddings.Cause = ClassifyError(p.Err)
 	}
@@ -69,4 +72,11 @@ func (l *Library) WaitEmbeddings(ctx context.Context) error {
 		return fmt.Errorf("embeddings: %w", err)
 	}
 	return nil
+}
+
+// providerID es el identificador del catálogo del Proveedor vigente, deducido de
+// sus ajustes resueltos y no de la configuración, que puede ir por delante.
+func providerID(s embedding.Settings) string {
+	p, _ := embedding.ProviderOf(s.Adapter, s.Endpoint)
+	return p.ID
 }

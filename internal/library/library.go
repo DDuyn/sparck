@@ -154,7 +154,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	}
 	o := collect(opts)
 	credsPath := credentialsPath(o)
-	embedder, err := newEmbedder(cfg, o, credsPath)
+	provider, err := newProvider(cfg, o, credsPath)
 	if err != nil {
 		return nil, err
 	}
@@ -166,14 +166,14 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	searcher := retrieval.New(st, embedder)
 	eng, err := indexer.NewEngine(context.Background(), engineStore{st}, indexer.Settings{
-		Sources: cfg.Sources, Classifier: cls, Embeddings: cfg.Embeddings, Embedder: embedder, Injected: o.embedder != nil,
-	}, func(e indexer.Embedder) { searcher.SetEmbedder(e) })
+		Sources: cfg.Sources, Classifier: cls, Provider: provider,
+	})
 	if err != nil {
 		st.Close()
 		return nil, err
 	}
+	searcher := retrieval.New(st, func() retrieval.Embedder { return eng.Embedder() })
 	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, searcher: searcher, engine: eng}, nil
 }
 
@@ -301,17 +301,22 @@ func (s engineStore) Begin(ctx context.Context) (indexer.Batch, error) {
 	return b, nil
 }
 
-// newEmbedder devuelve el Proveedor que pide la configuración, o el que se
-// inyecte con WithEmbedder; nil si la semántica está desactivada.
-func newEmbedder(cfg Config, o options, credsPath string) (Embedder, error) {
+// newProvider devuelve el Proveedor que pide la configuración, con sus ajustes
+// resueltos, o el que se inyecte con WithEmbedder; sin Embedder si la semántica
+// está desactivada.
+func newProvider(cfg Config, o options, credsPath string) (indexer.Provider, error) {
 	if o.embedder != nil {
-		return o.embedder, nil
+		return indexer.Provider{Embedder: o.embedder, BatchSize: cfg.Embeddings.BatchSize, Injected: true}, nil
 	}
 	s, err := resolveEmbeddings("", cfg.Embeddings, "", credsPath)
 	if err != nil {
-		return nil, err
+		return indexer.Provider{}, err
 	}
-	return embedding.New(s)
+	e, err := embedding.New(s)
+	if err != nil {
+		return indexer.Provider{}, err
+	}
+	return indexer.Provider{Embedder: e, Resolved: s, BatchSize: cfg.Embeddings.BatchSize}, nil
 }
 
 // newClassifier construye el clasificador de las reglas de cfg.
@@ -326,8 +331,10 @@ func newClassifier(cfg Config) (classify.Classifier, error) {
 // Reconfigure valida cfg y, si es válida, la aplica sin reiniciar: cambia las
 // Fuentes y las reglas de Clasificación y reindexa, de modo que los Documentos
 // de las Fuentes nuevas aparecen y los de las quitadas desaparecen del índice.
-// El Proveedor sale de cfg (o de WithEmbedder) y se cambia solo si cambió la
-// configuración de embeddings o se inyecta uno: la cola anterior se detiene, los
+// El Proveedor sale de cfg (o de WithEmbedder) y se cambia solo si cambiaron sus
+// ajustes resueltos (Adaptador, endpoint, modelo y clave efectiva) o se inyecta
+// uno; la búsqueda y la cola pasan al nuevo a la vez, y si el cambio falla siguen
+// ambas con el anterior: la cola anterior se detiene, los
 // vectores de otro modelo se invalidan y los nuevos se calculan en segundo
 // plano, mientras la búsqueda por texto sigue funcionando. Si cfg no es válida
 // devuelve el error y no cambia nada. Se serializa con los indexados en curso,
@@ -344,12 +351,12 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 		return IndexReport{}, err
 	}
 	o := collect(opts)
-	embedder, err := newEmbedder(cfg, o, l.credsPath)
+	provider, err := newProvider(cfg, o, l.credsPath)
 	if err != nil {
 		return IndexReport{}, err
 	}
 	return l.engine.Reconfigure(ctx, indexer.Settings{
-		Sources: cfg.Sources, Classifier: cls, Embeddings: cfg.Embeddings, Embedder: embedder, Injected: o.embedder != nil,
+		Sources: cfg.Sources, Classifier: cls, Provider: provider,
 		Applied: func() {
 			l.mu.Lock()
 			l.cfg, l.classifier = cfg, cls

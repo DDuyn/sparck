@@ -124,8 +124,8 @@ func (l *Library) EmbeddingsKey(c EmbeddingsConfig, typed string) KeyState {
 }
 
 // SaveCredential guarda la clave name en credentials.json (permisos 0600,
-// escritura atómica). El YAML la referencia por nombre con api_key_ref. Se
-// aplica al Proveedor en el siguiente Reconfigure.
+// escritura atómica). El YAML la referencia por nombre con api_key_ref. El
+// Proveedor la usa en el siguiente Reconfigure: la clave efectiva cambió.
 func (l *Library) SaveCredential(name, value string) error {
 	if name == "" || value == "" {
 		return fmt.Errorf("credentials: name and value are required")
@@ -133,11 +133,7 @@ func (l *Library) SaveCredential(name, value string) error {
 	if l.credsPath == "" {
 		return fmt.Errorf("credentials: no user config directory available")
 	}
-	if err := config.SaveCredential(l.credsPath, name, value); err != nil {
-		return err
-	}
-	l.engine.CredentialSaved()
-	return nil
+	return config.SaveCredential(l.credsPath, name, value)
 }
 
 // CredentialHint devuelve los últimos caracteres de la clave guardada con ese

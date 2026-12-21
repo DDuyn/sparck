@@ -7,7 +7,6 @@ package retrieval
 import (
 	"context"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/dduyn/sparck/internal/model"
@@ -38,23 +37,14 @@ type Embedder interface {
 
 // Searcher busca en el índice.
 type Searcher struct {
-	store Store
-
-	mu       sync.RWMutex
-	embedder Embedder // nil: solo texto
+	store    Store
+	embedder func() Embedder // el Proveedor vigente, que decide su dueño; nil o un resultado nil: solo texto
 }
 
-// New crea un Searcher. Con embedder nil la búsqueda es solo de texto.
-func New(st Store, e Embedder) *Searcher {
-	return &Searcher{store: st, embedder: e}
-}
-
-// SetEmbedder cambia el Proveedor con el que se embeben las consultas (nil:
-// solo texto). Las búsquedas en curso terminan con el anterior.
-func (s *Searcher) SetEmbedder(e Embedder) {
-	s.mu.Lock()
-	s.embedder = e
-	s.mu.Unlock()
+// New crea un Searcher. embedder devuelve el Proveedor vigente en cada
+// búsqueda; con nil, o si devuelve nil, la búsqueda es solo de texto.
+func New(st Store, embedder func() Embedder) *Searcher {
+	return &Searcher{store: st, embedder: embedder}
 }
 
 // Search devuelve, del más relevante al menos, los Documentos que cumplen los
@@ -70,9 +60,10 @@ func (s *Searcher) Search(ctx context.Context, query string, f model.Filters) ([
 	if err != nil {
 		return nil, err
 	}
-	s.mu.RLock()
-	embedder := s.embedder
-	s.mu.RUnlock()
+	var embedder Embedder
+	if s.embedder != nil {
+		embedder = s.embedder()
+	}
 	if embedder == nil || strings.TrimSpace(query) == "" {
 		return search.GroupByDocument(text), nil
 	}
