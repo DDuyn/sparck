@@ -1,6 +1,9 @@
 package embedding
 
 import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -35,26 +38,27 @@ func Classify(err error) Cause {
 }
 
 // Provider es una entrada del catálogo: las reglas de un Proveedor que el
-// formulario de Ajustes, Open, Reconfigure y Apply comparten.
+// formulario de Ajustes, Open, Reconfigure y Apply comparten. Se leen de
+// providers.json.
 type Provider struct {
-	ID              string // "none", "openai", "ollama", "other"…: el valor del campo provider del formulario
-	Adapter         string // protocolo con el que se habla con él ("none", "ollama" u "openai")
-	DefaultEndpoint string // endpoint por defecto; vacío si no tiene
+	ID              string `json:"id"`               // "none", "openai", "ollama", "other"…: el valor del campo provider del formulario
+	Adapter         string `json:"adapter"`          // protocolo con el que se habla con él ("none", "ollama" u "openai")
+	DefaultEndpoint string `json:"default_endpoint"` // endpoint por defecto; vacío si no tiene
 	// Fallback hace que el Proveedor recoja los endpoints de su Adaptador que
 	// ningún otro Proveedor reclama (Ollama en otra máquina, un servidor
 	// compatible con OpenAI cualquiera).
-	Fallback         bool
-	AsksEndpoint     bool // el formulario pide el endpoint
-	EndpointRequired bool // sin endpoint no se puede abrir
-	AsksKey          bool // el formulario pide la clave
-	KeyRequired      bool // sin clave no se puede abrir
-	CanList          bool // sabe listar sus modelos
-	Credential       string
-	DefaultModel     string
-	Suggestions      []string
+	Fallback         bool     `json:"fallback"`
+	AsksEndpoint     bool     `json:"asks_endpoint"`     // el formulario pide el endpoint
+	EndpointRequired bool     `json:"endpoint_required"` // sin endpoint no se puede abrir
+	AsksKey          bool     `json:"asks_key"`          // el formulario pide la clave
+	KeyRequired      bool     `json:"key_required"`      // sin clave no se puede abrir
+	CanList          bool     `json:"can_list"`          // sabe listar sus modelos
+	Credential       string   `json:"credential"`
+	DefaultModel     string   `json:"default_model"`
+	Suggestions      []string `json:"suggestions"`
 	// Help es la ayuda accionable de cada causa de fallo, en castellano. {model}
 	// se sustituye por el modelo configurado.
-	Help map[Cause]string
+	Help map[Cause]string `json:"help"`
 }
 
 // HelpFor devuelve la ayuda de este Proveedor para cause, con model puesto; vacía
@@ -63,35 +67,53 @@ func (p Provider) HelpFor(cause Cause, model string) string {
 	return strings.ReplaceAll(p.Help[cause], "{model}", model)
 }
 
-// Catalog es la única fuente de las reglas de los Proveedores. Añadir uno es
-// añadir una entrada (más un Adaptador, si hace falta uno nuevo, y su fila de
-// presentación en la web).
-var Catalog = []Provider{
-	{ID: "none", Adapter: "none"},
-	{ID: "openai", Adapter: "openai", DefaultEndpoint: OpenAIEndpoint, AsksKey: true, KeyRequired: true, CanList: true,
-		Credential: "openai", DefaultModel: "text-embedding-3-small",
-		Help: map[Cause]string{
-			CauseUnreachable:   "Comprueba tu conexión a internet.",
-			CauseUnauthorized:  "Revisa la clave de OpenAI y su caducidad.",
-			CauseModelNotFound: "Revisa el nombre del modelo en la documentación de OpenAI.",
-			CauseOther:         "El detalle está en el registro de Sparck.",
-		}},
-	{ID: "ollama", Adapter: "ollama", DefaultEndpoint: OllamaEndpoint, Fallback: true, AsksEndpoint: true, CanList: true,
-		DefaultModel: "nomic-embed-text",
-		Help: map[Cause]string{
-			CauseUnreachable:   "Ollama no responde: instálalo y arráncalo desde ollama.com, o revisa la dirección si está en otra máquina.",
-			CauseUnauthorized:  "Si tu servidor de Ollama exige clave, revísala y su caducidad.",
-			CauseModelNotFound: "Ollama no tiene ese modelo: descárgalo con «ollama pull {model}».",
-			CauseOther:         "El detalle está en el registro de Sparck.",
-		}},
-	{ID: "other", Adapter: "openai", Fallback: true, AsksEndpoint: true, EndpointRequired: true, AsksKey: true, CanList: true,
-		Credential: "openai-compatible",
-		Help: map[Cause]string{
-			CauseUnreachable:   "Revisa la dirección del servidor y que esté en marcha.",
-			CauseUnauthorized:  "Revisa la clave y su caducidad.",
-			CauseModelNotFound: "Revisa el nombre del modelo y, si es correcto, revisa la dirección: puede que no sea la de su API.",
-			CauseOther:         "El detalle está en el registro de Sparck.",
-		}},
+//go:embed providers.json
+var catalogJSON []byte
+
+// Catalog es la única fuente de las reglas de los Proveedores, leída de
+// providers.json. Añadir uno es añadir su entrada allí (más un Adaptador, si
+// hace falta uno nuevo, y su presentación en la web). Un providers.json mal
+// formado detiene el arranque: está embebido, así que es un error de build.
+var Catalog = mustParseCatalog(catalogJSON)
+
+func mustParseCatalog(data []byte) []Provider {
+	c, err := ParseCatalog(data)
+	if err != nil {
+		panic(err)
+	}
+	return c
+}
+
+// ParseCatalog lee un catálogo de Proveedores en JSON. Rechaza campos
+// desconocidos, ids vacíos o repetidos, Adaptadores vacíos y causas de fallo
+// que no existen.
+func ParseCatalog(data []byte) ([]Provider, error) {
+	var out []Provider
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&out); err != nil {
+		return nil, fmt.Errorf("embedding catalog: %w", err)
+	}
+	seen := map[string]bool{}
+	for i, p := range out {
+		switch {
+		case p.ID == "":
+			return nil, fmt.Errorf("embedding catalog: entry %d has no id", i)
+		case p.Adapter == "":
+			return nil, fmt.Errorf("embedding catalog: provider %q has no adapter", p.ID)
+		case seen[p.ID]:
+			return nil, fmt.Errorf("embedding catalog: duplicate id %q", p.ID)
+		}
+		seen[p.ID] = true
+		for c := range p.Help {
+			switch c {
+			case CauseUnreachable, CauseUnauthorized, CauseModelNotFound, CauseOther:
+			default:
+				return nil, fmt.Errorf("embedding catalog: provider %q has help for unknown cause %q", p.ID, c)
+			}
+		}
+	}
+	return out, nil
 }
 
 // Lookup devuelve el Proveedor del catálogo con ese id.

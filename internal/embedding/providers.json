@@ -1,0 +1,36 @@
+[
+  {"id": "none", "adapter": "none"},
+  {
+    "id": "openai", "adapter": "openai", "default_endpoint": "https://api.openai.com/v1",
+    "asks_key": true, "key_required": true, "can_list": true,
+    "credential": "openai", "default_model": "text-embedding-3-small",
+    "help": {
+      "unreachable": "Comprueba tu conexión a internet.",
+      "unauthorized": "Revisa la clave de OpenAI y su caducidad.",
+      "model-not-found": "Revisa el nombre del modelo en la documentación de OpenAI.",
+      "other": "El detalle está en el registro de Sparck."
+    }
+  },
+  {
+    "id": "ollama", "adapter": "ollama", "default_endpoint": "http://localhost:11434",
+    "fallback": true, "asks_endpoint": true, "can_list": true,
+    "default_model": "nomic-embed-text",
+    "help": {
+      "unreachable": "Ollama no responde: instálalo y arráncalo desde ollama.com, o revisa la dirección si está en otra máquina.",
+      "unauthorized": "Si tu servidor de Ollama exige clave, revísala y su caducidad.",
+      "model-not-found": "Ollama no tiene ese modelo: descárgalo con «ollama pull {model}».",
+      "other": "El detalle está en el registro de Sparck."
+    }
+  },
+  {
+    "id": "other", "adapter": "openai",
+    "fallback": true, "asks_endpoint": true, "endpoint_required": true, "asks_key": true, "can_list": true,
+    "credential": "openai-compatible",
+    "help": {
+      "unreachable": "Revisa la dirección del servidor y que esté en marcha.",
+      "unauthorized": "Revisa la clave y su caducidad.",
+      "model-not-found": "Revisa el nombre del modelo y, si es correcto, revisa la dirección: puede que no sea la de su API.",
+      "other": "El detalle está en el registro de Sparck."
+    }
+  }
+]
