@@ -94,3 +94,32 @@ func TestStatusNeverShowsTheProviderResponseBody(t *testing.T) {
 		t.Errorf("Status.Embeddings.Error leaks the body: %q", e)
 	}
 }
+
+func TestStatusClassifiesRejectedKeyAndUnreachableProvider(t *testing.T) {
+	cases := map[string]struct {
+		status int // 0: the provider is down
+		want   string
+	}{
+		"rejected key": {http.StatusUnauthorized, "rechaza la clave"},
+		"unreachable":  {0, "sin conexión"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			api := newProviderAPI(t, func([]string) any { return nil })
+			endpoint := api.URL
+			if c.status == 0 {
+				api.Close()
+			} else {
+				api.setStatus(c.status)
+			}
+			lib, err := openProvider(t, library.EmbeddingsConfig{Provider: "ollama", Endpoint: endpoint, Model: "m"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			mustIndex(t, lib)
+			_ = lib.WaitEmbeddings(t.Context())
+
+			mustContain(t, serve(t, lib)("GET", "/status").Body.String(), c.want)
+		})
+	}
+}
