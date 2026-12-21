@@ -28,7 +28,7 @@ El YAML sigue existiendo y se puede editar a mano: la interfaz es otra forma de 
 
 ### Configuración por usuario
 7. Como compañero, quiero que Sparck arranque aunque no exista ningún archivo de configuración, para empezar sin preparar nada.
-8. Como compañero, quiero que la configuración y el índice se guarden en una carpeta por usuario (`~/.config/sparck/` en macOS y Linux, `%AppData%\sparck` en Windows), para no perderlos al mover o actualizar el ejecutable.
+8. Como compañero, quiero que la configuración y el índice se guarden en una carpeta por usuario (`os.UserConfigDir()/sparck`: `~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows), para no perderlos al mover o actualizar el ejecutable.
 9. Como desarrollador, quiero que `-config ruta` siga funcionando y que un `sparck.yaml` en la carpeta actual tenga prioridad sobre la carpeta de usuario, para seguir trabajando como hasta ahora en el repositorio.
 10. Como compañero, quiero ver en la interfaz qué archivo de configuración se está usando, para encontrarlo si quiero editarlo a mano.
 

@@ -49,7 +49,7 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 | `embeddings.model` | — | Obligatorio si hay Proveedor. |
 | `embeddings.endpoint` | según el Proveedor | `http://localhost:11434` (Ollama), `https://api.openai.com/v1` (OpenAI). |
 | `embeddings.api_key_env` | — | **Nombre** de la variable de entorno con la clave; la clave nunca va en el YAML. Si la variable tiene valor, gana sobre `api_key_ref`. |
-| `embeddings.api_key_ref` | — | **Nombre** de una clave guardada en `credentials.json` (carpeta de usuario, `~/.config/sparck/` en macOS y Linux, `%AppData%\sparck` en Windows). Es lo que escribe la interfaz al pegar una clave. Si la clave no existe en el archivo, la configuración es inválida. |
+| `embeddings.api_key_ref` | — | **Nombre** de una clave guardada en `credentials.json` (misma carpeta de usuario que el YAML: `~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows). Es lo que escribe la interfaz al pegar una clave. Si la clave no existe en el archivo, la configuración es inválida. |
 | `embeddings.batch_size` | `32` | Fragmentos por petición al Proveedor. |
 
 Una configuración inválida hace fallar el arranque con un mensaje que nombra el campo.
