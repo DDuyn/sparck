@@ -43,7 +43,7 @@ func TestSpecsPageListsEverySpecWithLinksToItsArtifacts(t *testing.T) {
 	body := rec.Body.String()
 	mustContain(t, body,
 		"<!doctype html>",
-		`<aside id="tree"`,
+		`<aside id="sidebar"`,
 		"<title>Specs",
 		"001", "login", "Spec de login",
 		"002", "facturacion-mensual", "Facturación mensual",
@@ -69,7 +69,7 @@ func TestSpecsPageFragmentAndEmptyLibrary(t *testing.T) {
 	get := serve(t, openSpeckit(t))
 	partial := get("GET", "/specs", "HX-Request", "true")
 	mustContain(t, partial.Body.String(), `<div id="page"`, "<title>Specs", "001")
-	mustNotContain(t, partial.Body.String(), "<html", `<aside id="tree"`)
+	mustNotContain(t, partial.Body.String(), "<html", `<aside id="sidebar"`)
 
 	empty, _ := tempLibrary(t)
 	rec := serve(t, empty)("GET", "/specs")
@@ -98,7 +98,7 @@ func TestHomeShowsSourcesWithCountersByType(t *testing.T) {
 	body := rec.Body.String()
 	mustContain(t, body,
 		"<!doctype html>",
-		`<aside id="tree"`,
+		`<aside id="sidebar"`,
 		`<h2>kit</h2>`,
 		"9 documentos",
 		`<span class="badge badge-spec">spec</span> <span class="n">2</span>`,

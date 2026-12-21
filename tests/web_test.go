@@ -54,7 +54,7 @@ func TestDocumentPageIsAFullPageWithTreeContentAndTOC(t *testing.T) {
 	mustContain(t, rec.Body.String(),
 		"<!doctype html>",
 		"<title>Spec de login",
-		`<aside id="tree"`,
+		`<aside id="sidebar"`,
 		`href="`+specURL+`"`, // el documento aparece en el árbol
 		`<nav id="toc"`,
 		`href="#requisitos"`,   // el TOC enlaza a las secciones
@@ -93,7 +93,7 @@ func TestHtmxRequestsGetOnlyThePageFragment(t *testing.T) {
 		`<nav id="toc"`,
 		`<h2 id="requisitos">`,
 	)
-	mustNotContain(t, body, "<html", "<!doctype", `<aside id="tree"`)
+	mustNotContain(t, body, "<html", "<!doctype", `<aside id="sidebar"`)
 	if v := rec.Header().Get("Vary"); !strings.Contains(v, "HX-Request") {
 		t.Errorf("Vary = %q, must include HX-Request (same URL, two responses)", v)
 	}
@@ -105,7 +105,7 @@ func TestHtmxHistoryRestoreGetsTheFullPage(t *testing.T) {
 	// Al volver atrás sin caché, htmx pide la URL y espera la página completa.
 	rec := get("GET", specURL, "HX-Request", "true", "HX-History-Restore-Request", "true")
 
-	mustContain(t, rec.Body.String(), "<!doctype html>", `<aside id="tree"`)
+	mustContain(t, rec.Body.String(), "<!doctype html>", `<aside id="sidebar"`)
 }
 
 func TestPercentEncodedDocumentPathsWork(t *testing.T) {
@@ -129,7 +129,7 @@ func TestMissingDocumentIsA404WithAClearMessage(t *testing.T) {
 	mustContain(t, full.Body.String(),
 		"no existe",
 		"nada/no-existe.md",
-		`<aside id="tree"`, // se puede seguir navegando desde la página de error
+		`<aside id="sidebar"`, // se puede seguir navegando desde la página de error
 	)
 
 	partial := get("GET", "/doc/reader/nada/no-existe.md", "HX-Request", "true")
@@ -160,7 +160,7 @@ func TestHomeShowsTheTreeAndAnEmptyLibraryExplainsItself(t *testing.T) {
 	if home.Code != http.StatusOK {
 		t.Fatalf("status = %d", home.Code)
 	}
-	mustContain(t, home.Body.String(), "<!doctype html>", `<aside id="tree"`, `href="`+specURL+`"`)
+	mustContain(t, home.Body.String(), "<!doctype html>", `<aside id="sidebar"`, `href="`+specURL+`"`)
 
 	partial := get("GET", "/", "HX-Request", "true")
 	mustContain(t, partial.Body.String(), `<div id="page"`)

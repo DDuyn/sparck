@@ -16,9 +16,9 @@
 </head>
 {{/* Los enlaces del cuerpo navegan con htmx: reemplazan solo #page y actualizan la URL. Sin JavaScript son enlaces normales. */ -}}
 <body hx-boost="true" hx-target="#page" hx-swap="outerHTML">
-<header class="topbar">
-<a class="brand" href="/">Sparck</a>
-<nav class="topnav"><a href="/specs">Specs</a><a href="/settings">Ajustes</a></nav>
+<div class="layout">
+<aside id="sidebar" aria-label="Navegación">
+<a class="brand" href="/"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="spark-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs><path fill="url(#spark-grad)" d="M12 1.5 14.7 9.3 22.5 12l-7.8 2.7L12 22.5 9.3 14.7 1.5 12l7.8-2.7z"/><circle cx="19.5" cy="4.5" r="1.7" fill="#fbbf24"/></svg><span class="brand-name">Sparck</span><span class="tagline">tu biblioteca, con chispa</span></a>
 {{/* Búsqueda en vivo: htmx lanza la petición 250 ms después de la última tecla (o al cambiar un filtro / pulsar Enter) y cancela la anterior. Sin JavaScript es un formulario GET normal. */ -}}
 <form id="searchform" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input changed delay:250ms, submit" hx-target="#page" hx-swap="outerHTML" hx-sync="this:replace">
 <input id="q" type="search" name="q" value="{{.Query.Q}}" placeholder="Buscar en la biblioteca  ( / )" autocomplete="off" aria-label="Buscar">
@@ -30,15 +30,16 @@
 </div>
 </details>{{end}}
 </form>
-<button id="theme-toggle" type="button" class="theme-toggle" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button>
-</header>
-<div class="layout">
-<aside id="tree" aria-label="Documentos">{{if .ShowTree}}{{template "tree" .}}{{end}}</aside>
-{{template "page" .}}
-</div>
+<nav class="topnav" aria-label="Secciones"><a href="/specs">Specs</a><a href="/settings">Ajustes</a></nav>
+<div id="tree" aria-label="Documentos">{{if .ShowTree}}{{template "tree" .}}{{end}}</div>
+<footer class="sidebar-foot">
 {{/* Se carga al abrir la página; después el propio parcial se refresca. */ -}}
 <div id="status-slot" hx-get="/status" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></div>
-<footer class="version">Sparck {{version}}</footer>
+<div class="foot-row"><span class="version">Sparck {{version}}</span><button id="theme-toggle" type="button" class="theme-toggle" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button></div>
+</footer>
+</aside>
+{{template "page" .}}
+</div>
 </body>
 </html>
 {{end}}

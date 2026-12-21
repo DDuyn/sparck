@@ -18,7 +18,7 @@ func TestSearchPageIsDeepLinkableAndShowsEveryMatchingDocument(t *testing.T) {
 	body := rec.Body.String()
 	mustContain(t, body,
 		"<!doctype html>",
-		`<aside id="tree"`,
+		`<aside id="sidebar"`,
 		`value="zafiro"`, // la barra de búsqueda recuerda la consulta al recargar
 		"<title>zafiro",  // la consulta está en el título de la pestaña
 		"9 documentos",   // los 9 documentos del fixture contienen la palabra
@@ -157,7 +157,7 @@ func TestHtmxSearchReturnsTheFragmentAndSetsTheURL(t *testing.T) {
 	}
 	body := rec.Body.String()
 	mustContain(t, body, `<div id="page"`, "<title>zafiro", `<article class="result"`)
-	mustNotContain(t, body, "<html", "<!doctype", `<aside id="tree"`, `id="searchform"`)
+	mustNotContain(t, body, "<html", "<!doctype", `<aside id="sidebar"`, `id="searchform"`)
 	// ...con la URL canónica (sin parámetros vacíos).
 	if got := rec.Header().Get("HX-Push-Url"); got != "/search?q=zafiro&type=plan" {
 		t.Errorf("HX-Push-Url = %q", got)
@@ -182,7 +182,7 @@ func TestHtmxHistoryRestoreOfASearchGetsTheFullPage(t *testing.T) {
 
 	rec := get("GET", "/search?q=zafiro", "HX-Request", "true", "HX-History-Restore-Request", "true")
 
-	mustContain(t, rec.Body.String(), "<!doctype html>", `<aside id="tree"`)
+	mustContain(t, rec.Body.String(), "<!doctype html>", `<aside id="sidebar"`)
 }
 
 func TestTheQueryIsEscapedEverywhere(t *testing.T) {
