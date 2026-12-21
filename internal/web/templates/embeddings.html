@@ -6,7 +6,7 @@
 {{/* La marca del Proveedor vigente: «Conectado» o «Con problemas» con la causa y su ayuda. */ -}}
 {{define "provider-mark"}}{{if .Connected}}<span class="connected">{{template "icon" "check"}}Conectado</span>{{end}}{{if .Problem}}<span class="problem"><strong>Con problemas.</strong> {{.Problem}}</span>{{end}}{{end}}
 
-{{define "provider-card"}}<li><a class="provider-card{{if .Current}} current{{end}}" href="/settings/embeddings/{{.ID}}">{{template "provider-logo" .Info.Icon}}<span class="body"><span class="name">{{.Info.Name}}</span><span class="desc">{{.Info.Description}}</span>{{template "provider-tags" .Info.Tags}}{{template "provider-mark" .}}</span>{{template "icon" "chevron"}}</a></li>{{end}}
+{{define "provider-card"}}<li><a class="provider-card{{if .Current}} current{{end}}" href="{{.Base}}/{{.ID}}">{{template "provider-logo" .Info.Icon}}<span class="body"><span class="name">{{.Info.Name}}</span><span class="desc">{{.Info.Description}}</span>{{template "provider-tags" .Info.Tags}}{{template "provider-mark" .}}</span>{{template "icon" "chevron"}}</a></li>{{end}}
 
 {{/* Resumen del Proveedor vigente en /settings. */ -}}
 {{define "provider-summary"}}<section class="panel provider-summary" aria-labelledby="embeddings-title">

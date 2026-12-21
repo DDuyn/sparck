@@ -95,6 +95,8 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/embeddings", s.embeddingsSave)
 	mux.HandleFunc("GET /settings/embeddings", s.embeddingsCatalog)
 	mux.HandleFunc("GET /settings/embeddings/{provider}", s.embeddingsDetail)
+	mux.HandleFunc("GET /welcome/embeddings", s.welcomeCatalog)
+	mux.HandleFunc("GET /welcome/embeddings/{provider}", s.welcomeDetail)
 	mux.HandleFunc("POST /settings/embeddings/test", s.embeddingsTest)
 	mux.HandleFunc("POST /settings/embeddings/check", s.embeddingsCheck)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))

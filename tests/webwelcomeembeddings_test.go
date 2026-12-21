@@ -1,0 +1,84 @@
+package tests
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/dduyn/sparck/internal/library"
+)
+
+func TestSavingTheWelcomeLeadsToStepTwo(t *testing.T) {
+	dir := docsDir(t, map[string]string{"a.md": "# A\n"})
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/welcome", url.Values{"path": {dir}, "name": {""}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/welcome/embeddings" {
+		t.Fatalf("status %d, Location %q; want 303 to /welcome/embeddings", rec.Code, rec.Header().Get("Location"))
+	}
+	e2 := newSettingsEnv(t)
+	rec = e2.do("POST", "/welcome", url.Values{"path": {dir}, "name": {""}}, "HX-Request", "true")
+	if got := rec.Header().Get("HX-Redirect"); got != "/welcome/embeddings" {
+		t.Errorf("HX-Redirect = %q, want /welcome/embeddings", got)
+	}
+}
+
+func TestStepTwoShowsTheCatalogWithAWayToSkip(t *testing.T) {
+	e := newSettingsEnv(t, library.SourceConfig{Name: "docs", Path: docsDir(t, map[string]string{"a.md": "# A\n"})})
+	rec := e.do("GET", "/welcome/embeddings", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; step 2 must not redirect even with Sources", rec.Code)
+	}
+	body := rec.Body.String()
+	mustContain(t, body, "Paso 2 de 2 · Búsqueda por significado", "Saltar por ahora", `href="/"`,
+		`href="/welcome/embeddings/ollama"`, `href="/welcome/embeddings/openai"`, "Otras opciones")
+	mustNotContain(t, body, `href="/settings/embeddings/`, "Volver a Ajustes")
+}
+
+func TestStepTwoDetailIsTheSettingsDetailAndUnknownIdsAre404(t *testing.T) {
+	e := newSettingsEnv(t)
+	rec := e.do("GET", "/welcome/embeddings/ollama", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	mustContain(t, body, "Prepáralo", "ollama pull nomic-embed-text", `href="/welcome/embeddings"`, `name="context" value="welcome"`)
+	if rec := e.do("GET", "/welcome/embeddings/cohere", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown id: status = %d, want 404", rec.Code)
+	}
+	if !strings.Contains(e.do("GET", "/settings/embeddings/ollama", nil).Body.String(), "Prepáralo") {
+		t.Error("settings detail changed")
+	}
+}
+
+func TestSavingFromStepTwoOffersTheLibrary(t *testing.T) {
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}, "context": {"welcome"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	mustContain(t, body, "Activado", "Ir a la biblioteca", `href="/"`)
+	mustNotContain(t, body, "Volver a Ajustes")
+}
+
+func TestSavingFromSettingsOrWithAnUnknownContextOffersSettings(t *testing.T) {
+	for _, ctx := range []string{"", "settings", "bogus"} {
+		e := newSettingsEnv(t)
+		rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}, "context": {ctx}})
+		body := rec.Body.String()
+		mustContain(t, body, "Activado", "Volver a Ajustes")
+		mustNotContain(t, body, "Ir a la biblioteca")
+	}
+}
+
+func TestErrorsFromStepTwoStayInStepTwo(t *testing.T) {
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"other"}, "endpoint": {""}, "model": {""}, "context": {"welcome"}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	body := rec.Body.String()
+	mustContain(t, body, `name="context" value="welcome"`, `href="/welcome/embeddings"`)
+	mustNotContain(t, body, `href="/settings/embeddings"`)
+}

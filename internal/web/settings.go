@@ -100,11 +100,11 @@ func (s *server) welcomeSave(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("HX-Trigger", statusRefreshEvent)
 	if r.Header.Get("HX-Request") == "true" {
-		w.Header().Set("HX-Redirect", "/")
+		w.Header().Set("HX-Redirect", "/welcome/embeddings")
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/welcome/embeddings", http.StatusSeeOther)
 }
 
 func (s *server) settings(w http.ResponseWriter, r *http.Request) {

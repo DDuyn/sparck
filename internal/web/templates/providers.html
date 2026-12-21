@@ -1,13 +1,16 @@
 {{define "title"}}Búsqueda por significado · Sparck{{end}}
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="settings providers">
-<header class="page-head">{{template "icon" "gear"}}<h1>Búsqueda por significado</h1></header>
+{{with .Catalog}}{{if .Welcome}}<p class="eyebrow">Paso 2 de 2 · Búsqueda por significado</p>
+<header class="page-head"><h1>Búsqueda por significado</h1></header>
+<p class="lede">Con ella, Sparck encuentra documentos por lo que dicen, no solo por las palabras que contienen. Es opcional y podrás activarla después desde Ajustes.</p>
+{{else}}<header class="page-head">{{template "icon" "gear"}}<h1>Búsqueda por significado</h1></header>
 <p class="lede">Elige quién calcula los vectores que permiten encontrar documentos por lo que dicen. Puedes cambiarlo cuando quieras.</p>
-{{with .Catalog}}{{with .Error}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
+{{end}}{{with .Error}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 <section aria-labelledby="recommended-title"><h2 id="recommended-title">Recomendado</h2>
 <ul class="provider-list">{{range .Recommended}}{{template "provider-card" .}}{{end}}</ul></section>
 <section aria-labelledby="others-title"><h2 id="others-title">Otras opciones</h2>
-<ul class="provider-list">{{range .Others}}{{template "provider-card" .}}{{end}}</ul></section>{{end}}
-<p><a href="/settings">{{template "icon" "back"}}Volver a Ajustes</a></p>
+<ul class="provider-list">{{range .Others}}{{template "provider-card" .}}{{end}}</ul></section>
+{{if .Welcome}}<p><a class="button" href="/">Saltar por ahora</a></p>{{else}}<p><a href="/settings">{{template "icon" "back"}}Volver a Ajustes</a></p>{{end}}{{end}}
 </main>
 </div>{{end}}

@@ -115,13 +115,18 @@ type cardView struct {
 	Current   bool   // es el Proveedor de la configuración vigente
 	Connected bool   // vigente, activo y sin causa de fallo
 	Problem   string // vigente con fallo: la causa con la ayuda del catálogo
+	Base      string // ruta del catálogo al que enlaza la tarjeta
 }
 
 // catalogView son los datos del catálogo.
 type catalogView struct {
 	Recommended, Others []cardView
 	Error               *fieldErr // un Proveedor desconocido al guardar
+	Welcome             bool      // es el paso 2 de la bienvenida
 }
+
+// Base es la ruta del catálogo de Proveedores del contexto.
+func (v *catalogView) Base() string { return embeddingsBase(v.Welcome) }
 
 // cards devuelve las tarjetas del catálogo con la marca del Proveedor vigente:
 // «Conectado» si su estado no tiene causa de fallo, «Con problemas» si la tiene.
@@ -151,10 +156,11 @@ func (s *server) cards(r *http.Request) []cardView {
 	return out
 }
 
-func (s *server) catalogView(r *http.Request) *catalogView {
-	v := &catalogView{}
+func (s *server) catalogView(r *http.Request, welcome bool) *catalogView {
+	v := &catalogView{Welcome: welcome}
 	var textOnly []cardView // «Solo texto» cierra la lista
 	for _, c := range s.cards(r) {
+		c.Base = v.Base()
 		switch {
 		case c.Info.Recommended:
 			v.Recommended = append(v.Recommended, c)
@@ -180,23 +186,42 @@ func (s *server) currentCard(r *http.Request) *cardView {
 
 func (s *server) renderProviders(w http.ResponseWriter, r *http.Request, status int, v *catalogView) {
 	data := &pageData{Catalog: v}
-	s.withTree(r, data, "", "")
+	if !v.Welcome {
+		s.withTree(r, data, "", "")
+	}
 	s.render(w, r, status, "providers", data)
 }
 
 func (s *server) renderProvider(w http.ResponseWriter, r *http.Request, status int, v *embeddingsView) {
 	s.markCheck(v)
 	data := &pageData{Detail: v}
-	s.withTree(r, data, "", "")
+	if !v.Welcome {
+		s.withTree(r, data, "", "")
+	}
 	s.render(w, r, status, "provider", data)
 }
 
 func (s *server) embeddingsCatalog(w http.ResponseWriter, r *http.Request) {
-	s.renderProviders(w, r, http.StatusOK, s.catalogView(r))
+	s.renderProviders(w, r, http.StatusOK, s.catalogView(r, false))
+}
+
+// welcomeCatalog es el paso 2 de la bienvenida: el mismo catálogo, sin
+// redirigir aunque ya haya Fuentes.
+func (s *server) welcomeCatalog(w http.ResponseWriter, r *http.Request) {
+	v := s.catalogView(r, true)
+	s.renderProviders(w, r, http.StatusOK, v)
+}
+
+func (s *server) welcomeDetail(w http.ResponseWriter, r *http.Request) {
+	s.providerDetail(w, r, true)
 }
 
 // embeddingsDetail es el detalle guiado de un Proveedor del catálogo.
 func (s *server) embeddingsDetail(w http.ResponseWriter, r *http.Request) {
+	s.providerDetail(w, r, false)
+}
+
+func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, welcome bool) {
 	p, ok := library.Lookup(r.PathValue("provider"))
 	if !ok {
 		s.notFound(w, r)
@@ -207,6 +232,7 @@ func (s *server) embeddingsDetail(w http.ResponseWriter, r *http.Request) {
 	if library.ProviderOf(cfg).ID == p.ID {
 		v = s.viewFromConfig(cfg)
 	}
+	v.Welcome = welcome
 	s.renderProvider(w, r, http.StatusOK, v)
 }
 

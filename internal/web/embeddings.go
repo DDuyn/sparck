@@ -37,7 +37,22 @@ type embeddingsView struct {
 	CheckReady bool // al abrir, la comprobación se pide sola
 	Errors     map[string]*fieldErr
 	Saved      bool
+	// Welcome dice que el detalle se muestra en el paso 2 de la bienvenida.
+	Welcome bool
 }
+
+// Base es la ruta del catálogo de Proveedores del contexto.
+func (v *embeddingsView) Base() string { return embeddingsBase(v.Welcome) }
+
+func embeddingsBase(welcome bool) string {
+	if welcome {
+		return "/welcome/embeddings"
+	}
+	return "/settings/embeddings"
+}
+
+// isWelcome lee el campo de contexto del formulario; un valor desconocido es Ajustes.
+func isWelcome(r *http.Request) bool { return r.PostFormValue("context") == "welcome" }
 
 // fieldErr es el error de un campo: el texto en castellano y el código cerrado
 // de la validación.
@@ -160,9 +175,11 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	welcome := isWelcome(r)
 	f, ok := s.readEmbeddings(r)
+	f.view.Welcome = welcome
 	if !ok {
-		cat := s.catalogView(r)
+		cat := s.catalogView(r, welcome)
 		cat.Error = f.view.Errors["provider"]
 		s.renderProviders(w, r, http.StatusUnprocessableEntity, cat)
 		return
@@ -184,7 +201,7 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := s.viewFromConfig(cfg.Embeddings)
-	v.Saved = true
+	v.Saved, v.Welcome = true, welcome
 	w.Header().Set("HX-Trigger", statusRefreshEvent)
 	s.renderProvider(w, r, http.StatusOK, v)
 }

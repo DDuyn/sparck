@@ -130,8 +130,8 @@ func TestWelcomeSavesTheFirstSourceAndItsDocumentsAreSearchable(t *testing.T) {
 	e := newSettingsEnv(t)
 
 	rec := e.do("POST", "/welcome", url.Values{"path": {dir}, "name": {""}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
-		t.Fatalf("status %d, Location %q; want 303 to /", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/welcome/embeddings" {
+		t.Fatalf("status %d, Location %q; want 303 to /welcome/embeddings", rec.Code, rec.Header().Get("Location"))
 	}
 	if rec.Header().Get("HX-Trigger") == "" {
 		t.Error("saving should tell the status indicator to refresh (HX-Trigger)")
