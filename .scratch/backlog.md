@@ -20,6 +20,14 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
 
 Hallazgos de la retro de `easy-setup`: guardar sin dejar un YAML roto, `/status` sin secretos, arquitectura del cambio en caliente, documentación, test intermitente y la regla de review. Va antes de la 2: la 2 reutiliza la misma pantalla de Ajustes.
 
+## 1c. Primer uso sin ayuda: asistente y diseño (prioridad sobre la 2)
+
+Lo que se vio al usarla (2026-12-21): funciona, pero solo para quien ya sabe. Un compañero sin conocimientos técnicos no pasa de los Ajustes. Va después de #3 y #4 (tocan la misma pantalla) y se abre como etapa con `/ariadna:product`.
+
+- **Elegir carpeta con el explorador del sistema**: hoy hay que pegar la ruta. El navegador no da rutas reales, así que lo abre el servidor: `osascript` (macOS), el diálogo de carpetas de PowerShell (Windows) y `zenity` (Linux), sin cgo. Respaldo: un explorador de carpetas dentro de la web.
+- **Asistente para el Proveedor de embeddings** (lo único que hay que configurar hoy; el chat aún no existe): la búsqueda semántica se presenta como opcional y explicada en una frase, con una opción recomendada y pasos guiados. Ollama: detectar si está en marcha, enlazar la descarga, dar el comando para bajar el modelo, «Comprobar» y modelo elegido solo. GitHub Models: enlace al token con el permiso, pegar y listo.
+- **Diseño**: una dirección visual (tipografía, iconos, color) aplicada a bienvenida, Ajustes y el resto. Antes, un prototipo desechable (`ariadna:prototype` + diseño de front) con dos o tres direcciones para elegir. Absorbe la parte de diseño de la 4.
+
 ## 2. Configurar el modelo de chat desde la interfaz
 
 Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de la 1 (opciones preparadas, probar conexión, listar modelos) y añade **GitHub Copilot** mediante el **Copilot SDK** oficial (el usuario inicia sesión con GitHub y se usa su suscripción; gasta *premium requests*; comprobar que hay SDK para Go) y **OpenCode Go**: suscripción con API compatible con OpenAI, solo chat (sin embeddings documentados). Sus modelos gratuitos de Zen solo se pueden usar desde el propio OpenCode. Depende de la 1.
@@ -35,3 +43,8 @@ Aplicar las mejoras elegidas en la 3 y rediseñar la interfaz, juntas porque toc
 ## 5. Bibliotecaria (Iteración 2 de `docs/PLAN.md`)
 
 Chat RAG: ante "en Sparck, ¿cómo funcionan los embeddings?" recupera Fragmentos con la búsqueda híbrida (filtrable por Fuente), responde solo con ellos citando `archivo › sección` con enlaces al lector, y muestra la respuesta mientras se genera (SSE). Límites: solo explica lo escrito en los `.md` y lo que el buscador recupere. Depende de la 2.
+
+## Aparcado: distribución
+
+- Firmar el binario (quita SmartScreen en Windows y el aviso de macOS): descartado por ahora, es de pago.
+- Cómo se sirve la app (winget/Homebrew, icono en la bandeja en vez de una terminal abierta…): sin decidir. Hoy, la GitHub Release y los avisos del README.
