@@ -34,7 +34,7 @@ func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
 	if c.Model == "" {
 		return fail("model", "required", "", "embeddings: model is required")
 	}
-	if c.APIKeyEnv != "" && os.Getenv(c.APIKeyEnv) != "" || key != "" {
+	if key != "" || (c.APIKeyEnv != "" && os.Getenv(c.APIKeyEnv) != "") {
 		return nil
 	}
 	if c.APIKeyRef != "" {
@@ -64,16 +64,16 @@ type ApplyOptions struct {
 // ConfigPath: una configuración que Sparck no puede abrir no llega a disco. La
 // clave nueva se valida y se guarda antes de aplicar (el Proveedor la lee de
 // credentials.json), pero solo si el resto de la configuración es válida.
-func (l *Library) Apply(ctx context.Context, cfg Config, o ApplyOptions) (IndexReport, error) {
+func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (IndexReport, error) {
 	cfg = cfg.WithDefaults()
 	if err := cfg.Validate(); err != nil {
 		return IndexReport{}, err
 	}
-	if err := l.ValidateEmbeddings(cfg.Embeddings, o.CredentialValue); err != nil {
+	if err := l.ValidateEmbeddings(cfg.Embeddings, opts.CredentialValue); err != nil {
 		return IndexReport{}, err
 	}
-	if o.CredentialValue != "" {
-		if err := l.SaveCredential(o.CredentialName, o.CredentialValue); err != nil {
+	if opts.CredentialValue != "" {
+		if err := l.SaveCredential(opts.CredentialName, opts.CredentialValue); err != nil {
 			return IndexReport{}, err
 		}
 	}
@@ -81,8 +81,8 @@ func (l *Library) Apply(ctx context.Context, cfg Config, o ApplyOptions) (IndexR
 	if err != nil {
 		return rep, err
 	}
-	if o.ConfigPath != "" {
-		if err := SaveConfig(o.ConfigPath, cfg); err != nil {
+	if opts.ConfigPath != "" {
+		if err := SaveConfig(opts.ConfigPath, cfg); err != nil {
 			return rep, errors.Join(errors.New("config: applied but not saved"), err)
 		}
 	}

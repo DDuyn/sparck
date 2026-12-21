@@ -126,7 +126,7 @@ func (s *server) settingsSave(w http.ResponseWriter, r *http.Request) {
 	s.renderSettings(w, r, http.StatusOK, "settings", view)
 }
 
-// save valida las Fuentes de view, las escribe en el YAML y las aplica. Si algo
+// save valida las Fuentes de view, las aplica y solo entonces las escribe en el YAML. Si algo
 // falla ya ha respondido (con los errores junto a sus campos) y devuelve false.
 func (s *server) save(w http.ResponseWriter, r *http.Request, page string, view *settingsView) bool {
 	s.mu.Lock()
