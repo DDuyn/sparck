@@ -1,6 +1,6 @@
 # Backlog
 
-Ideas pendientes tras el MVP (`.scratch/mvp-index/`), en orden de prioridad. Cada una se convierte en una feature con su `spec.md` y sus tickets en `.scratch/<feature>/` cuando le toque.
+Ideas pendientes tras el MVP (`.scratch/mvp-index/`), en orden de prioridad. Cada una se convierte en una feature (issue de GitHub con sus tickets como sub-issues, flujo de Ariadna) cuando le toque.
 
 ## 1. Uso sin conocimientos técnicos — `.scratch/easy-setup/`
 
@@ -16,7 +16,7 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
 - Embeddings y chat se configuran por separado: no todos los Proveedores ofrecen los dos.
 - Requiere un ADR y cambiar `PRODUCT.md`: la configuración deja de editarse solo a mano.
 
-## 1b. Endurecer easy-setup — `.scratch/easy-setup-hardening/`
+## 1b. Endurecer easy-setup — issue #2 en GitHub
 
 Hallazgos de la retro de `easy-setup`: guardar sin dejar un YAML roto, `/status` sin secretos, arquitectura del cambio en caliente, documentación, test intermitente y la regla de review. Va antes de la 2: la 2 reutiliza la misma pantalla de Ajustes.
 
