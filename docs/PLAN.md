@@ -14,7 +14,7 @@ Navegación cómoda + búsqueda híbrida (texto + semántica). Iteración 2: "bi
 - **Vectores**: guardados como BLOB float32 en SQLite; similitud coseno por fuerza bruta en Go (≈10k chunks, ms).
 - **Frontend**: Go `html/template` + **htmx**, assets embebidos con `embed`. Sin build de Node.
 - **Markdown**: `goldmark` (+ GFM, frontmatter via `goldmark-meta`, ids en headings). Mermaid y resaltado en cliente.
-- **Proveedores**: configurables. Adaptadores `ollama` y `openai` (compatible: OpenAI, Azure OpenAI, LM Studio, GitHub Models) + `none`.
+- **Proveedores**: configurables. Adaptadores `ollama` y `openai` (compatible: OpenAI, Azure OpenAI, LM Studio) + `none`.
 - **Semántica en MVP**: sí, pero opcional. Si `embeddings.provider: none` → solo FTS. Embeddings se calculan en segundo plano y no bloquean la búsqueda por texto.
 
 ## Configuración (`sparck.yaml`)

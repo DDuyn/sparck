@@ -136,7 +136,7 @@ func (o *ollama) Embed(ctx context.Context, texts []string) ([][]float32, error)
 }
 
 // openAI habla con la API /embeddings de OpenAI y de los servidores compatibles
-// (Azure OpenAI, LM Studio, GitHub Models…).
+// (Azure OpenAI, LM Studio…).
 type openAI struct{ base, url, model, key string }
 
 func newOpenAI(s Settings) *openAI {

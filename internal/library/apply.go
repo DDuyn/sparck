@@ -7,7 +7,6 @@ import (
 
 	"github.com/dduyn/sparck/internal/config"
 	"github.com/dduyn/sparck/internal/configchange"
-	"github.com/dduyn/sparck/internal/embedding"
 )
 
 // EmbeddingsError es una configuración de embeddings inutilizable, asociada al
@@ -47,7 +46,7 @@ func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
 	switch {
 	case c.APIKeyEnv != "":
 		return fail("key", "env-empty", c.APIKeyEnv, "embeddings: environment variable %s (api_key_env) is empty or unset", c.APIKeyEnv)
-	case c.Provider == "openai" && (c.Endpoint == "" || embedding.IsGitHubModels(c.Endpoint)):
+	case c.Provider == "openai" && c.Endpoint == "":
 		return fail("key", "required", "", "embeddings: this provider needs a key (api_key_ref or api_key_env)")
 	}
 	return nil

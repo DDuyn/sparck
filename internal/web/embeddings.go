@@ -35,9 +35,6 @@ type preset struct {
 
 var presets = []preset{
 	{Value: "none", Label: "Ninguno (solo búsqueda por texto)", Provider: "none"},
-	{Value: "github", Label: "GitHub Models (recomendada con Copilot)", Provider: "openai", Endpoint: library.GitHubModelsEndpoint,
-		Model: "openai/text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "github-models",
-		Suggestions: []string{"openai/text-embedding-3-small", "openai/text-embedding-3-large"}},
 	{Value: "openai", Label: "OpenAI", Provider: "openai", Model: "text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "openai"},
 	{Value: "ollama", Label: "Ollama (en tu equipo)", Provider: "ollama", Endpoint: library.OllamaEndpoint, Model: "nomic-embed-text", ShowEndpoint: true},
 	{Value: "other", Label: "Otro compatible con OpenAI", Provider: "openai", ShowEndpoint: true, ShowKey: true, Credential: "openai-compatible"},
@@ -297,11 +294,7 @@ func describeProbeError(err error, f embeddingsForm) string {
 	case errors.Is(err, library.ErrUnreachable):
 		return "No se puede conectar con el Proveedor. Comprueba la dirección y tu conexión."
 	case errors.Is(err, library.ErrUnauthorized):
-		msg := "El Proveedor rechaza la clave. Comprueba que es correcta y que no ha caducado."
-		if f.view.Preset.Value == "github" {
-			msg += " El token necesita el permiso models:read."
-		}
-		return msg
+		return "El Proveedor rechaza la clave. Comprueba que es correcta y que no ha caducado."
 	case errors.Is(err, library.ErrModelNotFound):
 		msg := "El Proveedor no conoce el modelo «" + f.cfg.Model + "»."
 		if f.view.Preset.ShowEndpoint {

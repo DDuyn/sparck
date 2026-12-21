@@ -37,7 +37,7 @@ embeddings:
   # provider: ollama
   # model: nomic-embed-text
   # endpoint: http://localhost:11434      # default
-  # --- OpenAI or any compatible API (Azure OpenAI, LM Studio, GitHub Models...) ---
+  # --- OpenAI or any compatible API (Azure OpenAI, LM Studio...) ---
   # provider: openai
   # model: text-embedding-3-small
   # endpoint: https://api.openai.com/v1   # default; change it for other servers

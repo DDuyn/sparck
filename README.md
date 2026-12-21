@@ -99,7 +99,7 @@ Las rutas relativas se resuelven respecto al archivo de configuración. La refer
 |------------|----------|------------------------|
 | `none` | Desactivado: solo búsqueda de texto (por defecto). | – |
 | `ollama` | [Ollama](https://ollama.com) local (`/api/embed`). | `http://localhost:11434` |
-| `openai` | OpenAI o compatible: Azure OpenAI, LM Studio, GitHub Models (`/embeddings`). | `https://api.openai.com/v1` |
+| `openai` | OpenAI o compatible: Azure OpenAI, LM Studio (`/embeddings`). | `https://api.openai.com/v1` |
 
 Con Ollama:
 
@@ -122,17 +122,7 @@ La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el 
 
 #### Desde la interfaz
 
-En **Ajustes → Búsqueda semántica** eliges el Proveedor entre opciones preparadas (Ninguno, GitHub Models, OpenAI, Ollama y Otro compatible con OpenAI), que rellenan el endpoint y piden solo lo necesario. «Probar conexión» embebe un texto corto y te dice si funciona o por qué no (sin conexión, clave rechazada, modelo inexistente), y «Listar modelos» ofrece los que publica el Proveedor (Ollama y los compatibles que tengan `/models`). Al guardar se aplica sin reiniciar y los vectores se recalculan en segundo plano.
-
-**GitHub Models (con Copilot).** Es la opción para quien tiene GitHub Copilot: usa la API oficial de GitHub Models, con tu cuenta. Crea un [token fine-grained](https://github.com/settings/personal-access-tokens/new) con el permiso `models:read` y pégalo en la interfaz. El acceso es gratuito con límites de uso; con Copilot Business los límites son más altos. Equivale a:
-
-```yaml
-embeddings:
-  provider: openai
-  endpoint: https://models.github.ai/inference
-  model: openai/text-embedding-3-small
-  api_key_ref: github-models   # nombre de la clave en credentials.json
-```
+En **Ajustes → Búsqueda semántica** eliges el Proveedor entre opciones preparadas (Ninguno, OpenAI, Ollama y Otro compatible con OpenAI), que rellenan el endpoint y piden solo lo necesario. «Probar conexión» embebe un texto corto y te dice si funciona o por qué no (sin conexión, clave rechazada, modelo inexistente), y «Listar modelos» ofrece los que publica el Proveedor (Ollama y los compatibles que tengan `/models`). Al guardar se aplica sin reiniciar y los vectores se recalculan en segundo plano.
 
 ## Uso
 

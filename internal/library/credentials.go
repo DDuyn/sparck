@@ -126,12 +126,11 @@ var (
 
 // Endpoints por defecto de los Proveedores; viven en el adaptador.
 const (
-	GitHubModelsEndpoint = embedding.GitHubModelsEndpoint
-	OllamaEndpoint       = embedding.OllamaEndpoint
+	OllamaEndpoint = embedding.OllamaEndpoint
 )
 
 // EmbeddingsFlavor deduce la variante del Proveedor de c: "none", "ollama",
-// "openai", "github" u "other".
+// "openai" u "other".
 func EmbeddingsFlavor(c EmbeddingsConfig) string {
 	return embedding.Flavor(c.Provider, c.Endpoint)
 }

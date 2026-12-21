@@ -16,15 +16,6 @@
 </section>{{end}}
 
 {{define "embeddings-fields"}}{{with .Preset}}{{if eq .Value "none"}}<p class="muted">La búsqueda será solo por texto.</p>{{end}}{{end}}
-{{if eq .Preset.Value "github"}}<div class="help">
-<p>GitHub Models da acceso a modelos de embeddings con tu cuenta de GitHub. Necesitas un token con el permiso <code>models:read</code>:</p>
-<ol>
-<li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">la página para crear un token fine-grained</a>.</li>
-<li>Ponle un nombre, elige la caducidad y, en «Permissions», añade <code>Models</code> con acceso de lectura (<code>models:read</code>).</li>
-<li>Genera el token y pégalo abajo.</li>
-</ol>
-<p class="muted">El acceso es gratuito con límites de uso en cualquier cuenta; con Copilot Business los límites son más altos.</p>
-</div>{{end}}
 {{if .Preset.ShowEndpoint}}<label>Dirección del servidor <input name="endpoint" value="{{.Endpoint}}" placeholder="http://localhost:1234/v1" autocomplete="off" spellcheck="false"></label>
 {{if .Errors.endpoint}}<p class="field-error" role="alert">{{.Errors.endpoint}}</p>{{end}}{{end}}
 {{if ne .Preset.Value "none"}}<label>Modelo <input name="model" value="{{.Model}}" list="embedding-models" autocomplete="off" spellcheck="false"></label>

@@ -123,10 +123,7 @@ func TestEmbeddingModelsListsWhatTheProviderOffers(t *testing.T) {
 			t.Errorf("error = %v, want ErrNoModelList", err)
 		}
 	})
-	t.Run("GitHub Models and 'none' never offer it", func(t *testing.T) {
-		if library.CanListModels(library.EmbeddingsConfig{Provider: "openai", Endpoint: "https://models.github.ai/inference"}) {
-			t.Error("GitHub Models has no /models under its inference endpoint")
-		}
+	t.Run("'none' never offers it", func(t *testing.T) {
 		if library.CanListModels(library.EmbeddingsConfig{Provider: "none"}) {
 			t.Error("'none' has nothing to list")
 		}

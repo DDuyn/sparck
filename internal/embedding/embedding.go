@@ -89,19 +89,8 @@ type modelLister interface {
 	Models(ctx context.Context) ([]string, error)
 }
 
-// GitHubModelsEndpoint es el endpoint de inferencia de GitHub Models, compatible
-// con OpenAI. No publica /models (el catálogo está en otra ruta).
-const GitHubModelsEndpoint = "https://models.github.ai/inference"
-
-// IsGitHubModels indica si endpoint es de GitHub Models.
-func IsGitHubModels(endpoint string) bool {
-	u, err := url.Parse(endpoint)
-	g, _ := url.Parse(GitHubModelsEndpoint)
-	return err == nil && u.Hostname() == g.Hostname()
-}
-
 // Flavor deduce la variante de Proveedor de una configuración: "none",
-// "ollama", "openai" (el oficial o sin endpoint), "github" u "other" (un
+// "ollama", "openai" (el oficial o sin endpoint) u "other" (un
 // servidor compatible con OpenAI).
 func Flavor(provider, endpoint string) string {
 	switch provider {
@@ -112,11 +101,8 @@ func Flavor(provider, endpoint string) string {
 	}
 	u, err := url.Parse(endpoint)
 	o, _ := url.Parse(OpenAIEndpoint)
-	switch {
-	case endpoint == "" || (err == nil && u.Hostname() == o.Hostname()):
+	if endpoint == "" || (err == nil && u.Hostname() == o.Hostname()) {
 		return "openai"
-	case err == nil && IsGitHubModels(endpoint):
-		return "github"
 	}
 	return "other"
 }
@@ -128,7 +114,7 @@ func CanListModels(s Settings) bool {
 	case "ollama":
 		return true
 	case "openai":
-		return !IsGitHubModels(s.Endpoint)
+		return true
 	}
 	return false
 }

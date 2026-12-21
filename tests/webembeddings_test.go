@@ -15,13 +15,34 @@ const githubModelsEndpoint = "https://models.github.ai/inference"
 
 func TestSettingsOffersThePreparedProviders(t *testing.T) {
 	body := newSettingsEnv(t).do("GET", "/settings", nil).Body.String()
-	mustContain(t, body, `name="preset"`, "Ninguno", "GitHub Models", "OpenAI", "Ollama", "Otro compatible con OpenAI")
+	mustContain(t, body, `name="preset"`, "Ninguno", "OpenAI", "Ollama", "Otro compatible con OpenAI")
+	mustNotContain(t, body, "GitHub Models", `value="github"`, "models:read")
 }
 
-func TestGitHubModelsOptionExplainsHowToCreateTheToken(t *testing.T) {
-	body := newSettingsEnv(t).do("GET", "/settings/embeddings/fields?preset=github", nil).Body.String()
-	mustContain(t, body, "models:read", "https://github.com/settings/personal-access-tokens/new", "Copilot Business", `name="api_key"`)
-	mustNotContain(t, body, `name="endpoint"`) // the endpoint is filled in by the option
+func TestGitHubModelsIsNoLongerAProvider(t *testing.T) {
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"github"}, "model": {"m"}, "api_key": {"k"}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), "no es válida")
+}
+
+func TestAGitHubModelsEndpointIsTreatedAsAnyOtherCompatibleProvider(t *testing.T) {
+	cfg := library.EmbeddingsConfig{Provider: "openai", Endpoint: githubModelsEndpoint, Model: "m"}
+	if got := library.EmbeddingsFlavor(cfg); got != "other" {
+		t.Errorf("flavor = %q, want other", got)
+	}
+	if !library.CanListModels(cfg) {
+		t.Error("the model listing should be offered as for any other compatible provider")
+	}
+	e := newSettingsEnv(t)
+	base := e.lib.Config()
+	base.Embeddings = cfg
+	if _, err := e.lib.Reconfigure(t.Context(), base); err != nil {
+		t.Fatalf("a keyless config must validate like any other compatible one: %v", err)
+	}
+	mustContain(t, e.do("GET", "/settings", nil).Body.String(), `value="other" selected`)
 }
 
 func TestEachOptionAsksOnlyForWhatItNeeds(t *testing.T) {
@@ -39,7 +60,7 @@ func TestEachOptionAsksOnlyForWhatItNeeds(t *testing.T) {
 
 func TestListingModelsIsOfferedOnlyWhereTheProviderCanDoIt(t *testing.T) {
 	e := newSettingsEnv(t)
-	for preset, want := range map[string]bool{"none": false, "github": false, "openai": true, "ollama": true, "other": true} {
+	for preset, want := range map[string]bool{"none": false, "openai": true, "ollama": true, "other": true} {
 		body := e.do("GET", "/settings/embeddings/fields?preset="+preset, nil).Body.String()
 		if got := strings.Contains(body, "/settings/embeddings/models"); got != want {
 			t.Errorf("%s: model listing control = %v, want %v", preset, got, want)
@@ -47,62 +68,6 @@ func TestListingModelsIsOfferedOnlyWhereTheProviderCanDoIt(t *testing.T) {
 		if preset != "none" && !strings.Contains(body, "/settings/embeddings/test") {
 			t.Errorf("%s: missing the connection test", preset)
 		}
-	}
-	// GitHub Models offers its embedding models as suggestions instead.
-	mustContain(t, e.do("GET", "/settings/embeddings/fields?preset=github", nil).Body.String(), "openai/text-embedding-3-small")
-}
-
-func TestSavingGitHubModelsKeepsTheTokenOutOfTheYAMLAndTheResponses(t *testing.T) {
-	const token = "github_pat_SECRET1234567890wxyz"
-	e := newSettingsEnv(t)
-	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"github"}, "model": {"openai/text-embedding-3-small"}, "api_key": {token}})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
-	}
-	if rec.Header().Get("HX-Trigger") == "" {
-		t.Error("saving should refresh the status indicator")
-	}
-	mustContain(t, rec.Body.String(), "Guardado", "wxyz")
-	mustNotContain(t, rec.Body.String(), token)
-
-	cfg, err := library.LoadConfig(e.cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := library.EmbeddingsConfig{Provider: "openai", Endpoint: githubModelsEndpoint, Model: "openai/text-embedding-3-small", APIKeyRef: "github-models", BatchSize: 32}
-	if cfg.Embeddings != want {
-		t.Errorf("saved embeddings = %+v, want %+v", cfg.Embeddings, want)
-	}
-	if raw, _ := os.ReadFile(e.cfgPath); strings.Contains(string(raw), token) {
-		t.Error("the token must not be in the YAML")
-	}
-	if raw, _ := os.ReadFile(e.creds); !strings.Contains(string(raw), token) {
-		t.Error("the token should be in credentials.json")
-	}
-	if info, _ := os.Stat(e.creds); info.Mode().Perm() != 0o600 {
-		t.Errorf("credentials mode = %v", info.Mode().Perm())
-	}
-	for _, path := range []string{"/settings", "/settings/embeddings/fields?preset=github", "/status"} {
-		body := e.do("GET", path, nil).Body.String()
-		mustNotContain(t, body, token)
-		if path == "/settings" {
-			mustContain(t, body, "wxyz", `value="openai/text-embedding-3-small"`, `value="github" selected`)
-		}
-	}
-}
-
-func TestLeavingTheKeyBlankKeepsTheSavedOne(t *testing.T) {
-	e := newSettingsEnv(t)
-	e.do("POST", "/settings/embeddings", url.Values{"preset": {"github"}, "model": {"openai/text-embedding-3-small"}, "api_key": {"first-key-1234"}})
-	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"github"}, "model": {"openai/text-embedding-3-large"}, "api_key": {""}})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
-	}
-	if raw, _ := os.ReadFile(e.creds); !strings.Contains(string(raw), "first-key-1234") {
-		t.Error("a blank key field must not erase the saved key")
-	}
-	if cfg := e.lib.Config(); cfg.Embeddings.Model != "openai/text-embedding-3-large" || cfg.Embeddings.APIKeyRef != "github-models" {
-		t.Errorf("embeddings = %+v", cfg.Embeddings)
 	}
 }
 
@@ -172,7 +137,6 @@ func TestSavingAProviderValidatesBeforeWritingAnything(t *testing.T) {
 		{"model is required", url.Values{"preset": {"ollama"}}, "Indica el modelo"},
 		{"other needs an endpoint", url.Values{"preset": {"other"}, "model": {"m"}}, "Indica la dirección"},
 		{"OpenAI needs a key or a variable", url.Values{"preset": {"openai"}, "model": {"m"}}, "Pega una clave"},
-		{"GitHub Models needs a token", url.Values{"preset": {"github"}, "model": {"m"}}, "Pega una clave"},
 		{"unknown option", url.Values{"preset": {"cohere"}}, "no es válida"},
 	}
 	for _, c := range cases {
@@ -263,9 +227,9 @@ func TestEmbeddingsPostsAreProtectedAgainstForeignOrigins(t *testing.T) {
 
 func TestEachOptionKeepsItsOwnKey(t *testing.T) {
 	e := newSettingsEnv(t)
-	e.do("POST", "/settings/embeddings", url.Values{"preset": {"github"}, "model": {"openai/text-embedding-3-small"}, "api_key": {"github_pat_token_1111"}})
+	e.do("POST", "/settings/embeddings", url.Values{"preset": {"other"}, "endpoint": {"http://localhost:1234/v1"}, "model": {"m"}, "api_key": {"other_token_1111"}})
 
-	// Switching to OpenAI must not reuse the GitHub token.
+	// Switching to OpenAI must not reuse the other provider's token.
 	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"openai"}, "model": {"text-embedding-3-small"}})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422 asking for an OpenAI key", rec.Code)
@@ -280,8 +244,8 @@ func TestEachOptionKeepsItsOwnKey(t *testing.T) {
 	if got := e.lib.Config().Embeddings.APIKeyRef; got != "openai" {
 		t.Errorf("api_key_ref = %q, want openai", got)
 	}
-	// Back to GitHub Models: its token is still there.
-	mustContain(t, e.do("GET", "/settings/embeddings/fields?preset=github", nil).Body.String(), "1111")
+	// Back to the other provider: its token is still there.
+	mustContain(t, e.do("GET", "/settings/embeddings/fields?preset=other", nil).Body.String(), "1111")
 }
 
 func TestConnectionTestNeverEchoesTheProviderBodyEvenWithASavedKey(t *testing.T) {
@@ -305,4 +269,22 @@ func TestNotFoundOnAnEditableEndpointAlsoPointsAtTheAddress(t *testing.T) {
 	e := newSettingsEnv(t)
 	rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {api.URL + "/wrong"}, "model": {"m"}})
 	mustContain(t, rec.Body.String(), "no conoce el modelo", "dirección")
+}
+
+func TestLeavingTheKeyBlankKeepsTheSavedOne(t *testing.T) {
+	e := newSettingsEnv(t)
+	form := func(model, key string) url.Values {
+		return url.Values{"preset": {"openai"}, "model": {model}, "api_key": {key}}
+	}
+	e.do("POST", "/settings/embeddings", form("text-embedding-3-small", "first-key-1234"))
+	rec := e.do("POST", "/settings/embeddings", form("text-embedding-3-large", ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if raw, _ := os.ReadFile(e.creds); !strings.Contains(string(raw), "first-key-1234") {
+		t.Error("a blank key field must not erase the saved key")
+	}
+	if cfg := e.lib.Config(); cfg.Embeddings.Model != "text-embedding-3-large" || cfg.Embeddings.APIKeyRef != "openai" {
+		t.Errorf("embeddings = %+v", cfg.Embeddings)
+	}
 }
