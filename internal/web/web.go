@@ -44,10 +44,12 @@ type Library interface {
 }
 
 func init() {
-	// Los tipos de las extensiones comunes no deben depender del registro de
+	// Los tipos de las extensiones de recursos (scripts, estilos, fuentes, iconos) no deben depender del registro de
 	// Windows, que a veces sirve .js como text/plain.
 	_ = mime.AddExtensionType(".js", "text/javascript; charset=utf-8")
 	_ = mime.AddExtensionType(".css", "text/css; charset=utf-8")
+	_ = mime.AddExtensionType(".woff2", "font/woff2")
+	_ = mime.AddExtensionType(".svg", "image/svg+xml")
 }
 
 type server struct {

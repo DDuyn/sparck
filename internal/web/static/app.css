@@ -1,3 +1,6 @@
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 200 900; font-display: swap; src: url("/static/fonts/source-serif-4-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-style: italic; font-weight: 200 900; font-display: swap; src: url("/static/fonts/source-serif-4-italic.woff2") format("woff2"); }
+
 :root {
   --bg: #f6efdf;
   --bg-soft: #efe6d1;
