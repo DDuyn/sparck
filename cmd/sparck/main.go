@@ -125,6 +125,9 @@ func (e *env) run(args []string) int {
 		return 1
 	}
 	e.configFile = file
+	if cmd == "serve" && !file.Exists && *cfgPath != "" {
+		fmt.Fprintf(stderr, "configuración nueva en %s (se creará al guardar)\n", file.Path)
+	}
 	if len(cfg.Sources) == 0 && cmd != "serve" {
 		fmt.Fprintln(stderr, "error:", noSourcesMsg)
 		return 1

@@ -116,6 +116,11 @@ const ConfigFileName = "sparck.yaml"
 // usuario, y File{Exists: false}.
 func Find(s Search) (Config, File, error) {
 	if s.Explicit != "" {
+		if _, err := os.Stat(s.Explicit); errors.Is(err, fs.ErrNotExist) {
+			// Ruta nueva: arranque en limpio, con el archivo y el índice junto a ella.
+			cfg := Config{Index: IndexConfig{Path: resolve(filepath.Dir(s.Explicit), defaultIndexPath)}}
+			return cfg.WithDefaults(), File{Path: s.Explicit}, nil
+		}
 		cfg, err := Load(s.Explicit)
 		return cfg, File{Path: s.Explicit, Exists: err == nil}, err
 	}

@@ -76,10 +76,34 @@ func TestFindConfigWithoutAnyFileUsesDefaultsInTheUserDir(t *testing.T) {
 	}
 }
 
-func TestFindConfigFailsOnMissingExplicitFile(t *testing.T) {
-	_, _, err := library.FindConfig(library.ConfigSearch{Explicit: filepath.Join(t.TempDir(), "nope.yaml")})
-	if err == nil {
-		t.Fatal("wanted an error for a missing explicit config")
+func TestFindConfigWithMissingExplicitFileStartsFreshBesideIt(t *testing.T) {
+	root := t.TempDir()
+	explicit := filepath.Join(root, "fresh", "sparck.yaml")
+
+	cfg, file, err := library.FindConfig(library.ConfigSearch{Explicit: explicit, WorkDir: filepath.Join(root, "work"), UserDir: filepath.Join(root, "user")})
+	if err != nil {
+		t.Fatalf("FindConfig: %v", err)
+	}
+
+	if file.Path != explicit || file.Exists {
+		t.Errorf("file = %+v, want non-existing %q (where it will be created)", file, explicit)
+	}
+	if len(cfg.Sources) != 0 {
+		t.Errorf("sources = %+v, want none", cfg.Sources)
+	}
+	if want := filepath.Join(root, "fresh", ".sparck", "index.db"); cfg.Index.Path != want {
+		t.Errorf("index path = %q, want %q", cfg.Index.Path, want)
+	}
+}
+
+func TestFindConfigStillFailsOnAnInvalidExplicitFile(t *testing.T) {
+	bad := filepath.Join(t.TempDir(), "bad.yaml")
+	if err := os.WriteFile(bad, []byte("sources: [unclosed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := library.FindConfig(library.ConfigSearch{Explicit: bad}); err == nil {
+		t.Fatal("wanted an error for an invalid explicit config")
 	}
 }
 

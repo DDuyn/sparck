@@ -47,13 +47,28 @@ func TestNoSubcommandRunsServe(t *testing.T) {
 	}
 }
 
-func TestConfigFlagStillWorks(t *testing.T) {
+func TestConfigFlagWithANewPathBehavesLikeNoConfigAtAll(t *testing.T) {
 	e, _, stderr := testEnv(t)
 
-	code := e.run([]string{"-config", e.WorkDir + "/missing.yaml", "index"})
+	code := e.run([]string{"-config", e.WorkDir + "/fresh/sparck.yaml", "index"})
 
-	if code != 1 || !strings.Contains(stderr.String(), "missing.yaml") {
+	if code != 1 || !strings.Contains(stderr.String(), "sparck serve") {
+		t.Fatalf("code = %d, stderr = %q, want 1 pointing to `sparck serve`", code, stderr)
+	}
+}
+
+func TestServeWithANewConfigPathSaysWhereItWillBeSaved(t *testing.T) {
+	e, _, stderr := testEnv(t)
+	path := e.WorkDir + "/fresh/sparck.yaml"
+	e.Serve = func(ctx context.Context, lib *library.Library, addr string) error { return nil }
+
+	code := e.run([]string{"-config", path, "serve"})
+
+	if code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
+	}
+	if got := stderr.String(); !strings.Contains(got, "configuración nueva") || !strings.Contains(got, path) {
+		t.Errorf("stderr = %q, want a notice of a new configuration at %s", got, path)
 	}
 }
 

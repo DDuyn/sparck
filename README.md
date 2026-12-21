@@ -63,7 +63,7 @@ go build -o sparck ./cmd/sparck
 
 ## Configuración
 
-Sparck arranca aunque no exista ningún `sparck.yaml`. Busca `-config ruta`, luego `sparck.yaml` en la carpeta actual y por último en la carpeta de usuario (`~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows); sin ninguno, arranca sin carpetas y con el índice en la carpeta de usuario.
+Sparck arranca aunque no exista ningún `sparck.yaml`. Busca `-config ruta`, luego `sparck.yaml` en la carpeta actual y por último en la carpeta de usuario (`~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows); sin ninguno, arranca sin carpetas y con el índice en la carpeta de usuario. Si `-config` apunta a un archivo que no existe, también arranca sin carpetas y lo crea ahí al guardar, con el índice a su lado: útil para probar el primer arranque (`go run ./cmd/sparck -config .sparck/fresh/sparck.yaml`).
 
 **Primer arranque.** Ejecuta `sparck` (o `sparck serve`): se abre el navegador en una pantalla de bienvenida que pide la carpeta de tu proyecto. Escribe o pega la ruta; Sparck te dice al momento si existe y cuántos `.md` contiene, propone un nombre y, al guardar, indexa y empieza a vigilar la carpeta. Después, en **Ajustes** (`/settings`) puedes añadir, editar (`include`/`exclude`) y quitar Fuentes, y ver qué archivo de configuración se usa. Guardar desde la interfaz reescribe el YAML entero: si lo habías escrito a mano con comentarios, Ajustes te avisa de que se perderán.
 
