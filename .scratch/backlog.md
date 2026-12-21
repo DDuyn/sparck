@@ -16,6 +16,10 @@ Que un compañero sin Go ni terminal pueda usar Sparck. Opción elegida: **aplic
 - Embeddings y chat se configuran por separado: no todos los Proveedores ofrecen los dos.
 - Requiere un ADR y cambiar `PRODUCT.md`: la configuración deja de editarse solo a mano.
 
+## 1b. Endurecer easy-setup — `.scratch/easy-setup-hardening/`
+
+Hallazgos de la retro de `easy-setup`: guardar sin dejar un YAML roto, `/status` sin secretos, arquitectura del cambio en caliente, documentación, test intermitente y la regla de review. Va antes de la 2: la 2 reutiliza la misma pantalla de Ajustes.
+
 ## 2. Configurar el modelo de chat desde la interfaz
 
 Parte de "configurar el uso": el Proveedor y el modelo de chat de la bibliotecaria, ya preparado aunque la bibliotecaria aún no exista. Reutiliza la pantalla de la 1 (opciones preparadas, probar conexión, listar modelos) y añade **GitHub Copilot** mediante el **Copilot SDK** oficial (el usuario inicia sesión con GitHub y se usa su suscripción; gasta *premium requests*; comprobar que hay SDK para Go) y **OpenCode Go**: suscripción con API compatible con OpenAI, solo chat (sin embeddings documentados). Sus modelos gratuitos de Zen solo se pueden usar desde el propio OpenCode. Depende de la 1.

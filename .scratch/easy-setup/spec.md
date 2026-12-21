@@ -135,3 +135,5 @@ El YAML sigue existiendo y se puede editar a mano: la interfaz es otra forma de 
 
 - `thread`, `retro` y `audit` dan por hecho que hay issues de GitHub (`gh`, sub-issues, labels, `retro-pending`). Este repo usa el tracker local de `docs/agents/issue-tracker.md` (`.scratch/<feature>/`, una línea `Status:`, `## Comments`). Por eso `thread` devolvió una frontera vacía con la feature terminada, y la retro tuvo que improvisar dónde dejar el documento y cómo marcar `retro-pending`. Habría que leer `docs/agents/issue-tracker.md` y aplicar su variante local: commits `#NN`, la spec como cuerpo de la feature, y el cierre como comentario más `Status:`.
 - En modo manual con el tracker local no hay dónde registrar el `session_id` ni el coste, y las sesiones caducan. El paso de cierre de `ticket` podría dejarlos en `## Comments`.
+
+**Seguimiento (2026-12-21).** Los hallazgos 1–11 son ahora tickets en `.scratch/easy-setup-hardening/` (01–12). Los hallazgos 12 y 13 son informativos, y el 14 y «Para Ariadna» se resuelven en el plugin.
