@@ -68,7 +68,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome"} {
+	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome", "providers", "provider"} {
 		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
@@ -93,7 +93,8 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /settings/preview", s.preview)
 	mux.HandleFunc("POST /settings/pick-folder", s.pickFolder)
 	mux.HandleFunc("POST /settings/embeddings", s.embeddingsSave)
-	mux.HandleFunc("GET /settings/embeddings/fields", s.embeddingsFields)
+	mux.HandleFunc("GET /settings/embeddings", s.embeddingsCatalog)
+	mux.HandleFunc("GET /settings/embeddings/{provider}", s.embeddingsDetail)
 	mux.HandleFunc("POST /settings/embeddings/test", s.embeddingsTest)
 	mux.HandleFunc("POST /settings/embeddings/models", s.embeddingsModels)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
@@ -131,6 +132,8 @@ type pageData struct {
 	Recent    []recentView            // inicio: modificados recientemente
 	Empty     bool                    // inicio: no hay ningún documento indexado
 	Settings  *settingsView           // /settings y /welcome
+	Catalog   *catalogView            // /settings/embeddings
+	Detail    *embeddingsView         // /settings/embeddings/<proveedor>
 	Specs     []specView
 	Backlinks []docLink // documento: quién lo enlaza
 

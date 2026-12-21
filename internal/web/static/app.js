@@ -16,6 +16,19 @@
     try { localStorage.setItem("theme", next); } catch (err) {}
   });
 
+  // --- Copiar: el botón «Copiar» deja en el portapapeles el comando de su atributo data-copy.
+  // Sin JavaScript el botón no se muestra y el comando sigue visible y seleccionable.
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-copy]");
+    if (!btn || !navigator.clipboard) return;
+    navigator.clipboard.writeText(btn.dataset.copy).then(function () {
+      var label = btn.lastChild;
+      var old = label.textContent;
+      label.textContent = "Copiado";
+      setTimeout(function () { label.textContent = old; }, 1500);
+    });
+  });
+
   // --- Árbol: marca el documento actual y despliega su rama --------------------
   function syncTree() {
     var tree = document.getElementById("tree");

@@ -1,0 +1,13 @@
+{{define "title"}}Búsqueda por significado · Sparck{{end}}
+{{define "page"}}<div id="page" class="page page-single">
+<main id="content" class="settings providers">
+<header class="page-head">{{template "icon" "gear"}}<h1>Búsqueda por significado</h1></header>
+<p class="lede">Elige quién calcula los vectores que permiten encontrar documentos por lo que dicen. Puedes cambiarlo cuando quieras.</p>
+{{with .Catalog}}{{with .Error}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
+<section aria-labelledby="recommended-title"><h2 id="recommended-title">Recomendado</h2>
+<ul class="provider-list">{{range .Recommended}}{{template "provider-card" .}}{{end}}</ul></section>
+<section aria-labelledby="others-title"><h2 id="others-title">Otras opciones</h2>
+<ul class="provider-list">{{range .Others}}{{template "provider-card" .}}{{end}}</ul></section>{{end}}
+<p><a href="/settings">{{template "icon" "back"}}Volver a Ajustes</a></p>
+</main>
+</div>{{end}}

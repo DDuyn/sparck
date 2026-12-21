@@ -17,40 +17,10 @@ const (
 	probeTimeout = 30 * time.Second
 )
 
-// providerLabels son las etiquetas de los Proveedores del catálogo: lo único
-// del formulario que no sale de él. Sin etiqueta se muestra el id.
-var providerLabels = map[string]string{
-	"none":   "Ninguno (solo búsqueda por texto)",
-	"openai": "OpenAI",
-	"ollama": "Ollama (en tu equipo)",
-	"other":  "Otro compatible con OpenAI",
-}
-
-func providerLabel(p library.Provider) string {
-	if l, ok := providerLabels[p.ID]; ok {
-		return l
-	}
-	return p.ID
-}
-
-func findProvider(id string) (library.Provider, bool) {
-	for _, p := range library.Providers() {
-		if p.ID == id {
-			return p, true
-		}
-	}
-	return library.Provider{}, false
-}
-
-type providerOption struct {
-	Value, Label string
-	Selected     bool
-}
-
 // embeddingsView son los datos del formulario del Proveedor.
 type embeddingsView struct {
 	Provider    library.Provider
-	Options     []providerOption
+	Info        providerInfo
 	Endpoint    string
 	Model       string
 	KeyEnv      string
@@ -81,10 +51,7 @@ func (s *server) viewFromConfig(c library.EmbeddingsConfig) *embeddingsView {
 
 // newEmbeddingsView prepara el formulario de un Proveedor con sus valores por defecto.
 func (s *server) newEmbeddingsView(p library.Provider) *embeddingsView {
-	v := &embeddingsView{Provider: p, Endpoint: p.DefaultEndpoint, Model: p.DefaultModel, Suggestions: p.Suggestions}
-	for _, o := range library.Providers() {
-		v.Options = append(v.Options, providerOption{Value: o.ID, Label: providerLabel(o), Selected: o.ID == p.ID})
-	}
+	v := &embeddingsView{Provider: p, Info: presentationOf(p), Endpoint: p.DefaultEndpoint, Model: p.DefaultModel, Suggestions: p.Suggestions}
 	if p.Credential != "" {
 		k := s.lib.EmbeddingsKey(library.EmbeddingsConfig{APIKeyRef: p.Credential}, "")
 		v.HasKey, v.KeyHint = k.Saved, k.Hint
@@ -103,7 +70,7 @@ type embeddingsForm struct {
 // readEmbeddings lee el formulario y construye la configuración. Si el
 // Proveedor no está en el catálogo, devuelve ok = false con el error en la vista.
 func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
-	p, found := findProvider(r.PostFormValue("provider"))
+	p, found := library.Lookup(r.PostFormValue("provider"))
 	if !found {
 		p = library.Providers()[0]
 	}
@@ -185,7 +152,9 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 
 	f, ok := s.readEmbeddings(r)
 	if !ok {
-		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
+		cat := s.catalogView(r)
+		cat.Error = f.view.Errors["provider"]
+		s.renderProviders(w, r, http.StatusUnprocessableEntity, cat)
 		return
 	}
 	cfg := s.lib.Config()
@@ -195,38 +164,19 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	})
 	if len(library.EmbeddingsErrors(err)) > 0 {
 		setFieldErrors(f.view, err, true) // la validación de Apply, la única
-		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
+		s.renderProvider(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
 	if err != nil {
 		log.Printf("web: apply embeddings: %v", err)
 		f.view.Errors["provider"] = &fieldErr{"provider", "apply", applyFailure(err)}
-		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
+		s.renderProvider(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
 	v := s.viewFromConfig(cfg.Embeddings)
 	v.Saved = true
 	w.Header().Set("HX-Trigger", statusRefreshEvent)
-	s.renderSettingsWith(w, r, http.StatusOK, v)
-}
-
-// renderSettingsWith pinta /settings con el formulario del Proveedor dado y las
-// Fuentes tal como están configuradas.
-func (s *server) renderSettingsWith(w http.ResponseWriter, r *http.Request, status int, v *embeddingsView) {
-	view := &settingsView{Rows: rowsFromConfig(s.lib.Config(), true), Embeddings: v}
-	if len(view.Rows) == 0 {
-		view.Rows = []sourceRow{blankRow(0, true)}
-	}
-	s.renderSettings(w, r, status, "settings", view)
-}
-
-// embeddingsFields devuelve los campos de una opción al cambiarla en el desplegable.
-func (s *server) embeddingsFields(w http.ResponseWriter, r *http.Request) {
-	p, ok := findProvider(r.URL.Query().Get("provider"))
-	if !ok {
-		p = library.Providers()[0]
-	}
-	s.renderPartial(w, "embeddings-fields", s.newEmbeddingsView(p))
+	s.renderProvider(w, r, http.StatusOK, v)
 }
 
 type probeView struct {

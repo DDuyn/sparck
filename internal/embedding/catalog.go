@@ -64,8 +64,8 @@ func (p Provider) HelpFor(cause Cause, model string) string {
 }
 
 // Catalog es la única fuente de las reglas de los Proveedores. Añadir uno es
-// añadir una entrada (más un Adaptador, si hace falta uno nuevo, y su etiqueta
-// en la web).
+// añadir una entrada (más un Adaptador, si hace falta uno nuevo, y su fila de
+// presentación en la web).
 var Catalog = []Provider{
 	{ID: "none", Adapter: "none"},
 	{ID: "openai", Adapter: "openai", DefaultEndpoint: OpenAIEndpoint, AsksKey: true, KeyRequired: true, CanList: true,

@@ -14,19 +14,17 @@ import (
 	"github.com/dduyn/sparck/internal/library"
 )
 
-func TestSettingsListsExactlyTheCatalogProviders(t *testing.T) {
-	body := newSettingsEnv(t).do("GET", "/settings", nil).Body.String()
-	sel := regexp.MustCompile(`(?s)<select name="provider".*?</select>`).FindString(body)
-	var got []string
-	for _, m := range regexp.MustCompile(`<option value="([^"]*)"`).FindAllStringSubmatch(sel, -1) {
+func TestTheCatalogPageListsExactlyTheCatalogProviders(t *testing.T) {
+	body := newSettingsEnv(t).do("GET", "/settings/embeddings", nil).Body.String()
+	var got, want []string
+	for _, m := range regexp.MustCompile(`href="/settings/embeddings/([^"]+)"`).FindAllStringSubmatch(body, -1) {
 		got = append(got, m[1])
 	}
-	var want []string
 	for _, p := range library.Providers() {
 		want = append(want, p.ID)
 	}
-	if strings.Join(got, ",") != "none,openai,ollama,other" || strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Errorf("options = %v, catalog = %v", got, want)
+	if strings.Join(got, ",") != "ollama,openai,other,none" || len(got) != len(want) {
+		t.Errorf("cards = %v, catalog = %v", got, want)
 	}
 }
 
@@ -176,10 +174,10 @@ func TestAProviderAddedToTheCatalogNeedsNoOtherChange(t *testing.T) {
 	})
 	e := newSettingsEnv(t)
 
-	mustContain(t, e.do("GET", "/settings", nil).Body.String(), `<option value="acme"`)
-	fields := e.do("GET", "/settings/embeddings/fields?provider=acme", nil).Body.String()
-	mustContain(t, fields, `name="api_key"`, `name="model"`, "acme-embed")
-	mustNotContain(t, fields, `name="endpoint"`)
+	mustContain(t, e.do("GET", "/settings/embeddings", nil).Body.String(), `href="/settings/embeddings/acme"`)
+	detail := e.do("GET", "/settings/embeddings/acme", nil).Body.String()
+	mustContain(t, detail, `name="api_key"`, `name="model"`, "acme-embed")
+	mustNotContain(t, detail, `name="endpoint"`)
 
 	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"acme"}, "model": {"m"}})
 	if rec.Code != http.StatusUnprocessableEntity {
@@ -194,7 +192,7 @@ func TestAProviderAddedToTheCatalogNeedsNoOtherChange(t *testing.T) {
 	if got := e.lib.Config().Embeddings; got.Endpoint != "https://acme.example/v1" || got.APIKeyRef != "acme" {
 		t.Errorf("saved = %+v", got)
 	}
-	mustContain(t, e.do("GET", "/settings", nil).Body.String(), `value="acme" selected`)
+	mustContain(t, e.do("GET", "/settings/embeddings", nil).Body.String(), `class="provider-card current" href="/settings/embeddings/acme"`)
 }
 
 func TestAnExistingYAMLOfEachProviderShowsTheRightProvider(t *testing.T) {
@@ -213,6 +211,6 @@ func TestAnExistingYAMLOfEachProviderShowsTheRightProvider(t *testing.T) {
 		if _, err := e.lib.Reconfigure(t.Context(), cfg); err != nil {
 			t.Fatalf("%s: %v", want, err)
 		}
-		mustContain(t, e.do("GET", "/settings", nil).Body.String(), `value="`+want+`" selected`)
+		mustContain(t, e.do("GET", "/settings/embeddings", nil).Body.String(), `class="provider-card current" href="/settings/embeddings/`+want+`"`)
 	}
 }

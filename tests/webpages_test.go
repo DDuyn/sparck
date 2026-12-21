@@ -45,8 +45,8 @@ func TestSettingsGroupsSourcesAndEmbeddingsInPanelsWithTheirAnchors(t *testing.T
 	mustContain(t, body,
 		`<section class="panel" aria-labelledby="sources-title">`,
 		`<h2 id="sources-title">Carpetas (Fuentes)</h2>`,
-		`<section class="panel" aria-labelledby="embeddings-title">`,
-		`<h2 id="embeddings-title">Búsqueda semántica (Proveedor de embeddings)</h2>`,
+		`<section class="panel provider-summary" aria-labelledby="embeddings-title">`,
+		`<h2 id="embeddings-title">Búsqueda por significado</h2>`,
 	)
 }
 

@@ -13,9 +13,9 @@ import (
 
 const githubModelsEndpoint = "https://models.github.ai/inference"
 
-func TestSettingsOffersThePreparedProviders(t *testing.T) {
-	body := newSettingsEnv(t).do("GET", "/settings", nil).Body.String()
-	mustContain(t, body, `name="provider"`, "Ninguno", "OpenAI", "Ollama", "Otro compatible con OpenAI")
+func TestTheCatalogOffersThePreparedProviders(t *testing.T) {
+	body := newSettingsEnv(t).do("GET", "/settings/embeddings", nil).Body.String()
+	mustContain(t, body, "Solo texto", "OpenAI", "Ollama", "Otro compatible con OpenAI")
 	mustNotContain(t, body, "GitHub Models", `value="github"`, "models:read")
 }
 
@@ -42,13 +42,13 @@ func TestAGitHubModelsEndpointIsTreatedAsAnyOtherCompatibleProvider(t *testing.T
 	if _, err := e.lib.Reconfigure(t.Context(), base); err != nil {
 		t.Fatalf("a keyless config must validate like any other compatible one: %v", err)
 	}
-	mustContain(t, e.do("GET", "/settings", nil).Body.String(), `value="other" selected`)
+	mustContain(t, e.do("GET", "/settings/embeddings", nil).Body.String(), `class="provider-card current" href="/settings/embeddings/other"`)
 }
 
 func TestEachOptionAsksOnlyForWhatItNeeds(t *testing.T) {
 	e := newSettingsEnv(t)
 	fields := func(provider string) string {
-		return e.do("GET", "/settings/embeddings/fields?provider="+provider, nil).Body.String()
+		return e.do("GET", "/settings/embeddings/"+provider, nil).Body.String()
 	}
 	mustNotContain(t, fields("none"), `name="model"`, `name="api_key"`)
 	mustContain(t, fields("openai"), `name="model"`, `name="api_key"`)
@@ -61,7 +61,7 @@ func TestEachOptionAsksOnlyForWhatItNeeds(t *testing.T) {
 func TestListingModelsIsOfferedOnlyWhereTheProviderCanDoIt(t *testing.T) {
 	e := newSettingsEnv(t)
 	for provider, want := range map[string]bool{"none": false, "openai": true, "ollama": true, "other": true} {
-		body := e.do("GET", "/settings/embeddings/fields?provider="+provider, nil).Body.String()
+		body := e.do("GET", "/settings/embeddings/"+provider, nil).Body.String()
 		if got := strings.Contains(body, "/settings/embeddings/models"); got != want {
 			t.Errorf("%s: model listing control = %v, want %v", provider, got, want)
 		}
@@ -235,7 +235,7 @@ func TestEachOptionKeepsItsOwnKey(t *testing.T) {
 		t.Fatalf("status = %d, want 422 asking for an OpenAI key", rec.Code)
 	}
 	mustContain(t, rec.Body.String(), "Pega una clave")
-	mustNotContain(t, e.do("GET", "/settings/embeddings/fields?provider=openai", nil).Body.String(), "1111")
+	mustNotContain(t, e.do("GET", "/settings/embeddings/openai", nil).Body.String(), "1111")
 
 	rec = e.do("POST", "/settings/embeddings", url.Values{"provider": {"openai"}, "model": {"text-embedding-3-small"}, "api_key": {"sk-openai-key-2222"}})
 	if rec.Code != http.StatusOK {
@@ -245,7 +245,7 @@ func TestEachOptionKeepsItsOwnKey(t *testing.T) {
 		t.Errorf("api_key_ref = %q, want openai", got)
 	}
 	// Back to the other provider: its token is still there.
-	mustContain(t, e.do("GET", "/settings/embeddings/fields?provider=other", nil).Body.String(), "1111")
+	mustContain(t, e.do("GET", "/settings/embeddings/other", nil).Body.String(), "1111")
 }
 
 func TestConnectionTestNeverEchoesTheProviderBodyEvenWithASavedKey(t *testing.T) {
