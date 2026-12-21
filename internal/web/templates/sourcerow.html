@@ -1,9 +1,7 @@
 {{/* Una Fuente del formulario. Los campos se repiten, uno por fila (name, path, include, exclude). */ -}}
 {{define "source-row"}}<fieldset class="source-row">
-<label>Carpeta
-<input name="path" value="{{.Path}}" placeholder="/ruta/a/tu/proyecto" autocomplete="off" spellcheck="false"
- hx-get="/settings/preview" hx-trigger="input changed delay:300ms" hx-target="#preview-{{.Index}}" hx-swap="outerHTML" hx-include="closest .source-row" hx-vals='{"row": {{.Index}}}' hx-sync="this:replace">
-</label>
+<div class="field"><label for="path-{{.Index}}">Carpeta</label>
+<div class="path-line">{{template "path-input" .}}{{if .CanPick}}<button type="button" class="pick-folder" hx-post="/settings/pick-folder" hx-include="closest .source-row" hx-vals='{"row": {{.Index}}}' hx-target="#preview-{{.Index}}" hx-swap="outerHTML" hx-sync="closest .source-row:replace"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Elegir carpeta…</button>{{end}}</div></div>
 {{if .Errors.path}}<p class="field-error" role="alert">{{.Errors.path}}</p>{{end}}
 <span id="preview-{{.Index}}" class="preview" aria-live="polite"></span>
 <label>Nombre {{template "name-input" .}}</label>
@@ -15,7 +13,10 @@
 <button type="submit" name="remove" value="{{.Index}}" class="danger">Quitar</button>{{end}}
 </fieldset>{{end}}
 
+{{define "path-input"}}<input id="path-{{.Index}}" name="path" value="{{.Path}}" placeholder="/ruta/a/tu/proyecto" autocomplete="off" spellcheck="false"{{if .OOB}} hx-swap-oob="true"{{end}}
+ hx-get="/settings/preview" hx-trigger="input changed delay:300ms" hx-target="#preview-{{.Index}}" hx-swap="outerHTML" hx-include="closest .source-row" hx-vals='{"row": {{.Index}}}' hx-sync="this:replace">{{end}}
+
 {{define "name-input"}}<input id="name-{{.Index}}" name="name" value="{{.Name}}" autocomplete="off"{{if .OOB}} hx-swap-oob="true"{{end}}>{{end}}
 
 {{/* Respuesta de la validación de la ruta: el mensaje y, si el nombre está vacío, el nombre propuesto. */ -}}
-{{define "preview"}}<span id="preview-{{.Row}}" class="preview{{if .Kind}} preview-{{.Kind}}{{end}}" aria-live="polite">{{.Message}}</span>{{with .Name}}{{template "name-input" .}}{{end}}{{end}}
+{{define "preview"}}<span id="preview-{{.Row}}" class="preview{{if .Kind}} preview-{{.Kind}}{{end}}" aria-live="polite">{{.Message}}</span>{{with .Name}}{{template "name-input" .}}{{end}}{{with .Path}}{{template "path-input" .}}{{end}}{{end}}

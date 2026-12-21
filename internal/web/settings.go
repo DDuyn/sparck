@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -21,6 +22,17 @@ type Option func(*server)
 // se escriben en disco.
 func WithConfigFile(f library.ConfigFile) Option { return func(s *server) { s.configFile = f } }
 
+// FolderPicker abre el selector de carpetas del sistema; la web solo lo usa si
+// está disponible y la petición viene del propio ordenador. Pick devuelve
+// picked=false si la persona cancela el diálogo.
+type FolderPicker interface {
+	Available() bool
+	Pick(ctx context.Context, initial string) (path string, picked bool, err error)
+}
+
+// WithFolderPicker activa el botón «Elegir carpeta…» con el selector dado.
+func WithFolderPicker(p FolderPicker) Option { return func(s *server) { s.picker = p } }
+
 // statusRefreshEvent lo emite una respuesta de htmx para que el indicador de
 // estado se actualice sin esperar a su sondeo.
 const statusRefreshEvent = "sparck:refresh-status"
@@ -34,7 +46,8 @@ type sourceRow struct {
 	Exclude  string
 	Errors   map[string]string // por campo ("name", "path")
 	Advanced bool              // muestra include/exclude y «Quitar»
-	OOB      bool              // el campo de nombre se devuelve como swap fuera de banda
+	OOB      bool              // el campo de nombre o de ruta se devuelve como swap fuera de banda
+	CanPick  bool              // muestra «Elegir carpeta…»
 }
 
 // settingsView son los datos de /settings y /welcome.
@@ -53,6 +66,7 @@ type previewView struct {
 	Message string
 	Kind    string // "ok", "warn" o ""
 	Name    *sourceRow
+	Path    *sourceRow // la ruta elegida con el selector, como swap fuera de banda
 }
 
 func (s *server) welcome(w http.ResponseWriter, r *http.Request) {
@@ -185,22 +199,34 @@ var fieldMessages = map[string]string{
 // cuántos Documentos tendría; y, si el nombre está vacío, lo propone.
 func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	row, _ := strconv.Atoi(r.URL.Query().Get("row"))
+	q := r.URL.Query()
+	v := pathPreview(row, normalizePath(q.Get("path")), q.Get("name"), q.Get("include"), q.Get("exclude"))
+	s.renderPreview(w, v)
+}
+
+// pathPreview valida una ruta: si existe, si es una carpeta y cuántos
+// Documentos tendría; y, si el nombre está vacío, lo propone.
+func pathPreview(row int, path, name, include, exclude string) previewView {
 	v := previewView{Row: row}
-	path := normalizePath(r.URL.Query().Get("path"))
-	if path != "" {
-		p := library.PreviewSource(path, lines(r.URL.Query().Get("include")), lines(r.URL.Query().Get("exclude")))
-		switch {
-		case !p.Exists:
-			v.Message, v.Kind = "La carpeta no existe.", "warn"
-		case !p.IsDir:
-			v.Message, v.Kind = "La ruta existe pero no es una carpeta.", "warn"
-		default:
-			v.Message, v.Kind = "Carpeta encontrada · "+countText(p), "ok"
-			if strings.TrimSpace(r.URL.Query().Get("name")) == "" {
-				v.Name = &sourceRow{Index: row, Name: filepath.Base(path), OOB: true}
-			}
+	if path == "" {
+		return v
+	}
+	p := library.PreviewSource(path, lines(include), lines(exclude))
+	switch {
+	case !p.Exists:
+		v.Message, v.Kind = "La carpeta no existe.", "warn"
+	case !p.IsDir:
+		v.Message, v.Kind = "La ruta existe pero no es una carpeta.", "warn"
+	default:
+		v.Message, v.Kind = "Carpeta encontrada · "+countText(p), "ok"
+		if strings.TrimSpace(name) == "" {
+			v.Name = &sourceRow{Index: row, Name: filepath.Base(path), OOB: true}
 		}
 	}
+	return v
+}
+
+func (s *server) renderPreview(w http.ResponseWriter, v previewView) {
 	var buf bytes.Buffer
 	if err := s.pages["settings"].ExecuteTemplate(&buf, "preview", v); err != nil {
 		log.Printf("web: template preview: %v", err)
@@ -210,6 +236,51 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = buf.WriteTo(w)
+}
+
+// pickFolder abre el selector del sistema y devuelve la carpeta elegida como el
+// parcial de la vista previa más el campo de ruta relleno.
+func (s *server) pickFolder(w http.ResponseWriter, r *http.Request) {
+	if !s.canPick(r) {
+		http.NotFound(w, r)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario no válido", http.StatusBadRequest)
+		return
+	}
+	row, _ := strconv.Atoi(r.PostFormValue("row"))
+	path, picked, err := s.picker.Pick(r.Context(), s.initialFolder(normalizePath(r.PostFormValue("path"))))
+	if err != nil {
+		log.Printf("web: pick folder: %v", err)
+		http.Error(w, "error interno", http.StatusInternalServerError)
+		return
+	}
+	if !picked {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	v := pathPreview(row, path, r.PostFormValue("name"), r.PostFormValue("include"), r.PostFormValue("exclude"))
+	v.Path = &sourceRow{Index: row, Path: path, OOB: true, CanPick: true}
+	s.renderPreview(w, v)
+}
+
+// initialFolder es donde se abre el diálogo: la carpeta del campo si existe y
+// es una carpeta; si no, la carpeta personal.
+func (s *server) initialFolder(path string) string {
+	if path != "" {
+		if p := library.PreviewSource(path, nil, nil); p.Exists && p.IsDir {
+			return path
+		}
+	}
+	home, _ := os.UserHomeDir()
+	return home
+}
+
+// canPick dice si se ofrece el selector a esta petición: hay selector
+// disponible y la petición viene del propio ordenador.
+func (s *server) canPick(r *http.Request) bool {
+	return s.picker != nil && s.picker.Available() && isLoopback(r.RemoteAddr)
 }
 
 func countText(p library.SourcePreview) string {
@@ -234,6 +305,11 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 			log.Printf("web: settings: %v", err)
 		}
 		view.HasComments = has
+	}
+	if s.canPick(r) {
+		for i := range view.Rows {
+			view.Rows[i].CanPick = true
+		}
 	}
 	data := &pageData{Settings: view}
 	s.withTree(r, data, "", "")

@@ -55,6 +55,7 @@ func init() {
 type server struct {
 	lib        Library
 	configFile library.ConfigFile
+	picker     FolderPicker                  // nil = sin selector de carpetas
 	mu         sync.Mutex                    // serializa los guardados de la configuración
 	pages      map[string]*template.Template // por página: layout + parciales + la página
 }
@@ -88,6 +89,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /settings", s.settings)
 	mux.HandleFunc("POST /settings", s.settingsSave)
 	mux.HandleFunc("GET /settings/preview", s.preview)
+	mux.HandleFunc("POST /settings/pick-folder", s.pickFolder)
 	mux.HandleFunc("POST /settings/embeddings", s.embeddingsSave)
 	mux.HandleFunc("GET /settings/embeddings/fields", s.embeddingsFields)
 	mux.HandleFunc("POST /settings/embeddings/test", s.embeddingsTest)

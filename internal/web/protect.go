@@ -65,3 +65,13 @@ func ownOrigin(r *http.Request, allowed map[string]bool) bool {
 	}
 	return allowed[strings.ToLower(u.Host)]
 }
+
+// isLoopback dice si remoteAddr (host:puerto) es del propio ordenador.
+func isLoopback(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}

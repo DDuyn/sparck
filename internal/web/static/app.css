@@ -506,3 +506,13 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .message p { color: var(--muted); }
 .message .button { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 .empty { color: var(--muted); }
+
+/* --- Campo «Carpeta» con el selector del sistema --- */
+.field { display: grid; gap: 4px; font-size: 14px; }
+.path-line { display: flex; gap: 8px; align-items: stretch; }
+.path-line input { flex: 1; min-width: 0; }
+.settings button.pick-folder { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 600px) {
+  .path-line { flex-direction: column; }
+  .settings button.pick-folder { justify-content: center; }
+}
