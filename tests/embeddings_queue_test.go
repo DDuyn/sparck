@@ -216,7 +216,7 @@ func TestAFailingProviderLeavesEmbeddingsPendingAndReportsTheError(t *testing.T)
 		t.Fatalf("WaitEmbeddings err = %v, want the provider's error", err)
 	}
 	st := status(t, lib)
-	if st.Embeddings.Pending == 0 || st.Embeddings.Error == "" {
+	if st.Embeddings.Pending == 0 || st.Embeddings.Cause == "" {
 		t.Errorf("status = %+v", st.Embeddings)
 	}
 	// La búsqueda de texto sigue funcionando.
@@ -228,7 +228,7 @@ func TestAFailingProviderLeavesEmbeddingsPendingAndReportsTheError(t *testing.T)
 	fake.fail.Store(false)
 	mustIndex(t, lib)
 	waitEmbeddings(t, lib)
-	if st := status(t, lib); st.Embeddings.Pending != 0 || st.Embeddings.Error != "" {
+	if st := status(t, lib); st.Embeddings.Pending != 0 || st.Embeddings.Cause != "" {
 		t.Errorf("after recovering: %+v", st.Embeddings)
 	}
 	if got := searchPaths(t, lib, "dinero"); !reflect.DeepEqual(got, []string{facturacion}) {
@@ -346,7 +346,7 @@ func TestAProviderThatPanicsDoesNotTakeTheProcessDown(t *testing.T) {
 	fake.panics.Store(false)
 	mustIndex(t, lib)
 	waitEmbeddings(t, lib)
-	if st := status(t, lib); st.Embeddings.Pending != 0 || st.Embeddings.Error != "" {
+	if st := status(t, lib); st.Embeddings.Pending != 0 || st.Embeddings.Cause != "" {
 		t.Errorf("after recovering: %+v", st.Embeddings)
 	}
 }

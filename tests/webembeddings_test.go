@@ -196,7 +196,7 @@ func TestConnectionTestSaysWhyItFailsWithoutLeakingTheKey(t *testing.T) {
 	closed := api.URL
 	api.Close()
 	rec := e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"other"}, "endpoint": {closed}, "model": {"m"}})
-	mustContain(t, rec.Body.String(), "No se puede conectar")
+	mustContain(t, rec.Body.String(), "Sin conexión")
 
 	rec = e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"ollama"}})
 	mustContain(t, rec.Body.String(), "Indica el modelo")

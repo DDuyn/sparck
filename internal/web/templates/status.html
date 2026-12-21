@@ -4,6 +4,6 @@
 {{- if .Embeddings.Enabled}}
 <span title="Modelo {{.Embeddings.Model}}">· {{.Embeddings.Embedded}} embeddings ({{.Embeddings.Model}})</span>
 {{- if .Embeddings.Pending}} <span class="status-pending">· {{.Embeddings.Pending}} pendientes</span>{{end}}
-{{- if .Embeddings.Error}} <span class="status-error" title="{{.Embeddings.Error}}">· {{.Embeddings.Error}}</span>{{end}}
+{{- if .Failure}} <span class="status-error" title="{{.Failure}}">· {{.Failure}}</span>{{end}}
 {{- end}}
 </div>{{end}}

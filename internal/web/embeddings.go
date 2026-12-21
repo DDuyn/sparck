@@ -290,27 +290,39 @@ func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string, 
 	return f, true
 }
 
-// describeProbeError explica en castellano por qué falló una prueba. Nunca
-// incluye el texto del error, que podría contener una clave.
+// failureText es lo que la web dice de un fallo del Proveedor, igual en el
+// estado y en «Probar conexión»: la causa y la ayuda que el catálogo da para
+// ese Proveedor. Nunca incluye el texto del error, que podría traer una clave.
+func failureText(cause library.Cause, p library.Provider, model string) string {
+	var head string
+	switch cause {
+	case library.CauseUnreachable:
+		head = "Sin conexión con el Proveedor."
+	case library.CauseUnauthorized:
+		head = "El Proveedor rechaza la clave."
+	case library.CauseModelNotFound:
+		head = "El Proveedor no conoce el modelo «" + model + "»."
+	default:
+		return "El Proveedor ha respondido con un error; el detalle está en el registro de Sparck."
+	}
+	if help := p.HelpFor(cause, model); help != "" {
+		head += " " + help
+	}
+	return head
+}
+
+// describeProbeError explica en castellano por qué falló una prueba.
 func describeProbeError(err error, f embeddingsForm) string {
-	switch {
-	case errors.Is(err, library.ErrUnreachable):
-		return "No se puede conectar con el Proveedor. Comprueba la dirección y tu conexión."
-	case errors.Is(err, library.ErrUnauthorized):
-		return "El Proveedor rechaza la clave. Comprueba que es correcta y que no ha caducado."
-	case errors.Is(err, library.ErrModelNotFound):
-		msg := "El Proveedor no conoce el modelo «" + f.cfg.Model + "»."
-		if f.view.Provider.AsksEndpoint {
-			msg += " Si el nombre es correcto, revisa la dirección del servidor: puede que no sea la de su API."
-		}
-		return msg
-	case errors.Is(err, library.ErrNoModelList):
+	if errors.Is(err, library.ErrNoModelList) {
 		return "Este Proveedor no ofrece la lista de modelos; escribe el nombre a mano."
 	}
-	// El detalle puede traer el cuerpo de la respuesta, que algunos Proveedores
-	// rellenan con la petición (y su clave): se registra, pero no se muestra.
-	log.Printf("web: embeddings probe: %v", err)
-	return "El Proveedor ha respondido con un error. Revisa la dirección, el modelo y la clave; el detalle está en el registro de Sparck."
+	cause := library.ClassifyError(err)
+	if cause == library.CauseOther {
+		// El detalle puede traer el cuerpo de la respuesta, que algunos Proveedores
+		// rellenan con la petición (y su clave): se registra, pero no se muestra.
+		log.Printf("web: embeddings probe: %v", err)
+	}
+	return failureText(cause, f.view.Provider, f.cfg.Model)
 }
 
 func (s *server) renderPartial(w http.ResponseWriter, name string, data any) {

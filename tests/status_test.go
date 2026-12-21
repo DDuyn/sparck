@@ -90,8 +90,8 @@ func TestStatusNeverShowsTheProviderResponseBody(t *testing.T) {
 	page := get("GET", "/").Body.String()
 	mustNotContain(t, page, key)
 	mustNotContain(t, page, "bad request from")
-	if e := status(t, lib).Embeddings.Error; strings.Contains(e, key) || strings.Contains(e, "bad request") {
-		t.Errorf("Status.Embeddings.Error leaks the body: %q", e)
+	if es := status(t, lib).Embeddings; es.Cause != library.CauseOther {
+		t.Errorf("Cause = %q, want %q", es.Cause, library.CauseOther)
 	}
 }
 
@@ -101,7 +101,7 @@ func TestStatusClassifiesRejectedKeyAndUnreachableProvider(t *testing.T) {
 		want   string
 	}{
 		"rejected key": {http.StatusUnauthorized, "rechaza la clave"},
-		"unreachable":  {0, "sin conexión"},
+		"unreachable":  {0, "Sin conexión"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

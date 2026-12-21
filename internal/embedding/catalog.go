@@ -4,7 +4,35 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 )
+
+// Cause es la causa clasificada de un fallo del Proveedor: un conjunto cerrado.
+// Es lo único del error que sale de la biblioteca (el texto puede traer una
+// clave).
+type Cause string
+
+const (
+	CauseUnreachable   Cause = "unreachable"     // sin conexión
+	CauseUnauthorized  Cause = "unauthorized"    // clave rechazada
+	CauseModelNotFound Cause = "model-not-found" // modelo inexistente
+	CauseOther         Cause = "other"           // cualquier otro error
+)
+
+// Classify clasifica err; nil no tiene causa.
+func Classify(err error) Cause {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, ErrUnreachable):
+		return CauseUnreachable
+	case errors.Is(err, ErrUnauthorized):
+		return CauseUnauthorized
+	case errors.Is(err, ErrModelNotFound):
+		return CauseModelNotFound
+	}
+	return CauseOther
+}
 
 // Provider es una entrada del catálogo: las reglas de un Proveedor que el
 // formulario de Ajustes, Open, Reconfigure y Apply comparten.
@@ -24,6 +52,15 @@ type Provider struct {
 	Credential       string
 	DefaultModel     string
 	Suggestions      []string
+	// Help es la ayuda accionable de cada causa de fallo, en castellano. {model}
+	// se sustituye por el modelo configurado.
+	Help map[Cause]string
+}
+
+// HelpFor devuelve la ayuda de este Proveedor para cause, con model puesto; vacía
+// si el catálogo no tiene ayuda para esa causa.
+func (p Provider) HelpFor(cause Cause, model string) string {
+	return strings.ReplaceAll(p.Help[cause], "{model}", model)
 }
 
 // Catalog es la única fuente de las reglas de los Proveedores. Añadir uno es
@@ -32,11 +69,25 @@ type Provider struct {
 var Catalog = []Provider{
 	{ID: "none", Adapter: "none"},
 	{ID: "openai", Adapter: "openai", DefaultEndpoint: OpenAIEndpoint, AsksKey: true, KeyRequired: true, CanList: true,
-		Credential: "openai", DefaultModel: "text-embedding-3-small"},
+		Credential: "openai", DefaultModel: "text-embedding-3-small",
+		Help: map[Cause]string{
+			CauseUnreachable:   "Comprueba tu conexión a internet.",
+			CauseUnauthorized:  "Revisa la clave de OpenAI y su caducidad.",
+			CauseModelNotFound: "Revisa el nombre del modelo en la documentación de OpenAI.",
+		}},
 	{ID: "ollama", Adapter: "ollama", DefaultEndpoint: OllamaEndpoint, Fallback: true, AsksEndpoint: true, CanList: true,
-		DefaultModel: "nomic-embed-text"},
+		DefaultModel: "nomic-embed-text",
+		Help: map[Cause]string{
+			CauseUnreachable:   "Ollama no responde: instálalo y arráncalo desde ollama.com, o revisa la dirección si está en otra máquina.",
+			CauseModelNotFound: "Ollama no tiene ese modelo: descárgalo con «ollama pull {model}».",
+		}},
 	{ID: "other", Adapter: "openai", Fallback: true, AsksEndpoint: true, EndpointRequired: true, AsksKey: true, CanList: true,
-		Credential: "openai-compatible"},
+		Credential: "openai-compatible",
+		Help: map[Cause]string{
+			CauseUnreachable:   "Revisa la dirección del servidor y que esté en marcha.",
+			CauseUnauthorized:  "Revisa la clave y su caducidad.",
+			CauseModelNotFound: "Revisa el nombre del modelo y, si es correcto, revisa la dirección: puede que no sea la de su API.",
+		}},
 }
 
 // Lookup devuelve el Proveedor del catálogo con ese id.

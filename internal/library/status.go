@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -28,7 +27,8 @@ type EmbeddingsStatus struct {
 	Model    string // modelo del Proveedor
 	Embedded int    // Fragmentos con vector
 	Pending  int    // Fragmentos a la espera de su vector
-	Error    string // último error del Proveedor, clasificado y en castellano; nunca su texto (puede traer una clave)
+	Cause    Cause  // causa clasificada del último fallo del Proveedor; vacía si no falló. Nunca su texto (puede traer una clave)
+	Provider string // identificador del Proveedor del catálogo (Provider.ID)
 }
 
 // Status devuelve cuántos Documentos y Fragmentos hay indexados y cómo va el
@@ -51,9 +51,10 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 	if !enabled {
 		return st, nil
 	}
-	st.Embeddings = EmbeddingsStatus{Enabled: true, Model: p.Model, Embedded: p.Embedded, Pending: p.Pending}
+	st.Embeddings = EmbeddingsStatus{Enabled: true, Model: p.Model, Embedded: p.Embedded, Pending: p.Pending,
+		Provider: ProviderOf(l.Config().Embeddings).ID}
 	if p.Err != nil {
-		st.Embeddings.Error = describeProviderError(p.Err)
+		st.Embeddings.Cause = ClassifyError(p.Err)
 	}
 	return st, nil
 }
@@ -68,20 +69,4 @@ func (l *Library) WaitEmbeddings(ctx context.Context) error {
 		return fmt.Errorf("embeddings: %w", err)
 	}
 	return nil
-}
-
-// describeProviderError clasifica el error del Proveedor en un mensaje en
-// castellano. Nunca incluye el texto del error: puede traer el cuerpo de la
-// respuesta, que algunos Proveedores rellenan con la petición (y su clave).
-// El texto completo se registra al fallar la ronda (indexer.EmbedQueue).
-func describeProviderError(err error) string {
-	switch {
-	case errors.Is(err, ErrUnreachable):
-		return "sin conexión con el Proveedor"
-	case errors.Is(err, ErrUnauthorized):
-		return "el Proveedor rechaza la clave"
-	case errors.Is(err, ErrModelNotFound):
-		return "el Proveedor no conoce el modelo"
-	}
-	return "el Proveedor ha respondido con un error (detalle en el registro de Sparck)"
 }

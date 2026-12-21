@@ -160,6 +160,19 @@ var (
 	ErrNoModelList   = embedding.ErrNoModelList
 )
 
+// Cause es la causa clasificada de un fallo del Proveedor (ver embedding.Cause).
+type Cause = embedding.Cause
+
+const (
+	CauseUnreachable   = embedding.CauseUnreachable
+	CauseUnauthorized  = embedding.CauseUnauthorized
+	CauseModelNotFound = embedding.CauseModelNotFound
+	CauseOther         = embedding.CauseOther
+)
+
+// ClassifyError clasifica el error de TestEmbeddings o EmbeddingsModels.
+func ClassifyError(err error) Cause { return embedding.Classify(err) }
+
 // Endpoints por defecto de los Proveedores; viven en el adaptador.
 const (
 	OllamaEndpoint = embedding.OllamaEndpoint
@@ -167,6 +180,9 @@ const (
 
 // Provider es una entrada del catálogo de Proveedores (ver embedding.Catalog).
 type Provider = embedding.Provider
+
+// Lookup devuelve el Proveedor del catálogo con ese id.
+func Lookup(id string) (Provider, bool) { return embedding.Lookup(id) }
 
 // Providers devuelve el catálogo de Proveedores, en el orden en que se ofrecen.
 func Providers() []Provider { return append([]Provider(nil), embedding.Catalog...) }

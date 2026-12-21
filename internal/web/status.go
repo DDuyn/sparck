@@ -4,7 +4,15 @@ import (
 	"bytes"
 	"log"
 	"net/http"
+
+	"github.com/dduyn/sparck/internal/library"
 )
+
+// statusView es el estado con el texto del fallo del Proveedor ya redactado.
+type statusView struct {
+	library.Status
+	Failure string
+}
 
 // status devuelve el parcial con el estado del índice. La página lo pide al
 // cargar y el propio parcial se vuelve a pedir cada pocos segundos (polling de
@@ -16,8 +24,13 @@ func (s *server) status(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "error interno", http.StatusInternalServerError)
 		return
 	}
+	view := statusView{Status: st}
+	if es := st.Embeddings; es.Cause != "" {
+		p, _ := library.Lookup(es.Provider)
+		view.Failure = failureText(es.Cause, p, es.Model)
+	}
 	var buf bytes.Buffer
-	if err := s.pages["status"].ExecuteTemplate(&buf, "status", st); err != nil {
+	if err := s.pages["status"].ExecuteTemplate(&buf, "status", view); err != nil {
 		log.Printf("web: template status: %v", err)
 		http.Error(w, "error interno", http.StatusInternalServerError)
 		return

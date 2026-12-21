@@ -232,7 +232,7 @@ func TestProviderHTTPErrorsDegradeSearchToTextAndAreReported(t *testing.T) {
 			if err := lib.WaitEmbeddings(t.Context()); err == nil || !strings.Contains(err.Error(), "500") {
 				t.Fatalf("WaitEmbeddings error = %v, want one mentioning the HTTP status", err)
 			}
-			if st := status(t, lib); st.Embeddings.Error == "" || st.Embeddings.Pending == 0 {
+			if st := status(t, lib); st.Embeddings.Cause == "" || st.Embeddings.Pending == 0 {
 				t.Errorf("status = %+v", st.Embeddings)
 			}
 			// Text search keeps working.
