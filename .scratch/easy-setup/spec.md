@@ -1,6 +1,6 @@
 # Spec: Uso sin conocimientos técnicos — instalación y configuración desde la interfaz
 
-Status: ready-for-agent
+Status: retro-pending
 
 Origen: `.scratch/backlog.md` (punto 1). Parte del MVP (`.scratch/mvp-index/spec.md`).
 
@@ -89,3 +89,49 @@ El YAML sigue existiendo y se puede editar a mano: la interfaz es otra forma de 
 ## Preguntas abiertas
 
 - **GitHub Models con Copilot Business**: confirmar en la documentación oficial los límites de uso de los modelos de embeddings. Se resuelve al probar el ticket 06; no bloquea nada.
+
+## Comments
+
+### Retro de la feature (2026-12-21)
+
+**Resumen.** Siete tickets hechos (01–07) y uno descartado (08, la API interna de Copilot, sustituida antes de empezar por GitHub Models y el Copilot SDK en `4ae789e`). Son 37 commits entre `effcb1f` y `5959042`: los tickets 01–06 se hicieron el 2026-12-18 entre las 19:37 y las 20:55, y el 07 el 2026-12-21. El diff es de 89 archivos, +4450/−202. La release `v0.0.1-alpha` está publicada y comprobada, y la CI de `main` está en verde. Se cubren 20 de las 24 historias de usuario; las otras 4 quedan a medias (ver más abajo). **Coste**: no hay, porque ningún ticket anota `coste:`.
+
+#### Hallazgos, de mayor a menor gravedad
+
+**Alta**
+
+1. **Guardar el Proveedor escribe el YAML antes de aplicarlo, y la validación está repartida en tres sitios** (audit, spec). `internal/web/embeddings.go:186-216` llama a `SaveCredential`, luego a `SaveConfig` y luego a `Reconfigure`. La validación está en tres sitios: la web la reimplementa en parte (`validate`, `:163-184`), `Config.Validate` (`internal/config/config.go:208`) solo comprueba `batch_size`, y el resto (clave de `api_key_ref`, variable de `api_key_env` vacía) se descubre al construir el Proveedor (`internal/library/credentials.go:26-47`, `embedding.New`). Si `Reconfigure` falla, queda en disco un YAML con el que `Open` no arranca. Eso rompe el objetivo de la feature, que es arrancar siempre con un doble clic. También contradice el contrato de `PRODUCT.md` («valida antes de escribir nada») y el ADR 0005 («la fachada valida y delega»). El ticket 06 lo deja anotado como aceptado («Guardar no es transaccional»). Las Fuentes siguen el mismo patrón (`internal/web/settings.go:144-164`). El caso concreto de la auditoría (opción `other`, `api_key_env` sin valor) es plausible pero no está reproducido.
+2. **`/status` puede mostrar la clave** (spec, historia 23). El último error del Proveedor se muestra tal cual (`internal/library/status.go:55`, `internal/web/templates/status.html:7`) e incluye hasta 512 bytes del cuerpo de la respuesta (`internal/embedding/http.go:80`). «Probar conexión» ya no lo hace desde `d15fc0f`, pero `/status` sí. Está anotado en el ticket 06 y no tiene ticket.
+
+**Media**
+
+3. **La fachada orquesta el cambio en caliente** (audit, ADR 0002 §1 y ADR 0005). La decisión de si cambió el Proveedor (`credGen`/`appliedGen`) y el reapuntado de los vigilantes viven en la fachada: `internal/library/library.go:127-133`, `:358-377` e `internal/library/watch.go:61-130` (commits `854ffba`, `2070753`, `b46e9b0`, `8b3769a`). La review del 04 movió el cambio de cola a `indexer.Embeddings`, pero el «cuándo» se quedó en la fachada, así que ningún módulo es dueño de «aplicar una configuración».
+4. **La web duplica conocimiento del adaptador `embedding`** (audit). Los endpoints por defecto están repetidos en `internal/web/embeddings.go:18-75` frente a `internal/embedding/http.go:15-16`. `presetOf` deduce la opción a partir del host, y la web vuelve a calcular la prioridad `api_key_env` > clave tecleada > `api_key_ref`, que ya vive en `embeddingSettings`. Para que la web lo consiga, la fachada exporta utilidades superficiales (`GitHubModelsEndpoint`, `IsGitHubModels`, y `SaveCredential`, `CredentialHint` y `HasCredential` por separado). Cambiar un endpoint o el orden de resolución obliga a tocar tres paquetes.
+5. **Documentación desalineada** (spec):
+   - `PRODUCT.md:52` dice que `credentials.json` va en `~/.config/sparck/` en macOS, pero el código usa `os.UserConfigDir()` (`~/Library/Application Support/sparck`, `internal/config/credentials.go:19`). La historia 8 de esta spec repite el error.
+   - El ADR 0005 habla de la interfaz en futuro y no recoge `credentials.json` ni `api_key_ref`.
+6. **Test intermitente `SQLITE_BUSY`** (proceso). Falla en `Index` mientras la cola de embeddings escribe, en torno a 1 de cada 20 ejecuciones. Está anotado en el ticket 06 («previo a este ticket», ya en `0fa49ae`) y no tiene ticket ni entrada en el backlog. Con `go test -race` en el hook `pre-push` y en la CI, tarde o temprano parará la línea o hará que se reintente sin mirar.
+7. **Revisión opcional a criterio de quien implementa** (proceso). Se revisaron el 04 y el 06, y ambas reviews encontraron fallos reales: una carrera entre `Watch` y `Reconfigure`, una clave que se filtraba en el texto del error, y el token de GitHub enviado a OpenAI. El 01, 02, 03, 05 y 07 no se revisaron. El 03, que es protección de peticiones (Host y CSRF), es seguridad y no tiene ni sección de comentarios. Los hallazgos 1 y 4 nacen en el 05 y el 06.
+
+**Baja**
+
+8. **Seam de tests de la CLI sin registrar** (audit). `cmd/sparck/main_test.go` y `serve_test.go`, con un `env` inyectable (`cmd/sparck/main.go:31-45`), no están en `AGENTS.md`, ni en el ADR 0001 §4, ni en `docs/ARCHITECTURE.md`. Solo los justifica el ticket 01.
+9. **`internal/version` se importa desde `web` y `cmd`** (`internal/web/web.go:24`, `cmd/sparck/main.go:20`; commit `edcaabf`). Esto se salta la regla de dependencias del ADR 0001 §2 y del ADR 0002 §4 sin dejarlo anotado.
+10. **Historias a medias** (spec):
+    - 15: un solo error por envío.
+    - 21: GitHub Models ofrece un `datalist` fijo, aunque tiene `/catalog/models`.
+    - 16: guardar las Fuentes espera al indexado de texto, que es síncrono.
+11. **Riesgos de errores del Proveedor sin ticket** (spec, ticket 06):
+    - Un 403 por límite de uso se muestra como «clave rechazada», y un 429 cae en el error genérico.
+    - La pregunta abierta sobre los límites de GitHub Models con Copilot Business sigue sin responder.
+12. **Fuera de la spec, todo documentado**: `sparck -version`, la cabecera `X-Sparck`, una credencial por opción, `SaveConfig` conserva los permisos, `WithEmbedder` en `Reconfigure`, y la bienvenida añade en vez de reemplazar.
+13. **Contratos de `PRODUCT.md` que cambiaron dos veces**, sin problema:
+    - La fila de la CLI (`5ed6fec`, `8c860a3`) y `GET /` (aviso provisional en el 01, redirección en el 05) cambiaron de forma incremental y prevista.
+    - `POST /settings/embeddings` cambió en `3d20441` y otra vez en `6594654` por la review.
+    - El Sustituto (búsqueda solo de texto) no cambió.
+14. **Trazabilidad de sesiones** (proceso). De `~/.claude/projects` solo queda una sesión, posterior al 07; las de 01–06 no se conservan, y ningún ticket anota `session_id` ni coste. Por eso las categorías de navegación y de economía de herramientas no se pueden evaluar. Las barreras automáticas sí están: `scripts/check.sh` (gofmt, vet, `go test -race`) corre en el `pre-push` y en la CI, y la CI compila para 6 plataformas. No hay linter estático (staticcheck o golangci-lint).
+
+#### Para Ariadna
+
+- `thread`, `retro` y `audit` dan por hecho que hay issues de GitHub (`gh`, sub-issues, labels, `retro-pending`). Este repo usa el tracker local de `docs/agents/issue-tracker.md` (`.scratch/<feature>/`, una línea `Status:`, `## Comments`). Por eso `thread` devolvió una frontera vacía con la feature terminada, y la retro tuvo que improvisar dónde dejar el documento y cómo marcar `retro-pending`. Habría que leer `docs/agents/issue-tracker.md` y aplicar su variante local: commits `#NN`, la spec como cuerpo de la feature, y el cierre como comentario más `Status:`.
+- En modo manual con el tracker local no hay dónde registrar el `session_id` ni el coste, y las sesiones caducan. El paso de cierre de `ticket` podría dejarlos en `## Comments`.
