@@ -32,6 +32,19 @@ Fuentes:
 
 ## Instalación
 
+### Descargar el ejecutable (sin Go)
+
+1. Abre la página de [Releases](https://github.com/dduyn/sparck/releases/latest) y descarga el archivo de tu sistema: `sparck_<versión>_<sistema>_<arquitectura>`, con `.zip` en Windows y `.tar.gz` en macOS y Linux. Si tienes un Mac con Apple Silicon (M1 o posterior) elige `darwin_arm64`; si es Intel, `darwin_amd64`. En Windows y Linux, `amd64` es lo habitual.
+2. Descomprímelo y haz doble clic en `sparck` (`sparck.exe` en Windows). Arranca el servidor y abre el navegador; la primera vez te pide añadir una carpeta de Markdown.
+3. Opcional: comprueba la descarga con `checksums.txt` (SHA-256) y mira la versión con `sparck -version`.
+
+Sin firma de código por ahora, así que el sistema avisa la primera vez:
+
+- **macOS** («no se puede abrir porque no es de un desarrollador identificado»): clic derecho sobre `sparck` → **Abrir** → **Abrir**. O, desde la terminal: `xattr -d com.apple.quarantine sparck`.
+- **Windows** (SmartScreen, «Windows protegió su PC»): **Más información** → **Ejecutar de todas formas**.
+
+### Con Go
+
 Necesitas Go 1.27 o posterior. No hace falta cgo ni ninguna base de datos externa.
 
 ```sh

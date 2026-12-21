@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Workflow `release.yml` con disparador en tags `v*`: compila sin cgo para linux/darwin/windows × amd64/arm64, empaqueta (`.zip` en Windows, `.tar.gz` en el resto) y sube los archivos y un `checksums.txt` (SHA-256) a la Release.
-- [ ] La versión se inyecta en el binario (`-ldflags -X`), `sparck -version` la muestra y la interfaz la enseña al pie.
-- [ ] README: sección de instalación con descarga desde Releases como primera opción; doble clic; aviso de macOS (clic derecho → Abrir o `xattr -d com.apple.quarantine sparck`) y de Windows SmartScreen.
+- [x] Workflow `release.yml` con disparador en tags `v*`: compila sin cgo para linux/darwin/windows × amd64/arm64, empaqueta (`.zip` en Windows, `.tar.gz` en el resto) y sube los archivos y un `checksums.txt` (SHA-256) a la Release.
+- [x] La versión se inyecta en el binario (`-ldflags -X`), `sparck -version` la muestra y la interfaz la enseña al pie.
+- [x] README: sección de instalación con descarga desde Releases como primera opción; doble clic; aviso de macOS (clic derecho → Abrir o `xattr -d com.apple.quarantine sparck`) y de Windows SmartScreen.
 - [ ] Verificado creando un tag de prueba y descargando el binario de la Release (no forma parte de la suite).
