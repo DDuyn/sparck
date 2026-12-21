@@ -7,7 +7,7 @@
 <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":".*","swap":true}]}'>
 <title>{{template "title" .}}</title>
 {{/* El tema guardado se aplica antes de pintar para evitar un destello. */ -}}
-<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/vendor/highlight.css">
 <link rel="stylesheet" href="/static/app.css">
@@ -15,12 +15,15 @@
 <script src="/static/vendor/highlight.min.js" defer></script>
 <script src="/static/app.js" defer></script>
 <script src="/static/results.js" defer></script>
+<script src="/static/drawer.js" defer></script>
 </head>
 {{/* Los enlaces del cuerpo navegan con htmx: reemplazan solo #page y actualizan la URL. Sin JavaScript son enlaces normales. */ -}}
 <body hx-boost="true" hx-target="#page" hx-swap="outerHTML">
 {{template "sprite"}}
 <div class="layout">
 <aside id="sidebar" aria-label="Navegación">
+{{/* Solo se ve en pantallas estrechas con JavaScript: abre el árbol como cajón. */ -}}
+<button id="nav-toggle" type="button" aria-label="Abrir el menú" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">☰</span></button>
 <a class="brand" href="/"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg><span class="brand-name">Sparck</span><span class="tagline">tu biblioteca, con chispa</span></a>
 {{/* Búsqueda en vivo: htmx lanza la petición 250 ms después de la última tecla (o al cambiar un filtro / pulsar Enter) y cancela la anterior. Sin JavaScript es un formulario GET normal. */ -}}
 <form id="searchform" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input changed delay:250ms, submit" hx-target="#page" hx-swap="outerHTML" hx-sync="this:replace">

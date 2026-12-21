@@ -226,7 +226,6 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 #searchform { position: relative; }
 #searchform > .icon { position: absolute; left: 10px; top: 10px; color: var(--muted); pointer-events: none; }
 #searchform #q { padding-left: 32px; }
-@media (prefers-reduced-motion: reduce) { .tree summary .icon { transition: none; } }
 .frontmatter { margin-top: 8px; }
 .frontmatter summary { cursor: pointer; }
 .frontmatter dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; margin: 8px 0 0; }
@@ -267,14 +266,52 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 /* --- Mensajes (inicio, 404, error) --- */
 .home h1, .message h1 { margin-top: 0; }
 
+#nav-toggle { display: none; }
+
 /* --- Pantallas estrechas --- */
 @media (max-width: 1100px) {
   .page { grid-template-columns: minmax(0, 1fr); }
   .toc-wrap { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .layout { padding-left: 0; }
   #sidebar { position: static; width: auto; max-height: 60vh; border-right: 0; border-bottom: 1px solid var(--border); }
+
+  /* Con JavaScript, la barra lateral pasa a barra superior y el árbol a cajón. */
+  .js #sidebar {
+    position: sticky; top: 0; max-height: none; overflow: visible;
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 12px;
+    padding: 8px 12px;
+  }
+  .js .brand { grid-template-columns: 28px auto; }
+  .js .brand .spark { width: 28px; height: 28px; }
+  .js .tagline { display: none; }
+  .js #nav-toggle {
+    grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 40px; min-height: 40px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--fg); font-size: 20px; cursor: pointer;
+  }
+  .js #searchform { grid-column: 2; grid-row: 1; }
+  .js .filters-panel { position: absolute; left: 12px; right: 12px; z-index: 2; }
+  .js .topnav, .js #tree, .js .sidebar-foot { display: none; grid-column: 1 / -1; }
+  .js.nav-open .topnav { display: grid; }
+  .js.nav-open #tree { display: block; max-height: 60vh; overflow: auto; }
+  .js.nav-open .sidebar-foot { display: grid; }
+  .js.nav-open #sidebar { box-shadow: var(--shadow); max-height: 100vh; overflow-y: auto; }
+}
+
+/* --- Foco visible y movimiento reducido --- */
+a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible,
+input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* --- Navegación --- */
