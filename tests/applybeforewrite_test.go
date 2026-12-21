@@ -57,3 +57,20 @@ func TestAppliedButUnwritableConfigSaysSoInsteadOfAGeneric500(t *testing.T) {
 	mustContain(t, rec.Body.String(), "se ha aplicado, pero no se pudo guardar")
 	mustNotContain(t, rec.Body.String(), "no se ha guardado nada")
 }
+
+func TestSourcesThatCannotBeWrittenGetAClearMessageNotAGeneric500(t *testing.T) {
+	dir := docsDir(t, map[string]string{"a.md": "# A\n"})
+	for _, page := range []string{"/settings", "/welcome"} {
+		t.Run(page, func(t *testing.T) {
+			e := newSettingsEnv(t)
+			if err := os.WriteFile(filepath.Dir(e.cfgPath), []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			rec := e.do("POST", page, url.Values{"name": {"p"}, "path": {dir}, "include": {""}, "exclude": {""}})
+			if rec.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("status = %d, want 422: %s", rec.Code, rec.Body.String())
+			}
+			mustContain(t, rec.Body.String(), "se ha aplicado, pero no se pudo guardar")
+		})
+	}
+}

@@ -205,10 +205,7 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		log.Printf("web: apply embeddings: %v", err)
-		f.view.Errors["preset"] = "No se pudo aplicar esta configuración; el archivo de configuración no ha cambiado. El detalle está en el registro de Sparck."
-		if errors.Is(err, library.ErrConfigNotSaved) {
-			f.view.Errors["preset"] = "La configuración se ha aplicado, pero no se pudo guardar en el archivo: al reiniciar Sparck se perderá. El detalle está en el registro de Sparck."
-		}
+		f.view.Errors["preset"] = applyFailure(err)
 		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}

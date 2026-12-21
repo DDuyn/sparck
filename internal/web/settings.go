@@ -42,6 +42,7 @@ type settingsView struct {
 	File        string
 	HasComments bool
 	Saved       bool
+	Error       string // fallo al aplicar o guardar que no es de un campo
 	Rows        []sourceRow
 	Embeddings  *embeddingsView // solo en /settings
 }
@@ -151,10 +152,21 @@ func (s *server) save(w http.ResponseWriter, r *http.Request, page string, view 
 		s.renderSettings(w, r, http.StatusUnprocessableEntity, page, view)
 		return false
 	} else if err != nil {
-		s.serverError(w, r, err)
+		log.Printf("web: apply sources: %v", err)
+		view.Error = applyFailure(err)
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, page, view)
 		return false
 	}
 	return true
+}
+
+// applyFailure explica en castellano un fallo de Apply que no es de un campo.
+// No incluye el texto del error, que va al registro.
+func applyFailure(err error) string {
+	if errors.Is(err, library.ErrConfigNotSaved) {
+		return "La configuración se ha aplicado, pero no se pudo guardar en el archivo: al reiniciar Sparck se perderá. El detalle está en el registro de Sparck."
+	}
+	return "No se pudo aplicar esta configuración; el archivo de configuración no ha cambiado. El detalle está en el registro de Sparck."
 }
 
 var fieldMessages = map[string]string{

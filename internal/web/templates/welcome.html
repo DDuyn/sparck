@@ -3,7 +3,8 @@
 <main id="content" class="settings welcome">
 <h1>Bienvenida a Sparck</h1>
 <p>Sparck es tu biblioteca de documentación Markdown. Para empezar, indica la carpeta de tu proyecto: la indexaremos y podrás buscar y leer sus documentos enseguida.</p>
-{{with .Settings}}<form method="post" action="/welcome" class="sources-form">
+{{with .Settings}}{{if .Error}}<p class="notice notice-warn" role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="/welcome" class="sources-form">
 {{range .Rows}}{{template "source-row" .}}{{end}}
 <p class="actions"><button type="submit" class="primary">Empezar</button></p>
 </form>
