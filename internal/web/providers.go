@@ -33,6 +33,9 @@ type providerInfo struct {
 	// se sustituye por el modelo recomendado.
 	Command  string
 	Examples []extLink
+	// Models lleva a donde se consiguen modelos de embeddings; se muestra si el
+	// Proveedor responde sin ninguno y no tiene comando.
+	Models extLink
 }
 
 // providerPresentation es la tabla de presentación, una fila por Proveedor del
@@ -51,6 +54,7 @@ var providerPresentation = map[string]providerInfo{
 			{"Documentación de Ollama", "https://docs.ollama.com"},
 		},
 		Command: "ollama pull {model}",
+		Models:  extLink{"Modelos de embeddings", "https://ollama.com/search?c=embedding"},
 	},
 	"openai": {
 		Name:        "OpenAI",
@@ -63,6 +67,7 @@ var providerPresentation = map[string]providerInfo{
 			{"Guía de embeddings", "https://platform.openai.com/docs/guides/embeddings"},
 			{"Precios", "https://openai.com/api/pricing"},
 		},
+		Models: extLink{"Modelos de embeddings", "https://platform.openai.com/docs/guides/embeddings"},
 	},
 	"other": {
 		Name:        "Otro compatible con OpenAI",
@@ -74,6 +79,7 @@ var providerPresentation = map[string]providerInfo{
 			{"LM Studio", "https://lmstudio.ai/docs"},
 			{"LocalAI", "https://localai.io"},
 		},
+		Models: extLink{"Modelos para LM Studio", "https://lmstudio.ai/models"},
 		Examples: []extLink{
 			{"LM Studio", "http://localhost:1234/v1"},
 			{"LocalAI", "http://localhost:8080/v1"},
@@ -179,6 +185,7 @@ func (s *server) renderProviders(w http.ResponseWriter, r *http.Request, status 
 }
 
 func (s *server) renderProvider(w http.ResponseWriter, r *http.Request, status int, v *embeddingsView) {
+	s.markCheck(v)
 	data := &pageData{Detail: v}
 	s.withTree(r, data, "", "")
 	s.render(w, r, status, "provider", data)
@@ -251,3 +258,86 @@ func (v *embeddingsView) OtherModels() []string {
 	}
 	return out
 }
+
+// markCheck decide si la comprobación se pide sola al abrir el detalle: solo si
+// el Proveedor sabe listar y ya tiene dirección y, si exige clave, una clave
+// guardada o una variable de entorno con valor.
+func (s *server) markCheck(v *embeddingsView) {
+	p := v.Provider
+	if !p.CanList || v.Endpoint == "" && p.AsksEndpoint {
+		return
+	}
+	if p.KeyRequired {
+		k := s.lib.EmbeddingsKey(library.EmbeddingsConfig{APIKeyRef: p.Credential, APIKeyEnv: v.KeyEnv}, "")
+		if k.Source == library.KeyNone {
+			return
+		}
+	}
+	v.CheckReady = true
+}
+
+// OtherValue es el valor de «Otro…» en la plantilla.
+func (v *embeddingsView) OtherValue() string { return otherModel }
+
+// EmbedModels son los modelos listados cuyo nombre contiene «embed» (sin
+// distinguir mayúsculas), en el orden de la lista.
+func (v *embeddingsView) EmbedModels() []string { return v.partition(true) }
+
+// RestModels son los demás modelos listados, para «Otros modelos».
+func (v *embeddingsView) RestModels() []string { return v.partition(false) }
+
+func (v *embeddingsView) partition(embed bool) []string {
+	var out []string
+	for _, m := range v.Models {
+		if strings.Contains(strings.ToLower(m), "embed") == embed {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// Chosen es el modelo de la lista que va marcado; vacío si va «Otro…». Gana el
+// modelo ya elegido si está en la lista; si no, y sin tocar el recomendado, el
+// recomendado o el primero de embeddings.
+func (v *embeddingsView) Chosen() string {
+	for _, m := range v.Models {
+		if m == v.Model {
+			return m
+		}
+	}
+	if v.Model != "" && v.Model != v.Provider.DefaultModel {
+		return ""
+	}
+	embed := v.EmbedModels()
+	for _, m := range embed {
+		if m == v.Provider.DefaultModel {
+			return m
+		}
+	}
+	if len(embed) > 0 {
+		return embed[0]
+	}
+	return ""
+}
+
+// OtherText es el nombre escrito a mano que acompaña a «Otro…».
+func (v *embeddingsView) OtherText() string {
+	if v.Chosen() == "" && v.Model != v.Provider.DefaultModel {
+		return v.Model
+	}
+	return ""
+}
+
+// RestOpen: «Otros modelos» va abierto si el modelo marcado está dentro.
+func (v *embeddingsView) RestOpen() bool {
+	c := v.Chosen()
+	for _, m := range v.RestModels() {
+		if m == c && c != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// NoEmbedModels: el Proveedor responde pero no tiene ningún modelo de embeddings.
+func (v *embeddingsView) NoEmbedModels() bool { return v.Listed && len(v.EmbedModels()) == 0 }

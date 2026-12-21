@@ -58,19 +58,6 @@ func TestEachOptionAsksOnlyForWhatItNeeds(t *testing.T) {
 	mustContain(t, fields("other"), `name="endpoint"`, `name="model"`, `name="api_key"`)
 }
 
-func TestListingModelsIsOfferedOnlyWhereTheProviderCanDoIt(t *testing.T) {
-	e := newSettingsEnv(t)
-	for provider, want := range map[string]bool{"none": false, "openai": true, "ollama": true, "other": true} {
-		body := e.do("GET", "/settings/embeddings/"+provider, nil).Body.String()
-		if got := strings.Contains(body, "/settings/embeddings/models"); got != want {
-			t.Errorf("%s: model listing control = %v, want %v", provider, got, want)
-		}
-		if provider != "none" && !strings.Contains(body, "/settings/embeddings/test") {
-			t.Errorf("%s: missing the connection test", provider)
-		}
-	}
-}
-
 func TestSavingEachOptionWritesItsConfiguration(t *testing.T) {
 	api := ollamaAPI(t)
 	oa := openaiAPI(t)
@@ -202,22 +189,9 @@ func TestConnectionTestSaysWhyItFailsWithoutLeakingTheKey(t *testing.T) {
 	mustContain(t, rec.Body.String(), "Indica el modelo")
 }
 
-func TestListModelsFillsTheModelSuggestions(t *testing.T) {
-	api := ollamaAPI(t)
-	api.models = map[string]any{"models": []map[string]any{{"name": "nomic-embed-text"}, {"name": "mxbai-embed-large"}}}
-	e := newSettingsEnv(t)
-	rec := e.do("POST", "/settings/embeddings/models", url.Values{"provider": {"ollama"}, "endpoint": {api.URL}})
-	mustContain(t, rec.Body.String(), `<option value="mxbai-embed-large">`, `<option value="nomic-embed-text">`)
-
-	oa := openaiAPI(t) // no /models
-	rec = e.do("POST", "/settings/embeddings/models", url.Values{"provider": {"other"}, "endpoint": {oa.URL}})
-	mustContain(t, rec.Body.String(), "no ofrece la lista")
-	mustNotContain(t, rec.Body.String(), "<option")
-}
-
 func TestEmbeddingsPostsAreProtectedAgainstForeignOrigins(t *testing.T) {
 	e := newSettingsEnv(t)
-	for _, path := range []string{"/settings/embeddings", "/settings/embeddings/test", "/settings/embeddings/models"} {
+	for _, path := range []string{"/settings/embeddings", "/settings/embeddings/test", "/settings/embeddings/check"} {
 		rec := e.do("POST", path, url.Values{"provider": {"none"}}, "Origin", "http://evil.example")
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("%s: status = %d, want 403", path, rec.Code)

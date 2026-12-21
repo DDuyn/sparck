@@ -96,7 +96,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /settings/embeddings", s.embeddingsCatalog)
 	mux.HandleFunc("GET /settings/embeddings/{provider}", s.embeddingsDetail)
 	mux.HandleFunc("POST /settings/embeddings/test", s.embeddingsTest)
-	mux.HandleFunc("POST /settings/embeddings/models", s.embeddingsModels)
+	mux.HandleFunc("POST /settings/embeddings/check", s.embeddingsCheck)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 	mux.HandleFunc("/", s.notFound) // cualquier otra ruta
 	return protect(addr, mux), nil

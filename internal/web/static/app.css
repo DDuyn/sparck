@@ -555,3 +555,8 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .js .copy { display: inline-flex; align-items: center; gap: 4px; }
 .adv { margin: 0 0 10px; }
 .adv summary { cursor: pointer; font-size: 14px; }
+
+/* Lista de modelos del Proveedor comprobado */
+.model-list { border: 0; padding: 0; margin: .5rem 0; }
+.model-list .choice { display: flex; align-items: center; gap: .5rem; margin: .25rem 0; }
+.model-list details { margin: .5rem 0; }

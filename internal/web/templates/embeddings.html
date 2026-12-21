@@ -18,5 +18,23 @@
 {{/* Resultado de «Probar conexión». */ -}}
 {{define "embedding-test"}}<span class="notice notice-{{.Kind}}" role="status">{{.Message}}</span>{{end}}
 
-{{/* Resultado de «Listar modelos»: sustituye a #model-options. */ -}}
-{{define "embedding-models"}}<span id="model-options"><datalist id="embedding-models">{{range .Options}}<option value="{{.}}">{{end}}</datalist><span class="muted">{{.Message}}</span></span>{{end}}
+{{/* Un comando con su botón de copiar; sin JavaScript sigue visible y seleccionable. */ -}}
+{{define "command"}}<p class="cmd-row"><code class="cmd">{{.}}</code><button type="button" class="copy" data-copy="{{.}}" title="Copiar">{{template "icon" "copy"}}Copiar</button></p>{{end}}
+
+{{/* El paso «Modelo»: la lista del Proveedor comprobado o, sin comprobar, las sugerencias del catálogo. */ -}}
+{{define "model-choices-body"}}{{if .Listed}}{{if .NoEmbedModels}}<div class="notice notice-warn"><p>El Proveedor responde, pero no tiene ningún modelo de embeddings.{{if .Command}} Consíguelo con este comando:{{end}}</p>
+{{with .Command}}{{template "command" .}}{{else}}{{with .Info.Models.URL}}<p><a class="ext" href="{{.}}" target="_blank" rel="noopener">{{$.Info.Models.Label}}{{template "icon" "ext"}}</a></p>{{end}}{{end}}</div>{{end}}
+<fieldset class="model-list"><legend class="muted">Modelo</legend>
+{{range .EmbedModels}}<label class="choice"><input type="radio" name="model" value="{{.}}"{{if eq . $.Chosen}} checked{{end}}> <code>{{.}}</code>{{if eq . $.Provider.DefaultModel}} <span class="tag rec">recomendado</span>{{end}}</label>
+{{end}}{{with .RestModels}}<details class="adv"{{if $.RestOpen}} open{{end}}><summary>Otros modelos</summary>
+{{range .}}<label class="choice"><input type="radio" name="model" value="{{.}}"{{if eq . $.Chosen}} checked{{end}}> <code>{{.}}</code></label>
+{{end}}</details>{{end}}
+<label class="choice"><input type="radio" name="model" value="{{.OtherValue}}"{{if not .Chosen}} checked{{end}}> Otro… <input name="model_other" value="{{.OtherText}}" placeholder="nombre del modelo" autocomplete="off" spellcheck="false"></label>
+</fieldset>
+{{else}}<p>Un modelo de embeddings convierte texto en números que se pueden comparar.{{with .Provider.DefaultModel}} Recomendado: <strong>{{.}}</strong>.{{end}}{{with .OtherModels}} También sirven: {{range $i, $m := .}}{{if $i}}, {{end}}<code>{{$m}}</code>{{end}}.{{end}} Puedes escribir otro.</p>
+<label>Modelo <input name="model" value="{{.Model}}" autocomplete="off" spellcheck="false"></label>
+{{end}}{{with .Errors.model}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}{{end}}
+
+{{/* Resultado de «Comprobar»: sustituye a #check-result y rehace #model-choices (fuera de banda). */ -}}
+{{define "embedding-check"}}<span id="check-result" class="notice notice-{{.Kind}}" role="status">{{.Message}}</span>
+<div id="model-choices" hx-swap-oob="outerHTML">{{template "model-choices-body" .Detail}}</div>{{end}}

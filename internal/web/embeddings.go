@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +14,9 @@ import (
 
 const (
 	probeTimeout = 30 * time.Second
+	// otherModel es el valor de la opción «Otro…» de la lista de modelos; el
+	// nombre escrito va en model_other.
+	otherModel = "__other"
 )
 
 // embeddingsView son los datos del formulario del Proveedor.
@@ -28,8 +30,13 @@ type embeddingsView struct {
 	HasKey      bool
 	CanList     bool
 	Suggestions []string
-	Errors      map[string]*fieldErr
-	Saved       bool
+	// Listed dice que se comprobó el Proveedor y Models es su lista; sin
+	// comprobar (o si falló), el paso «Modelo» ofrece las sugerencias.
+	Listed     bool
+	Models     []string
+	CheckReady bool // al abrir, la comprobación se pide sola
+	Errors     map[string]*fieldErr
+	Saved      bool
 }
 
 // fieldErr es el error de un campo: el texto en castellano y el código cerrado
@@ -81,6 +88,9 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 		return f, false
 	}
 	f.view.Model = strings.TrimSpace(r.PostFormValue("model"))
+	if f.view.Model == otherModel {
+		f.view.Model = strings.TrimSpace(r.PostFormValue("model_other"))
+	}
 	f.view.KeyEnv = strings.TrimSpace(r.PostFormValue("api_key_env"))
 	if p.AsksEndpoint {
 		f.view.Endpoint = strings.TrimSpace(r.PostFormValue("endpoint"))
@@ -200,26 +210,38 @@ func (s *server) embeddingsTest(w http.ResponseWriter, r *http.Request) {
 	s.renderPartial(w, "embedding-test", probeView{Kind: "ok", Message: "Funciona: el Proveedor responde y conoce el modelo."})
 }
 
-func (s *server) embeddingsModels(w http.ResponseWriter, r *http.Request) {
-	f, ok := s.probeForm(w, r, "embedding-models", false)
-	if !ok {
+// checkView es el resultado de «Comprobar»: el aviso y el paso «Modelo» ya
+// rehecho con la lista (o con las sugerencias si falló).
+type checkView struct {
+	Kind, Message string
+	Detail        *embeddingsView
+}
+
+// embeddingsCheck comprueba que el Proveedor responde listando sus modelos.
+// Nunca muestra el texto del error: la causa y la ayuda salen del catálogo.
+func (s *server) embeddingsCheck(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario no válido", http.StatusBadRequest)
+		return
+	}
+	f, ok := s.readEmbeddings(r)
+	v := f.view
+	if v.Model == "" {
+		v.Model = v.Provider.DefaultModel
+	}
+	if !ok || !v.Provider.CanList {
+		s.renderPartial(w, "embedding-check", checkView{Kind: "warn", Message: "Este Proveedor no ofrece la lista de modelos; elige uno de los sugeridos o escribe el nombre a mano.", Detail: v})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), probeTimeout)
 	defer cancel()
 	models, err := s.lib.EmbeddingModels(ctx, f.cfg, f.key)
 	if err != nil {
-		s.renderPartial(w, "embedding-models", probeView{Kind: "warn", Message: describeProbeError(err, f)})
+		s.renderPartial(w, "embedding-check", checkView{Kind: "warn", Message: describeProbeError(err, f), Detail: v})
 		return
 	}
-	s.renderPartial(w, "embedding-models", probeView{Kind: "ok", Options: models, Message: pluralModels(len(models))})
-}
-
-func pluralModels(n int) string {
-	if n == 1 {
-		return "1 modelo disponible."
-	}
-	return strconv.Itoa(n) + " modelos disponibles."
+	v.Listed, v.Models = true, models
+	s.renderPartial(w, "embedding-check", checkView{Kind: "ok", Message: "El Proveedor responde.", Detail: v})
 }
 
 // fieldOrder es el orden de los campos del formulario, para mostrar siempre el
