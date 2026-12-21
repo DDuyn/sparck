@@ -122,7 +122,12 @@ func (e *env) run(args []string) int {
 		}
 	}
 
-	cfg, file, err := library.FindConfig(library.ConfigSearch{Explicit: *cfgPath, WorkDir: e.WorkDir, UserDir: e.UserDir})
+	userDir, err := library.ResolveUserDir(e.UserDir)
+	if err != nil {
+		fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	cfg, file, err := library.FindConfig(library.ConfigSearch{Explicit: *cfgPath, WorkDir: e.WorkDir, UserDir: userDir})
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return 1
@@ -135,7 +140,7 @@ func (e *env) run(args []string) int {
 		fmt.Fprintln(stderr, "error:", noSourcesMsg)
 		return 1
 	}
-	lib, err := library.Open(cfg)
+	lib, err := library.Open(cfg, library.WithCredentialsFile(library.CredentialsPath(userDir)))
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return 1

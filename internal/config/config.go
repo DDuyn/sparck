@@ -110,6 +110,20 @@ type File struct {
 // ConfigFileName es el nombre del archivo de configuración.
 const ConfigFileName = "sparck.yaml"
 
+// ResolveUserDir devuelve la carpeta de usuario de Sparck: override si no está
+// vacío y, si lo está, os.UserConfigDir()/sparck. De ella salen el sparck.yaml
+// por defecto y credentials.json.
+func ResolveUserDir(override string) (string, error) {
+	if override != "" {
+		return override, nil
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("config: user config dir: %w", err)
+	}
+	return filepath.Join(base, "sparck"), nil
+}
+
 // Find resuelve el archivo de configuración (-config, carpeta actual, carpeta
 // de usuario, en ese orden) y lo carga. Si no existe ninguno, devuelve la
 // configuración por defecto sin Fuentes, con el índice en la carpeta de
@@ -128,13 +142,9 @@ func Find(s Search) (Config, File, error) {
 	if workDir == "" {
 		workDir = "."
 	}
-	userDir := s.UserDir
-	if userDir == "" {
-		base, err := os.UserConfigDir()
-		if err != nil {
-			return Config{}, File{}, fmt.Errorf("config: user config dir: %w", err)
-		}
-		userDir = filepath.Join(base, "sparck")
+	userDir, err := ResolveUserDir(s.UserDir)
+	if err != nil {
+		return Config{}, File{}, err
 	}
 	for _, dir := range []string{workDir, userDir} {
 		p := filepath.Join(dir, ConfigFileName)

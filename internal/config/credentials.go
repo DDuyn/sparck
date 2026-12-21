@@ -16,11 +16,11 @@ const CredentialsFileName = "credentials.json"
 // DefaultCredentialsPath es donde se guardan los secretos por defecto:
 // credentials.json en la carpeta de usuario de Sparck.
 func DefaultCredentialsPath() (string, error) {
-	base, err := os.UserConfigDir()
+	dir, err := ResolveUserDir("")
 	if err != nil {
-		return "", fmt.Errorf("config: user config dir: %w", err)
+		return "", err
 	}
-	return filepath.Join(base, "sparck", CredentialsFileName), nil
+	return filepath.Join(dir, CredentialsFileName), nil
 }
 
 // LoadCredentials lee los secretos (nombre → valor). Un archivo que no existe

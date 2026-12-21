@@ -6,6 +6,7 @@ package library
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"sync"
 
 	"github.com/dduyn/sparck/internal/classify"
@@ -107,6 +108,16 @@ type ConfigFile = config.File
 // ninguno, devuelve los valores por defecto sin Fuentes y el archivo donde se
 // creará al primer guardado.
 func FindConfig(s ConfigSearch) (Config, ConfigFile, error) { return config.Find(s) }
+
+// ResolveUserDir devuelve la carpeta de usuario de Sparck (override, o la del
+// sistema si está vacío): de ella salen el sparck.yaml por defecto y las
+// Credenciales.
+func ResolveUserDir(override string) (string, error) { return config.ResolveUserDir(override) }
+
+// CredentialsPath es el credentials.json de la carpeta de usuario userDir.
+func CredentialsPath(userDir string) string {
+	return filepath.Join(userDir, config.CredentialsFileName)
+}
 
 // SaveConfig escribe cfg en path de forma atómica (archivo temporal y
 // renombrado) y crea la carpeta si no existe. Los comentarios del archivo
