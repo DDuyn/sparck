@@ -85,7 +85,7 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 - Un Documento inexistente o una ruta desconocida dan `404` con un mensaje claro; otros métodos distintos de GET/HEAD, `405`; un fallo interno, `500` sin detalles.
 - El HTML crudo del Markdown no se sirve.
 - **Protección frente a otras webs**: una petición con `Host` distinto de `server.addr` (o de `localhost`/`127.0.0.1`/`[::1]` con el mismo puerto) recibe `403` (DNS rebinding). Una petición que no es `GET`/`HEAD`/`OPTIONS` exige `Origin` (o, si falta, `Referer`) propio; sin él, o con uno ajeno, `403` (CSRF).
-- Atajos: `/` o `Ctrl/Cmd+K` enfocan la búsqueda y `Esc` la suelta. Modo claro y oscuro.
+- Atajos: `/` o `Ctrl/Cmd+K` enfocan la búsqueda y `Esc` la suelta; en los resultados, `↓`/`↑` (desde la caja de búsqueda o fuera de un campo de texto) mueven la selección y `Enter` abre el resultado seleccionado. Modo claro y oscuro: sigue al sistema salvo que el usuario elija, y se recuerda.
 
 ### Búsqueda
 
