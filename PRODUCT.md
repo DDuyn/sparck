@@ -109,6 +109,7 @@ Ideas aparcadas: no forman parte de ningún sistema en curso.
 
 - **Bibliotecario**: hacerle preguntas a la biblioteca y que responda con un resumen y cite los Documentos (la generación que le falta a la recuperación para ser un RAG; ver `docs/ARCHITECTURE.md` §5). Requiere su propio ADR: qué modelo, dónde se ejecuta, qué datos salen de la máquina.
 - **Proveedor Copilot**: embeddings con una suscripción de GitHub Copilot. No hay API pública: solo un endpoint no documentado (`api.githubcopilot.com/embeddings`) con intercambio de token. Primero investigar (`/ariadna:research`); entra como una entrada del catálogo y un Adaptador.
+- **Datos de los Proveedores fuera del código**: que la presentación de cada Proveedor (nombre, descripción, etiquetas, preparación, enlaces, comando, ejemplos) y, quizá, sus reglas del catálogo vivan en un JSON embebido en lugar de en tablas de Go, para añadir un Proveedor sin tocar código. Hoy son dos tablas: `providerPresentation` (`internal/web/providers.go`) y `Catalog` (`internal/embedding`). Pendiente de ticket.
 
 ## Objetivos de rendimiento
 
