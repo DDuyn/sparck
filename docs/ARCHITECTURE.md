@@ -36,6 +36,7 @@ internal/
   web                 HTTP + html/template + htmx; solo conoce la fachada
   indexer             orquesta la escritura: Indexer y EmbedQueue
   retrieval           orquesta la búsqueda híbrida
+  configchange        orquesta un cambio de configuración: validar, aplicar y solo entonces escribir
   store               único paquete con SQL (migraciones y consultas .sql embebidas)
   source              único que lee el sistema de archivos (walk + fsnotify)
   embedding           único que habla HTTP con Proveedores
@@ -57,6 +58,7 @@ flowchart TD
     web --> lib
     lib --> indexer & retrieval & store & embedding & config & classify & tree & render
     indexer --> source & classify & mdparse & config
+    lib --> configchange --> config
     retrieval --> search
     render --> mdparse
     source --> config
@@ -64,7 +66,7 @@ flowchart TD
 
 Reglas (ADR 0001 §2 y ADR 0002 §4):
 
-- **Una sola dirección.** Los paquetes de orquestación (`indexer`, `retrieval`) dependen de los puros y de interfaces; nunca al revés. No hay ciclos (Go no los admite entre paquetes).
+- **Una sola dirección.** Los paquetes de orquestación (`indexer`, `retrieval`, `configchange`) dependen de los puros y de interfaces; nunca al revés. No hay ciclos (Go no los admite entre paquetes).
 - **E/S aislada.** Cada sistema externo tiene un único paquete que lo toca: `store` (SQLite), `source` (disco), `embedding` (HTTP). Si cambia SQLite o un Proveedor, el cambio queda en un solo sitio (**localidad**).
 - **Paquetes puros.** `classify`, `mdparse`, `search`, `tree` y `render` no tocan disco, base de datos ni red: reciben datos y devuelven datos.
 - **Todos pueden usar `model`.** `model` contiene los tipos del dominio (Documento, Fragmento, Resultado…) y no importa nada del proyecto.
@@ -88,6 +90,7 @@ En Go las interfaces se satisfacen implícitamente. La recomendación oficial es
 
 - `indexer` declara `DocumentStore`, `Batch`, `EmbeddingStore` y `Embedder`.
 - `retrieval` declara `Store` y `Embedder`.
+- `configchange` declara `Target`: la aplicación en marcha a la que se aplica el cambio (la fachada lo adapta con `changeTarget`).
 - `web` declara `Library`: la parte de la fachada que usa.
 
 Ninguno importa `store` ni `embedding`. El `*store.Store` concreto las cumple sin saberlo.

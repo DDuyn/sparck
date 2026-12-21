@@ -2,10 +2,11 @@ package library
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 
+	"github.com/dduyn/sparck/internal/config"
+	"github.com/dduyn/sparck/internal/configchange"
 	"github.com/dduyn/sparck/internal/embedding"
 )
 
@@ -54,7 +55,7 @@ func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
 
 // ErrConfigNotSaved indica que Apply aplicó la configuración pero no pudo
 // escribirla: Sparck la usa hasta reiniciar y el archivo sigue con la anterior.
-var ErrConfigNotSaved = errors.New("config: applied but not saved")
+var ErrConfigNotSaved = configchange.ErrNotSaved
 
 // ApplyOptions son los efectos secundarios de Apply, que solo se ejecutan si la
 // configuración es válida y se ha aplicado.
@@ -66,29 +67,35 @@ type ApplyOptions struct {
 
 // Apply valida cfg, la aplica con Reconfigure y solo entonces la escribe en
 // ConfigPath: una configuración que Sparck no puede abrir no llega a disco. La
-// clave nueva se valida y se guarda antes de aplicar (el Proveedor la lee de
-// credentials.json), pero solo si el resto de la configuración es válida.
+// secuencia vive en internal/configchange.
 func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (IndexReport, error) {
-	cfg = cfg.WithDefaults()
+	t := &changeTarget{l: l}
+	err := configchange.Apply(ctx, t, config.Save, configchange.Change{
+		Config: cfg, Path: opts.ConfigPath, CredentialName: opts.CredentialName, CredentialValue: opts.CredentialValue,
+	})
+	return t.report, err
+}
+
+// changeTarget adapta la fachada a configchange.Target y recuerda el informe
+// del indexado.
+type changeTarget struct {
+	l      *Library
+	report IndexReport
+}
+
+func (t *changeTarget) Validate(cfg Config, key string) error {
 	if err := cfg.Validate(); err != nil {
-		return IndexReport{}, err
+		return err
 	}
-	if err := l.ValidateEmbeddings(cfg.Embeddings, opts.CredentialValue); err != nil {
-		return IndexReport{}, err
-	}
-	if opts.CredentialValue != "" {
-		if err := l.SaveCredential(opts.CredentialName, opts.CredentialValue); err != nil {
-			return IndexReport{}, err
-		}
-	}
-	rep, err := l.Reconfigure(ctx, cfg)
-	if err != nil {
-		return rep, err
-	}
-	if opts.ConfigPath != "" {
-		if err := SaveConfig(opts.ConfigPath, cfg); err != nil {
-			return rep, errors.Join(ErrConfigNotSaved, err)
-		}
-	}
-	return rep, nil
+	return t.l.ValidateEmbeddings(cfg.Embeddings, key)
+}
+
+func (t *changeTarget) SaveCredential(name, value string) error {
+	return t.l.SaveCredential(name, value)
+}
+
+func (t *changeTarget) Reconfigure(ctx context.Context, cfg Config) error {
+	var err error
+	t.report, err = t.l.Reconfigure(ctx, cfg)
+	return err
 }
