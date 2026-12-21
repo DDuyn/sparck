@@ -12,6 +12,10 @@ import (
 // config.FieldError).
 type FieldError = config.FieldError
 
+// FieldErrors devuelve todos los errores de campo que contiene err (ver
+// config.FieldErrors).
+func FieldErrors(err error) []*FieldError { return config.FieldErrors(err) }
+
 // previewLimit es el tope de archivos que PreviewSource cuenta: pegar una ruta
 // enorme (la raíz del disco) no debe recorrerla entera.
 const previewLimit = 10000

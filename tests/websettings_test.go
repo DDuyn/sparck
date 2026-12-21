@@ -273,3 +273,25 @@ func TestEveryPageLinksToSettings(t *testing.T) {
 	mustContain(t, e.do("GET", "/", nil).Body.String(), `href="/settings"`)
 	mustContain(t, e.do("GET", "/welcome", nil).Body.String()+e.do("GET", "/settings", nil).Body.String(), `href="/settings"`)
 }
+
+func TestSettingsShowsEveryFieldErrorOfEverySourceAtOnce(t *testing.T) {
+	good := docsDir(t, map[string]string{"a.md": "# A\n"})
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/settings", url.Values{
+		"name": {"a/b", "dup", "dup"},
+		"path": {"/no/such/folder", good, ""},
+	})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	body := rec.Body.String()
+	mustContain(t, body,
+		"El nombre no puede contener «/».",
+		"La carpeta no existe o no es una carpeta.",
+		"Ya hay otra Fuente con este nombre.",
+		"Indica la carpeta.",
+	)
+	if _, err := os.Stat(e.cfgPath); err == nil {
+		t.Error("an invalid configuration must not be written")
+	}
+}

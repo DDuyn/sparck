@@ -142,13 +142,17 @@ func (s *server) save(w http.ResponseWriter, r *http.Request, page string, view 
 			Include: lines(view.Rows[i].Include), Exclude: lines(view.Rows[i].Exclude),
 		})
 	}
-	var fe *library.FieldError
 	// Valida, aplica y solo entonces escribe el YAML. El indexado no debe
 	// cortarse si el navegador cierra la conexión.
 	_, err := s.lib.Apply(context.WithoutCancel(r.Context()), cfg, library.ApplyOptions{ConfigPath: s.configFile.Path})
-	if errors.As(err, &fe) {
-		row := &view.Rows[fe.Source]
-		row.Errors = map[string]string{fe.Field: fieldMessages[fe.Field+"/"+fe.Code]}
+	if fes := library.FieldErrors(err); len(fes) > 0 {
+		for _, fe := range fes {
+			row := &view.Rows[fe.Source]
+			if row.Errors == nil {
+				row.Errors = map[string]string{}
+			}
+			row.Errors[fe.Field] = fieldMessages[fe.Field+"/"+fe.Code]
+		}
 		s.renderSettings(w, r, http.StatusUnprocessableEntity, page, view)
 		return false
 	} else if err != nil {

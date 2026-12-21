@@ -203,36 +203,59 @@ type FieldError struct {
 
 func (e *FieldError) Error() string { return e.msg }
 
-// Validate comprueba que la configuración es utilizable. Los errores de una
-// Fuente son *FieldError.
+// Validate comprueba que la configuración es utilizable. Los errores de las
+// Fuentes son *FieldError y se devuelven todos a la vez (unidos con
+// errors.Join; ver FieldErrors), como mucho uno por campo y Fuente.
 func (c Config) Validate() error {
 	if c.Embeddings.BatchSize < 0 {
 		return fmt.Errorf("config: embeddings.batch_size must not be negative, got %d", c.Embeddings.BatchSize)
 	}
+	var errs []error
 	seen := map[string]bool{}
 	for i, s := range c.Sources {
-		fail := func(field, code, format string, args ...any) error {
-			return &FieldError{Source: i, Field: field, Code: code, msg: fmt.Sprintf(format, args...)}
+		fail := func(field, code, format string, args ...any) {
+			errs = append(errs, &FieldError{Source: i, Field: field, Code: code, msg: fmt.Sprintf(format, args...)})
 		}
-		if s.Name == "" {
-			return fail("name", "required", "config: source #%d: name is required", i+1)
-		}
-		if s.Path == "" {
-			return fail("path", "required", "config: source %q: path is required", s.Name)
-		}
-		if strings.Contains(s.Name, "/") {
-			return fail("name", "slash", "config: source %q: name must not contain %q (it is part of document URLs)", s.Name, "/")
-		}
-		if seen[s.Name] {
-			return fail("name", "duplicate", "config: duplicate source name %q", s.Name)
+		switch {
+		case s.Name == "":
+			fail("name", "required", "config: source #%d: name is required", i+1)
+		case strings.Contains(s.Name, "/"):
+			fail("name", "slash", "config: source %q: name must not contain %q (it is part of document URLs)", s.Name, "/")
+		case seen[s.Name]:
+			fail("name", "duplicate", "config: duplicate source name %q", s.Name)
 		}
 		seen[s.Name] = true
-		info, err := os.Stat(s.Path)
-		if err != nil || !info.IsDir() {
-			return fail("path", "not-a-directory", "config: source %q: path %q does not exist or is not a directory", s.Name, s.Path)
+		if s.Path == "" {
+			fail("path", "required", "config: source %q: path is required", s.Name)
+			continue
+		}
+		if info, err := os.Stat(s.Path); err != nil || !info.IsDir() {
+			fail("path", "not-a-directory", "config: source %q: path %q does not exist or is not a directory", s.Name, s.Path)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
+}
+
+// FieldErrors devuelve todos los *FieldError que contiene err, en el orden en
+// que Validate los generó.
+func FieldErrors(err error) []*FieldError {
+	var out []*FieldError
+	var walk func(error)
+	walk = func(e error) {
+		switch e := e.(type) {
+		case nil:
+		case *FieldError:
+			out = append(out, e)
+		case interface{ Unwrap() []error }:
+			for _, c := range e.Unwrap() {
+				walk(c)
+			}
+		case interface{ Unwrap() error }:
+			walk(e.Unwrap())
+		}
+	}
+	walk(err)
+	return out
 }
 
 // Save escribe cfg en path de forma atómica: serializa a un archivo temporal de
