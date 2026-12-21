@@ -1,6 +1,10 @@
 package web
 
 import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -10,88 +14,71 @@ import (
 
 // providerTag es una etiqueta de la tarjeta de un Proveedor. Class la colorea:
 // "rec", "good" o vacío.
-type providerTag struct{ Class, Label string }
+type providerTag struct {
+	Class string `json:"class"`
+	Label string `json:"label"`
+}
 
 // extLink es un enlace externo: la documentación de un Proveedor o un ejemplo
 // de dirección (Label es el servidor y URL su dirección).
-type extLink struct{ Label, URL string }
-
-// providerInfo es la presentación de un Proveedor: lo único del catálogo de la
-// web que no sale del catálogo de `internal/embedding`. Añadir un Proveedor es
-// añadir su fila aquí; sin fila se muestra con su id y el icono genérico.
-type providerInfo struct {
-	Name        string
-	Description string
-	Tags        []providerTag
-	// Icon es el id del símbolo del sprite: «b-…» para un logo de marca,
-	// «i-…» para un icono genérico de línea.
-	Icon        string
-	Recommended bool // va en «Recomendado»; solo Ollama
-	Prepare     string
-	Links       []extLink
-	// Command es lo que hay que copiar para dejar el Proveedor listo; {model}
-	// se sustituye por el modelo recomendado.
-	Command  string
-	Examples []extLink
-	// Models lleva a donde se consiguen modelos de embeddings; se muestra si el
-	// Proveedor responde sin ninguno y no tiene comando.
-	Models extLink
+type extLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
 }
 
-// providerPresentation es la tabla de presentación, una fila por Proveedor del
-// catálogo.
-var providerPresentation = map[string]providerInfo{
-	"ollama": {
-		Name:        "Ollama",
-		Description: "En tu ordenador. Gratis y privado: tus documentos no salen de tu equipo.",
-		Tags:        []providerTag{{"rec", "Recomendado"}, {"good", "Gratis"}, {"", "Privado"}},
-		Icon:        "b-ollama",
-		Recommended: true,
-		Prepare:     "Ollama es un programa gratuito que ejecuta modelos de IA en tu ordenador; Sparck lo usa para entender el significado de tus documentos. Instálalo, ábrelo y descarga un modelo de embeddings: un modelo que convierte texto en números que se pueden comparar.",
-		Links: []extLink{
-			{"Descargar Ollama", "https://ollama.com/download"},
-			{"Modelos de embeddings", "https://ollama.com/search?c=embedding"},
-			{"Documentación de Ollama", "https://docs.ollama.com"},
-		},
-		Command: "ollama pull {model}",
-		Models:  extLink{"Modelos de embeddings", "https://ollama.com/search?c=embedding"},
-	},
-	"openai": {
-		Name:        "OpenAI",
-		Description: "En la nube de OpenAI. Muy buena calidad; se paga por uso y necesita una clave.",
-		Tags:        []providerTag{{"", "Necesita clave"}, {"", "De pago"}},
-		Icon:        "b-openai",
-		Prepare:     "Entra en tu cuenta de OpenAI y crea una clave de API. Se paga por uso: indexar unos miles de documentos suele costar céntimos.",
-		Links: []extLink{
-			{"Crear una clave", "https://platform.openai.com/api-keys"},
-			{"Guía de embeddings", "https://platform.openai.com/docs/guides/embeddings"},
-			{"Precios", "https://openai.com/api/pricing"},
-		},
-		Models: extLink{"Modelos de embeddings", "https://platform.openai.com/docs/guides/embeddings"},
-	},
-	"other": {
-		Name:        "Otro compatible con OpenAI",
-		Description: "Tu propio servidor: LM Studio, LocalAI, vLLM…",
-		Tags:        []providerTag{{"", "Avanzado"}},
-		Icon:        "i-server",
-		Prepare:     "Sirve cualquier servidor que hable el protocolo de embeddings de OpenAI. Arráncalo y busca «OpenAI compatible» o «API server» en su documentación para saber su dirección.",
-		Links: []extLink{
-			{"LM Studio", "https://lmstudio.ai/docs"},
-			{"LocalAI", "https://localai.io"},
-		},
-		Models: extLink{"Modelos para LM Studio", "https://lmstudio.ai/models"},
-		Examples: []extLink{
-			{"LM Studio", "http://localhost:1234/v1"},
-			{"LocalAI", "http://localhost:8080/v1"},
-			{"vLLM", "http://localhost:8000/v1"},
-		},
-	},
-	"none": {
-		Name:        "Solo texto",
-		Description: "Sin búsqueda por significado. Sparck busca por palabras; puedes activarla luego.",
-		Icon:        "i-text",
-		Prepare:     "Sparck encontrará los documentos que contengan las palabras que escribas. Puedes activar la búsqueda por significado cuando quieras desde Ajustes.",
-	},
+// providerInfo es la presentación de un Proveedor: lo único del catálogo de la
+// web que no sale del catálogo de `internal/embedding`. Se lee de
+// providers.json, donde la clave es el id del Proveedor; añadir uno es añadir
+// su entrada allí. Sin entrada se muestra con su id y el icono genérico.
+type providerInfo struct {
+	Name        string        `json:"name"`
+	Description string        `json:"description"`
+	Tags        []providerTag `json:"tags"`
+	// Icon es el id del símbolo del sprite: «b-…» para un logo de marca,
+	// «i-…» para un icono genérico de línea.
+	Icon        string    `json:"icon"`
+	Recommended bool      `json:"recommended"` // va en «Recomendado»; solo Ollama
+	Prepare     string    `json:"prepare"`
+	Links       []extLink `json:"links"`
+	// Command es lo que hay que copiar para dejar el Proveedor listo; {model}
+	// se sustituye por el modelo recomendado.
+	Command  string    `json:"command"`
+	Examples []extLink `json:"examples"`
+	// Models lleva a donde se consiguen modelos de embeddings; se muestra si el
+	// Proveedor responde sin ninguno y no tiene comando.
+	Models extLink `json:"models"`
+}
+
+//go:embed providers.json
+var presentationJSON []byte
+
+// providerPresentation es la tabla de presentación, una entrada por Proveedor
+// del catálogo. Un providers.json mal formado detiene el arranque.
+var providerPresentation = mustParsePresentation(presentationJSON)
+
+func mustParsePresentation(data []byte) map[string]providerInfo {
+	m, err := parsePresentation(data)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
+
+// parsePresentation lee la presentación de los Proveedores en JSON: rechaza
+// campos desconocidos y entradas sin nombre.
+func parsePresentation(data []byte) (map[string]providerInfo, error) {
+	var out map[string]providerInfo
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&out); err != nil {
+		return nil, fmt.Errorf("provider presentation: %w", err)
+	}
+	for id, info := range out {
+		if info.Name == "" {
+			return nil, fmt.Errorf("provider presentation: %q has no name", id)
+		}
+	}
+	return out, nil
 }
 
 // presentationOf devuelve la presentación del Proveedor; sin fila, su id con el

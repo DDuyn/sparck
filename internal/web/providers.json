@@ -1,0 +1,57 @@
+{
+  "ollama": {
+    "name": "Ollama",
+    "description": "En tu ordenador. Gratis y privado: tus documentos no salen de tu equipo.",
+    "tags": [
+      {"class": "rec", "label": "Recomendado"},
+      {"class": "good", "label": "Gratis"},
+      {"label": "Privado"}
+    ],
+    "icon": "b-ollama",
+    "recommended": true,
+    "prepare": "Ollama es un programa gratuito que ejecuta modelos de IA en tu ordenador; Sparck lo usa para entender el significado de tus documentos. Instálalo, ábrelo y descarga un modelo de embeddings: un modelo que convierte texto en números que se pueden comparar.",
+    "links": [
+      {"label": "Descargar Ollama", "url": "https://ollama.com/download"},
+      {"label": "Modelos de embeddings", "url": "https://ollama.com/search?c=embedding"},
+      {"label": "Documentación de Ollama", "url": "https://docs.ollama.com"}
+    ],
+    "command": "ollama pull {model}",
+    "models": {"label": "Modelos de embeddings", "url": "https://ollama.com/search?c=embedding"}
+  },
+  "openai": {
+    "name": "OpenAI",
+    "description": "En la nube de OpenAI. Muy buena calidad; se paga por uso y necesita una clave.",
+    "tags": [{"label": "Necesita clave"}, {"label": "De pago"}],
+    "icon": "b-openai",
+    "prepare": "Entra en tu cuenta de OpenAI y crea una clave de API. Se paga por uso: indexar unos miles de documentos suele costar céntimos.",
+    "links": [
+      {"label": "Crear una clave", "url": "https://platform.openai.com/api-keys"},
+      {"label": "Guía de embeddings", "url": "https://platform.openai.com/docs/guides/embeddings"},
+      {"label": "Precios", "url": "https://openai.com/api/pricing"}
+    ],
+    "models": {"label": "Modelos de embeddings", "url": "https://platform.openai.com/docs/guides/embeddings"}
+  },
+  "other": {
+    "name": "Otro compatible con OpenAI",
+    "description": "Tu propio servidor: LM Studio, LocalAI, vLLM…",
+    "tags": [{"label": "Avanzado"}],
+    "icon": "i-server",
+    "prepare": "Sirve cualquier servidor que hable el protocolo de embeddings de OpenAI. Arráncalo y busca «OpenAI compatible» o «API server» en su documentación para saber su dirección.",
+    "links": [
+      {"label": "LM Studio", "url": "https://lmstudio.ai/docs"},
+      {"label": "LocalAI", "url": "https://localai.io"}
+    ],
+    "models": {"label": "Modelos para LM Studio", "url": "https://lmstudio.ai/models"},
+    "examples": [
+      {"label": "LM Studio", "url": "http://localhost:1234/v1"},
+      {"label": "LocalAI", "url": "http://localhost:8080/v1"},
+      {"label": "vLLM", "url": "http://localhost:8000/v1"}
+    ]
+  },
+  "none": {
+    "name": "Solo texto",
+    "description": "Sin búsqueda por significado. Sparck busca por palabras; puedes activarla luego.",
+    "icon": "i-text",
+    "prepare": "Sparck encontrará los documentos que contengan las palabras que escribas. Puedes activar la búsqueda por significado cuando quieras desde Ajustes."
+  }
+}
