@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -221,6 +222,47 @@ func TestServeSavesSettingsIntoTheResolvedConfigFile(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(e.WorkDir, "sparck.yaml"))
 	if err != nil || !strings.Contains(string(data), docs) {
 		t.Errorf("the source should be saved in the resolved sparck.yaml; err=%v\n%s", err, data)
+	}
+	stop()
+}
+
+// fakePicker is a folder picker that always chooses folder.
+type fakePicker struct{ folder string }
+
+func (f fakePicker) Available() bool { return true }
+func (f fakePicker) Pick(context.Context, string) (string, bool, error) {
+	return f.folder, true, nil
+}
+
+func TestServeConnectsTheFolderPickerToTheWeb(t *testing.T) {
+	e, rec, addr := serveEnv(t)
+	docs := t.TempDir()
+	e.Picker = fakePicker{folder: docs}
+	stop := runServe(t, e)
+	waitURL(t, rec)
+
+	resp, err := http.Get("http://" + addr + "/welcome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(page), `hx-post="/settings/pick-folder"`) {
+		t.Error("the welcome page should offer the folder picker")
+	}
+
+	form := url.Values{"row": {"0"}}
+	req, _ := http.NewRequest("POST", "http://"+addr+"/settings/pick-folder", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "http://"+addr)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), docs) {
+		t.Errorf("status %d, body %q; want 200 with the picked folder %s", resp.StatusCode, body, docs)
 	}
 	stop()
 }

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dduyn/sparck/internal/folderpicker"
 	"github.com/dduyn/sparck/internal/library"
 	"github.com/dduyn/sparck/internal/version"
 	"github.com/dduyn/sparck/internal/web"
@@ -40,6 +41,8 @@ type env struct {
 	// Ctx termina el servidor al cancelarse; nil = solo Ctrl+C.
 	Ctx    context.Context
 	NoOpen bool // serve -no-open
+	// Picker es el selector de carpetas de la web; nil = el del sistema.
+	Picker web.FolderPicker
 
 	configFile library.ConfigFile // archivo de configuración resuelto; lo guardan los formularios web
 }
@@ -258,7 +261,11 @@ func (e *env) serve(ctx context.Context, lib *library.Library, addr string) erro
 	if err := lib.Watch(ctx); err != nil {
 		return err
 	}
-	handler, err := web.New(lib, ln.Addr().String(), web.WithConfigFile(e.configFile))
+	picker := e.Picker
+	if picker == nil {
+		picker = folderpicker.New()
+	}
+	handler, err := web.New(lib, ln.Addr().String(), web.WithConfigFile(e.configFile), web.WithFolderPicker(picker))
 	if err != nil {
 		return err
 	}
