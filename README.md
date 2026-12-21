@@ -153,8 +153,10 @@ En la web, `/` o `Ctrl/Cmd+K` llevan a la búsqueda. Los resultados se actualiza
 ## Desarrollo
 
 ```sh
-scripts/fresh.sh                         # arranca como la primera vez (borra .sparck/fresh/ y abre /welcome)
-scripts/check.sh                         # gofmt, go vet y go test -race: lo mismo que el CI
+make run                                 # arranca con el sparck.yaml del repo
+make fresh                               # arranca como la primera vez (borra .sparck/fresh/ y abre /welcome)
+make build                               # compila ./sparck
+make check                               # gofmt, go vet y go test -race: lo mismo que el CI
 git config core.hooksPath .githooks      # una vez por clon: activa el hook pre-push
 ```
 
