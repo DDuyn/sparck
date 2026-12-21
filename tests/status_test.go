@@ -1,6 +1,9 @@
 package tests
 
 import (
+	"net/http/httptest"
+
+	"github.com/dduyn/sparck/internal/library"
 	"net/http"
 	"strings"
 	"testing"
@@ -41,7 +44,7 @@ func TestStatusPartialReportsPendingEmbeddingsAndProviderErrors(t *testing.T) {
 	_ = lib.WaitEmbeddings(t.Context()) // fails: the provider is down
 	body := serve(t, lib)("GET", "/status").Body.String()
 
-	mustContain(t, body, "fake-v1", "pendientes", "the provider is not responding")
+	mustContain(t, body, "fake-v1", "pendientes", "status-error", "con un error")
 }
 
 func TestStatusPartialShowsEmbeddedCountWhenComplete(t *testing.T) {
@@ -63,4 +66,31 @@ func TestStylesheetDefinesALightAndADarkPalette(t *testing.T) {
 	css := readerServer(t)("GET", "/static/app.css").Body.String()
 
 	mustContain(t, css, `[data-theme="dark"]`, "prefers-color-scheme")
+}
+
+func TestStatusNeverShowsTheProviderResponseBody(t *testing.T) {
+	const key = "secret-key-ECHOED-9999"
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "bad request from "+r.Header.Get("Authorization"), http.StatusInternalServerError)
+	}))
+	t.Cleanup(echo.Close)
+	t.Setenv("STATUS_TEST_KEY", key)
+	lib, err := openProvider(t, library.EmbeddingsConfig{Provider: "openai", Endpoint: echo.URL, Model: "m", APIKeyEnv: "STATUS_TEST_KEY"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustIndex(t, lib)
+	_ = lib.WaitEmbeddings(t.Context()) // fails: the provider answers 500
+	get := serve(t, lib)
+
+	partial := get("GET", "/status").Body.String()
+	mustContain(t, partial, "status-error")
+	mustNotContain(t, partial, key)
+	mustNotContain(t, partial, "bad request from")
+	page := get("GET", "/").Body.String()
+	mustNotContain(t, page, key)
+	mustNotContain(t, page, "bad request from")
+	if e := status(t, lib).Embeddings.Error; strings.Contains(e, key) || strings.Contains(e, "bad request") {
+		t.Errorf("Status.Embeddings.Error leaks the body: %q", e)
+	}
 }

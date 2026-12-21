@@ -12,7 +12,7 @@ Equipos que trabajan con flujos spec-driven (speckit y similares) y agentes, y q
 - **Reindexa** de forma incremental (por hash) y, con `serve`, en caliente cuando cambian archivos.
 - **Lee**: árbol de navegación, Markdown renderizado (tablas, listas de tareas, código resaltado, mermaid), índice de contenidos, backlinks, metadatos y frontmatter, página de specs e inicio con contadores por Tipo y recientes.
 - **Busca** en vivo, con resultados agrupados por Documento, snippet resaltado y salto a la sección. Se puede filtrar por Fuente, Tipo e id de spec.
-- **Muestra el estado**: Documentos, Fragmentos, embeddings embebidos y pendientes, y el último error del Proveedor.
+- **Muestra el estado**: Documentos, Fragmentos, embeddings embebidos y pendientes, y el último error del Proveedor como mensaje clasificado (sin conexión, clave rechazada, modelo inexistente u otro error), nunca su texto: el detalle va solo al registro.
 
 ## Contratos
 

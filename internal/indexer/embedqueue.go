@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 
@@ -153,6 +154,9 @@ func (q *EmbedQueue) run(ctx context.Context) {
 		err := q.safeDrain(ctx)
 		if ctx.Err() != nil {
 			return // detenida: una ronda cortada no es un fallo del Proveedor
+		}
+		if err != nil {
+			log.Printf("indexer: embeddings round failed: %v", err) // el estado solo enseña un mensaje clasificado
 		}
 		q.mu.Lock()
 		q.finished, q.err = round, err // nil si salió bien: un error viejo no se queda para siempre

@@ -216,7 +216,7 @@ func TestAFailingProviderLeavesEmbeddingsPendingAndReportsTheError(t *testing.T)
 		t.Fatalf("WaitEmbeddings err = %v, want the provider's error", err)
 	}
 	st := status(t, lib)
-	if st.Embeddings.Pending == 0 || !strings.Contains(st.Embeddings.Error, "not responding") {
+	if st.Embeddings.Pending == 0 || st.Embeddings.Error == "" {
 		t.Errorf("status = %+v", st.Embeddings)
 	}
 	// La búsqueda de texto sigue funcionando.
