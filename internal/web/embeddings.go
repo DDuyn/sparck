@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -161,23 +160,26 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 }
 
 // validate rellena los errores por campo y dice si el formulario es utilizable.
-func (f *embeddingsForm) validate(withKey bool) bool {
+// Las reglas de la configuración viven en la fachada (ValidateEmbeddings); aquí
+// solo quedan las de la opción elegida y los textos. withKey = false las omite
+// para la clave (probar la conexión ya falla con su propio error).
+func (s *server) validate(f *embeddingsForm, withKey bool) bool {
 	p, v := f.view.Preset, f.view
 	if p.Provider == "none" {
 		return true
 	}
-	if v.Model == "" {
-		v.Errors["model"] = "Indica el modelo."
-	}
 	if p.Value == "other" && v.Endpoint == "" {
 		v.Errors["endpoint"] = "Indica la dirección del servidor."
 	}
-	if withKey && p.KeyRequired && f.key == "" && !v.HasKey {
+	var ee *library.EmbeddingsError
+	if err := s.lib.ValidateEmbeddings(f.cfg, f.key); errors.As(err, &ee) {
 		switch {
-		case v.KeyEnv == "":
+		case ee.Field == "model":
+			v.Errors["model"] = "Indica el modelo."
+		case ee.Field == "key" && withKey && ee.Code == "env-empty":
+			v.Errors["key"] = "La variable de entorno " + ee.Env + " está vacía o no existe."
+		case ee.Field == "key" && withKey:
 			v.Errors["key"] = "Pega una clave o indica una variable de entorno que la contenga."
-		case os.Getenv(v.KeyEnv) == "":
-			v.Errors["key"] = "La variable de entorno " + v.KeyEnv + " está vacía o no existe."
 		}
 	}
 	return len(v.Errors) == 0
@@ -192,26 +194,19 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 
 	f, ok := s.readEmbeddings(r)
-	if !ok || !f.validate(true) {
+	if !ok || !s.validate(&f, true) {
 		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
-	if f.key != "" {
-		if err := s.lib.SaveCredential(f.view.Preset.Credential, f.key); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-	}
 	cfg := s.lib.Config()
 	cfg.Embeddings = f.cfg
-	if s.configFile.Path != "" {
-		if err := library.SaveConfig(s.configFile.Path, cfg); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-	}
-	if _, err := s.lib.Reconfigure(context.WithoutCancel(r.Context()), cfg); err != nil {
-		s.serverError(w, r, err)
+	_, err := s.lib.Apply(context.WithoutCancel(r.Context()), cfg, library.ApplyOptions{
+		ConfigPath: s.configFile.Path, CredentialName: f.view.Preset.Credential, CredentialValue: f.key,
+	})
+	if err != nil {
+		log.Printf("web: apply embeddings: %v", err)
+		f.view.Errors["key"] = "No se pudo aplicar esta configuración; no se ha guardado nada. El detalle está en el registro de Sparck."
+		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
 	v := s.viewFromConfig(cfg.Embeddings)
@@ -296,7 +291,7 @@ func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string, 
 	}
 	f, ok := s.readEmbeddings(r)
 	if ok && validate {
-		f.validate(false)
+		s.validate(&f, false)
 	}
 	for _, field := range fieldOrder {
 		if msg := f.view.Errors[field]; msg != "" {

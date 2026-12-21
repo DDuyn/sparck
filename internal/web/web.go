@@ -36,8 +36,8 @@ type Library interface {
 	Overview(ctx context.Context) (library.Overview, error)
 	Status(ctx context.Context) (library.Status, error)
 	Config() library.Config
-	Reconfigure(ctx context.Context, cfg library.Config, opts ...library.Option) (library.IndexReport, error)
-	SaveCredential(name, value string) error
+	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
+	ValidateEmbeddings(c library.EmbeddingsConfig, key string) error
 	CredentialHint(name string) string
 	HasCredential(name string) bool
 	TestEmbeddings(ctx context.Context, c library.EmbeddingsConfig, key string) error
