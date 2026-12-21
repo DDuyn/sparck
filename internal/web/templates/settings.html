@@ -2,19 +2,21 @@
 
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="settings">
-<h1>Ajustes</h1>
+<header class="page-head">{{template "icon" "gear"}}<h1>Ajustes</h1></header>
 {{with .Settings}}{{if .File}}<p class="muted">Archivo de configuración: <code>{{.File}}</code></p>{{end}}
 {{if .HasComments}}<p class="notice notice-warn">Este archivo tiene comentarios. Al guardar desde aquí se perderán; el resto de la configuración se conserva.</p>{{end}}
 {{if .Saved}}<p class="notice notice-ok" role="status">Guardado. Las carpetas se están indexando: el avance se ve en el indicador de estado, abajo a la derecha.</p>{{end}}
 {{if .Error}}<p class="notice notice-warn" role="alert">{{.Error}}</p>{{end}}
+<section class="panel" aria-labelledby="sources-title">
 <form method="post" action="/settings" class="sources-form">
 {{/* Primer botón del formulario: es el que activa Intro en un campo de texto (no debe ser «Quitar»). */ -}}
 <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">Guardar</button>
-<h2>Carpetas (Fuentes)</h2>
+<h2 id="sources-title">Carpetas (Fuentes)</h2>
 {{range .Rows}}{{template "source-row" .}}
 {{end}}
 <p class="actions"><button type="submit" name="action" value="add">Añadir carpeta</button> <button type="submit" name="action" value="save" class="primary">Guardar</button></p>
 </form>
+</section>
 {{with .Embeddings}}{{template "embeddings-section" .}}{{end}}{{end}}
 </main>
 </div>{{end}}

@@ -1,6 +1,7 @@
 {{/* Sección «Búsqueda semántica» de /settings: el Proveedor de embeddings. */ -}}
-{{define "embeddings-section"}}<form method="post" action="/settings/embeddings" class="embeddings-form">
-<h2>Búsqueda semántica (Proveedor de embeddings)</h2>
+{{define "embeddings-section"}}<section class="panel" aria-labelledby="embeddings-title">
+<form method="post" action="/settings/embeddings" class="embeddings-form">
+<h2 id="embeddings-title">Búsqueda semántica (Proveedor de embeddings)</h2>
 <p class="muted">Con un Proveedor, la búsqueda también encuentra documentos por significado, no solo por palabras. Sin él, sigue funcionando por texto.</p>
 {{if .Saved}}<p class="notice notice-ok" role="status">Guardado. Los vectores se están recalculando: el avance se ve en el indicador de estado, abajo a la derecha.</p>{{end}}
 <label>Proveedor
@@ -11,7 +12,8 @@
 {{if .Errors.preset}}<p class="field-error" role="alert">{{.Errors.preset}}</p>{{end}}
 <div id="embedding-fields">{{template "embeddings-fields" .}}</div>
 <p class="actions"><button type="submit" class="primary">Guardar</button></p>
-</form>{{end}}
+</form>
+</section>{{end}}
 
 {{define "embeddings-fields"}}{{with .Preset}}{{if eq .Value "none"}}<p class="muted">La búsqueda será solo por texto.</p>{{end}}{{end}}
 {{if eq .Preset.Value "github"}}<div class="help">

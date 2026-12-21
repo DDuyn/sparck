@@ -2,7 +2,7 @@
 
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="specs">
-<h1>Specs</h1>
+<header class="page-head">{{template "icon" "layers"}}<h1>Specs</h1></header>
 {{if not .Specs}}<p class="empty">No hay specs. Una spec es una carpeta <code>specs/&lt;id&gt;-&lt;slug&gt;/</code> con sus documentos (spec, plan, tareas…).</p>
 {{else}}{{range .Specs}}<article class="spec">
 <h2><span class="spec-id">{{.ID}}</span> {{.Title}}</h2>

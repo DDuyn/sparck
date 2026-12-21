@@ -1,13 +1,15 @@
 {{define "title"}}Bienvenida · Sparck{{end}}
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="settings welcome">
-<h1>Bienvenida a Sparck</h1>
-<p>Sparck es tu biblioteca de documentación Markdown. Para empezar, indica la carpeta de tu proyecto: la indexaremos y podrás buscar y leer sus documentos enseguida.</p>
+<header class="page-head page-head-hero"><svg class="spark-large" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg><h1>Bienvenida a Sparck</h1></header>
+<p class="lede">Sparck es tu biblioteca de documentación Markdown. Para empezar, indica la carpeta de tu proyecto: la indexaremos y podrás buscar y leer sus documentos enseguida.</p>
 {{with .Settings}}{{if .Error}}<p class="notice notice-warn" role="alert">{{.Error}}</p>{{end}}
+<section class="panel">
 <form method="post" action="/welcome" class="sources-form">
 {{range .Rows}}{{template "source-row" .}}{{end}}
 <p class="actions"><button type="submit" class="primary">Empezar</button></p>
 </form>
+</section>
 <p class="muted">Podrás añadir más carpetas y ajustar qué se indexa en <a href="/settings">Ajustes</a>.</p>{{end}}
 </main>
 </div>{{end}}
