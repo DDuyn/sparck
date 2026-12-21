@@ -85,11 +85,11 @@ func TestOllamaDownPointsToOllamaDotComInStatusAndConnectionTest(t *testing.T) {
 func TestOllamaWithoutTheModelGivesThePullCommandInStatusAndConnectionTest(t *testing.T) {
 	api := ollamaAPI(t)
 	api.setStatus(http.StatusNotFound)
-	_, st := failingStatus(t, library.EmbeddingsConfig{Provider: "ollama", Endpoint: api.URL, Model: "nomic-embed-text"})
-	probe := probeBody(t, url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic-embed-text"}})
+	_, st := failingStatus(t, library.EmbeddingsConfig{Provider: "ollama", Endpoint: api.URL, Model: "mxbai-embed-large"})
+	probe := probeBody(t, url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {"mxbai-embed-large"}})
 
-	mustContain(t, st, "ollama pull nomic-embed-text")
-	mustContain(t, probe, "ollama pull nomic-embed-text")
+	mustContain(t, st, "ollama pull mxbai-embed-large")
+	mustContain(t, probe, "ollama pull mxbai-embed-large")
 }
 
 func TestRejectedKeyGivesTheKeyHelpInStatusAndConnectionTest(t *testing.T) {
