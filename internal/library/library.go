@@ -124,21 +124,13 @@ type IndexReport = indexer.Report
 type Library struct {
 	store *store.Store
 
-	mu         sync.RWMutex // protege cfg, classifier, injected, credGen y appliedGen
+	mu         sync.RWMutex // protege cfg y classifier, la vista que usan Tree, Specs y Overview
 	cfg        Config
 	classifier classify.Classifier
-	injected   bool // el Proveedor vigente viene de WithEmbedder, no de cfg
-	credGen    int  // se incrementa al guardar un secreto
-	appliedGen int  // credGen con el que se construyó el Proveedor vigente
 	credsPath  string
 
-	searcher   *retrieval.Searcher
-	embeddings *indexer.Embeddings // el Proveedor vigente y su cola de embeddings
-	indexer    *indexer.Indexer
-
-	watchMu    sync.Mutex
-	watchers   []*watcher
-	watchStops []func() // detienen cada Watch activo y esperan a que termine
+	searcher *retrieval.Searcher
+	engine   *indexer.Engine // indexado, Proveedor y vigilantes: aplica las configuraciones
 }
 
 // Open valida la configuración y abre (o crea) el índice. Si hay un Proveedor
@@ -163,30 +155,20 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{
-		cfg: cfg, store: st, classifier: cls, injected: o.embedder != nil, credsPath: credsPath,
-		searcher:   retrieval.New(st, embedder),
-		embeddings: indexer.NewEmbeddings(st),
-	}
-	if err := l.embeddings.Use(context.Background(), embedder, cfg.Embeddings.BatchSize); err != nil {
+	searcher := retrieval.New(st, embedder)
+	eng, err := indexer.NewEngine(context.Background(), engineStore{st}, indexer.Settings{
+		Sources: cfg.Sources, Classifier: cls, Embeddings: cfg.Embeddings, Embedder: embedder, Injected: o.embedder != nil,
+	}, func(e indexer.Embedder) { searcher.SetEmbedder(e) })
+	if err != nil {
 		st.Close()
 		return nil, err
 	}
-	// Los Documentos nuevos o modificados tienen Fragmentos sin vector.
-	l.indexer = indexer.New(indexStore{st}, cfg.Sources, cls, l.embeddings.Kick)
-	return l, nil
+	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, searcher: searcher, engine: eng}, nil
 }
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
 func (l *Library) Close() error {
-	l.watchMu.Lock()
-	stops := l.watchStops
-	l.watchStops, l.watchers = nil, nil
-	l.watchMu.Unlock()
-	for _, stop := range stops {
-		stop()
-	}
-	l.embeddings.Shutdown()
+	l.engine.Close()
 	return l.store.Close()
 }
 
@@ -196,7 +178,7 @@ func (l *Library) Close() error {
 // error, y conserva su versión indexada. Es seguro llamarlo desde varias
 // goroutines (p. ej. mientras Watch reindexa): las ejecuciones se serializan.
 func (l *Library) Index(ctx context.Context) (IndexReport, error) {
-	return l.indexer.Run(ctx)
+	return l.engine.Run(ctx)
 }
 
 // Search busca y devuelve, del más relevante al menos, los Documentos que
@@ -296,11 +278,11 @@ func (l *Library) view() (sources, types []string) {
 	return sources, l.classifier.Types()
 }
 
-// indexStore adapta el Store de SQLite a lo que necesita el Indexer: su Begin
+// engineStore adapta el Store de SQLite a lo que necesita el Engine: su Begin
 // devuelve el lote concreto y el Indexer espera su propia interfaz.
-type indexStore struct{ *store.Store }
+type engineStore struct{ *store.Store }
 
-func (s indexStore) Begin(ctx context.Context) (indexer.Batch, error) {
+func (s engineStore) Begin(ctx context.Context) (indexer.Batch, error) {
 	b, err := s.Store.Begin(ctx)
 	if err != nil {
 		return nil, err // nunca un *store.Batch nil dentro de la interfaz
@@ -355,25 +337,21 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 	if err != nil {
 		return IndexReport{}, err
 	}
-	var embedErr error
-	rep, err := l.indexer.Reconfigure(ctx, cfg.Sources, cls, func() {
-		l.mu.Lock()
-		changed := o.embedder != nil || l.injected || l.cfg.Embeddings != cfg.Embeddings || l.appliedGen != l.credGen
-		l.cfg, l.classifier, l.injected, l.appliedGen = cfg, cls, o.embedder != nil, l.credGen
-		l.mu.Unlock()
-		if changed {
-			l.searcher.SetEmbedder(embedder)
-			embedErr = l.embeddings.Use(ctx, embedder, cfg.Embeddings.BatchSize)
-		}
+	return l.engine.Reconfigure(ctx, indexer.Settings{
+		Sources: cfg.Sources, Classifier: cls, Embeddings: cfg.Embeddings, Embedder: embedder, Injected: o.embedder != nil,
+		Applied: func() {
+			l.mu.Lock()
+			l.cfg, l.classifier = cfg, cls
+			l.mu.Unlock()
+		},
 	})
-	if err != nil {
-		return IndexReport{}, err
-	}
-	if embedErr != nil {
-		return rep, fmt.Errorf("embeddings: %w", embedErr)
-	}
-	if err := l.rewatch(cfg.Sources); err != nil {
-		return rep, fmt.Errorf("watch: %w", err)
-	}
-	return rep, nil
 }
+
+// Watch vigila las Fuentes y reindexa de forma incremental cuando cambian
+// archivos Markdown (creados, editados, borrados, también en carpetas nuevas).
+// Devuelve en cuanto el vigilante está activo y sigue en segundo plano hasta que
+// ctx se cancela o se cierra la biblioteca. Si Reconfigure cambia las Fuentes,
+// el vigilante sigue a las nuevas y deja las quitadas. Un fallo al reindexar no
+// detiene la vigilancia: el siguiente cambio lo reintenta. El resultado de cada
+// reindexado (informe, avisos o error) se consulta en Status().LastIndex.
+func (l *Library) Watch(ctx context.Context) error { return l.engine.Watch(ctx) }

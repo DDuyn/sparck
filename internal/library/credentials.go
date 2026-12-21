@@ -59,9 +59,7 @@ func (l *Library) SaveCredential(name, value string) error {
 	if err := config.SaveCredential(l.credsPath, name, value); err != nil {
 		return err
 	}
-	l.mu.Lock()
-	l.credGen++
-	l.mu.Unlock()
+	l.engine.CredentialSaved()
 	return nil
 }
 

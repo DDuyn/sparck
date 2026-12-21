@@ -39,12 +39,12 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 	if st.Documents, st.Chunks, err = l.store.Counts(ctx); err != nil {
 		return Status{}, err
 	}
-	last := l.indexer.Last()
+	last := l.engine.Last()
 	st.LastIndex = IndexRun{At: last.At, Report: last.Report}
 	if last.Err != nil {
 		st.LastIndex.Error = last.Err.Error()
 	}
-	p, enabled, err := l.embeddings.Progress(ctx)
+	p, enabled, err := l.engine.Progress(ctx)
 	if err != nil {
 		return Status{}, err
 	}
@@ -64,7 +64,7 @@ func (l *Library) Status(ctx context.Context) (Status, error) {
 // embeddings: se calculan en segundo plano; esto es para quien necesite
 // esperarlos (la CLI al terminar, los tests).
 func (l *Library) WaitEmbeddings(ctx context.Context) error {
-	if err := l.embeddings.Wait(ctx); err != nil {
+	if err := l.engine.Wait(ctx); err != nil {
 		return fmt.Errorf("embeddings: %w", err)
 	}
 	return nil
