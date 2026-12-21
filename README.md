@@ -153,6 +153,7 @@ En la web, `/` o `Ctrl/Cmd+K` llevan a la búsqueda. Los resultados se actualiza
 ## Desarrollo
 
 ```sh
+make help                                # lista los comandos
 make run                                 # arranca con el sparck.yaml del repo
 make fresh                               # arranca como la primera vez (borra .sparck/fresh/ y abre /welcome)
 make build                               # compila ./sparck

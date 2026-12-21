@@ -1,4 +1,8 @@
-.PHONY: run fresh check build
+.PHONY: help run fresh check build
+.DEFAULT_GOAL := help
+
+help: ## Show this help
+	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
 
 run: ## Start Sparck with the repo's sparck.yaml
 	go run ./cmd/sparck serve
