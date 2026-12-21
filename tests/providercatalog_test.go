@@ -86,7 +86,7 @@ func TestHandWrittenYAMLAndTheFormShareTheSameValidation(t *testing.T) {
 			if openField == "" {
 				openField = tc.field
 			}
-			if ee := embeddingsErr(t, err); tc.openField == "" && (ee.Field != openField || ee.Code != tc.code || !strings.Contains(ee.Error(), tc.mentionsText)) {
+			if ee := embeddingsErr(t, err); ee.Field != openField || ee.Code != tc.code || (tc.openField == "" && !strings.Contains(ee.Error(), tc.mentionsText)) {
 				t.Errorf("Open: %q/%q %q, want %s/%s mentioning %q", ee.Field, ee.Code, ee.Error(), tc.field, tc.code, tc.mentionsText)
 			}
 			l := probeLib(t)

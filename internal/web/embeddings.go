@@ -135,8 +135,8 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 	return f, true
 }
 
-// fieldMessagesEmbeddings son los textos de los errores de la validación, por
-// campo y código.
+// embeddingsMessage devuelve el texto en castellano de un error de la
+// validación, según su campo y su código.
 func embeddingsMessage(ee *library.EmbeddingsError) string {
 	switch ee.Field + "/" + ee.Code {
 	case "endpoint/required":
