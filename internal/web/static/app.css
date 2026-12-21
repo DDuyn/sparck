@@ -312,3 +312,5 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 .settings button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .settings button.danger { justify-self: start; color: #cf222e; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.version { padding: 8px 16px; font-size: 0.75rem; color: var(--muted, #888); text-align: right; }

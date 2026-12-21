@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/version"
 )
 
 func testEnv(t *testing.T) (*env, *bytes.Buffer, *bytes.Buffer) {
@@ -53,5 +54,18 @@ func TestConfigFlagStillWorks(t *testing.T) {
 
 	if code != 1 || !strings.Contains(stderr.String(), "missing.yaml") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
+	}
+}
+
+func TestVersionFlagPrintsTheInjectedVersionAndExitsZero(t *testing.T) {
+	old := version.Version
+	version.Version = "v1.2.3"
+	t.Cleanup(func() { version.Version = old })
+	e, stdout, _ := testEnv(t)
+
+	code := e.run([]string{"-version"})
+
+	if code != 0 || strings.TrimSpace(stdout.String()) != "sparck v1.2.3" {
+		t.Fatalf("code = %d, stdout = %q", code, stdout)
 	}
 }

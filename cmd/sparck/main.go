@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/version"
 	"github.com/dduyn/sparck/internal/web"
 )
 
@@ -65,8 +66,13 @@ func (e *env) run(args []string) int {
 	fs := flag.NewFlagSet("sparck", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", "", "ruta del archivo de configuración (por defecto: sparck.yaml en la carpeta actual o en la de usuario)")
+	showVersion := fs.Bool("version", false, "muestra la versión y termina")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *showVersion {
+		fmt.Fprintln(stdout, "sparck", version.Version)
+		return 0
 	}
 	rest := fs.Args()
 	cmd := "serve"

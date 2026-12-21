@@ -21,6 +21,7 @@ import (
 	"sync"
 
 	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/version"
 )
 
 //go:embed templates static
@@ -64,7 +65,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 		opt(s)
 	}
 	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome"} {
-		t, err := template.ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
+		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }}).ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
 		}

@@ -38,6 +38,7 @@
 </div>
 {{/* Se carga al abrir la página; después el propio parcial se refresca. */ -}}
 <div id="status-slot" hx-get="/status" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></div>
+<footer class="version">Sparck {{version}}</footer>
 </body>
 </html>
 {{end}}
