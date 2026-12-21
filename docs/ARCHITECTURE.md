@@ -302,7 +302,7 @@ La suite pasa con el detector de carreras (`go test -race`), que forma parte del
 ## 8. Calidad y entrega
 
 - `scripts/check.sh` ejecuta `gofmt`, `go vet` y `go test -race`.
-- El hook `pre-push` (`.githooks/`) lo ejecuta antes de cada push y lo cancela si algo falla. Se activa una vez por clon con `git config core.hooksPath .githooks`.
+- El hook `pre-push` (`.githooks/`, el de Ariadna) lo ejecuta, como campo `validate` de `.ariadna/autopilot.json`, antes de cada push y lo cancela si algo falla. Se activa una vez por clon con `git config core.hooksPath .githooks`.
 - El CI (`.github/workflows/ci.yml`) ejecuta el mismo script en cada push a `main` y en cada pull request, y compila sin cgo para linux, darwin y windows en amd64 y arm64.
 - Se trabaja trunk-based: commits atómicos directamente en `main`, protegidos por el hook y el CI.
 

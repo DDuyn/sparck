@@ -1,0 +1,1 @@
+{"enabled": false, "interval": 300, "parallel": 1, "budget_usd": 10, "minutes": 60, "validate": "scripts/check.sh"}

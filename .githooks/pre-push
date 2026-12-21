@@ -1,12 +1,70 @@
 #!/bin/sh
-# Antes de cada push ejecuta las mismas comprobaciones que el CI; si alguna
-# falla, el push se cancela y no llega código roto a main.
-# Se activa una vez por clon con: git config core.hooksPath .githooks
-set -eu
+# Ariadna pre-push hook: runs the project's validate command (field `validate` of .ariadna/autopilot.json) on what is
+# pushed. A failing command blocks the push.
+# - The checked-out commit is validated in place, in the root of the checkout or worktree being pushed from (its
+#   caches are warm), uncommitted changes included.
+# - Any other commit (`git push origin some-branch:main`) is validated in a temporary worktree of it, after the
+#   config's `setup`, so that the checkout's changes do not count. Its own config says what to run (the checkout's, if
+#   it has none).
+# - A deletion is not validated.
+# Without the field the hook only warns, so a project that has not run /ariadna:tech yet can still push.
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+config=".ariadna/autopilot.json"
+head=$(git rev-parse -q --verify HEAD)
 
-root=$(git rev-parse --show-toplevel)
-if ! "$root/scripts/check.sh"; then
-	echo
-	echo "pre-push: checks failed, push aborted. Fix them and push again."
-	exit 1
+# The field `$2` of the config in the folder `$1` (the checkout's, if the folder has none), or nothing.
+field() {
+  file="$1/$config"
+  [ -f "$file" ] || file="$root/$config"
+  [ -f "$file" ] && command -v jq >/dev/null 2>&1 && jq -r ".$2 // empty" "$file" 2>/dev/null
+}
+
+# Validates the folder `$1`; with `$2` = setup, runs the config's setup first.
+check() {
+  validate=$(field "$1" validate)
+  if [ -z "$validate" ]; then
+    echo "pre-push: no validate command in $config (field \"validate\"); skipping validation. Run /ariadna:tech to set it." >&2
+    return 0
+  fi
+  if [ "$2" = setup ]; then
+    setup=$(field "$1" setup)
+    if [ -n "$setup" ]; then
+      echo "pre-push: setup: $setup" >&2
+      (cd "$1" && sh -c "$setup") || { echo "pre-push: setup failed, push blocked." >&2; return 1; }
+    fi
+  fi
+  echo "pre-push: $validate" >&2
+  (cd "$1" && sh -c "$validate") || { echo "pre-push: validation failed, push blocked." >&2; return 1; }
+}
+
+here=""
+others=""
+lines=0
+while read -r _local_ref sha _remote_ref _remote_sha; do
+  lines=$((lines + 1))
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  if [ "$sha" = "$head" ]; then here=1; else others="$others $sha"; fi
+done
+# no refs on stdin: the push of what is checked out
+[ "$lines" -eq 0 ] && here=1
+
+if [ -n "$here" ]; then
+  check "$root" || {
+    [ -n "$(git status --porcelain)" ] && echo "pre-push: the uncommitted changes of $root were validated too." >&2
+    exit 1
+  }
 fi
+
+tmp=""
+trap '[ -n "$tmp" ] && { git worktree remove --force "$tmp/tree" >/dev/null 2>&1; rm -rf "$tmp"; }' EXIT
+for sha in $others; do
+  tmp=$(mktemp -d) || exit 1
+  echo "pre-push: validating $sha in a worktree of its own" >&2
+  git worktree add -q --detach "$tmp/tree" "$sha" || exit 1
+  check "$tmp/tree" setup || exit 1
+  git worktree remove --force "$tmp/tree"
+  rm -rf "$tmp"
+  tmp=""
+done
+exit 0

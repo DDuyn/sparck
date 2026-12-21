@@ -157,7 +157,7 @@ scripts/check.sh                         # gofmt, go vet y go test -race: lo mis
 git config core.hooksPath .githooks      # una vez por clon: activa el hook pre-push
 ```
 
-El hook `pre-push` ejecuta `scripts/check.sh` antes de cada push y lo cancela si algo falla, para que no llegue código roto a `main`. El CI de GitHub Actions (`.github/workflows/ci.yml`) repite esas comprobaciones en cada push a `main` y en cada pull request, y compila el binario sin cgo para Linux, macOS y Windows (amd64 y arm64).
+El hook `pre-push` ejecuta antes de cada push el comando `validate` de `.ariadna/autopilot.json` (`scripts/check.sh`; necesita `jq`) y lo cancela si algo falla, para que no llegue código roto a `main`. El CI de GitHub Actions (`.github/workflows/ci.yml`) repite esas comprobaciones en cada push a `main` y en cada pull request, y compila el binario sin cgo para Linux, macOS y Windows (amd64 y arm64).
 
 - Arquitectura y decisiones técnicas: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/adr/](docs/adr/). La fachada (`internal/library`) compone los módulos de `internal/`; la orquestación vive en `internal/indexer` (escritura) e `internal/retrieval` (búsqueda).
 - Plan y modelo de datos: [docs/PLAN.md](docs/PLAN.md).

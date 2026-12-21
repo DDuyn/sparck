@@ -19,3 +19,8 @@ coverage.*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Ariadna
+.ariadna/worktrees/
+.ariadna/sessions/
+.ariadna-gh/
