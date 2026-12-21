@@ -99,7 +99,7 @@ func TestHomeShowsSourcesWithCountersByType(t *testing.T) {
 	mustContain(t, body,
 		"<!doctype html>",
 		`<aside id="sidebar"`,
-		`<h2>kit</h2>`,
+		`<h2>`+icon("source")+`kit</h2>`,
 		"9 documentos",
 		`<span class="badge badge-spec">`+icon("layers")+`spec</span> <span class="n">2</span>`,
 		`<span class="badge badge-skill">`+icon("zap")+`skill</span> <span class="n">2</span>`,

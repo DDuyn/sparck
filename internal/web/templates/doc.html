@@ -1,9 +1,9 @@
 {{define "title"}}{{.Doc.Title}} · Sparck{{end}}
 
 {{define "page"}}<div id="page" class="page">
-<main id="content">
+<main id="content" class="reading">
 <header class="doc-meta">
-<p class="crumbs">{{template "badge" .Doc.Type}} <span class="source">{{.Doc.Source}}</span> <span class="path">{{.Doc.Path}}</span></p>
+<p class="crumbs">{{template "badge" .Doc.Type}} <span class="source">{{template "icon" "source"}}{{.Doc.Source}}</span> <span class="path">{{.Doc.Path}}</span></p>
 {{if .Frontmatter}}<details class="frontmatter"><summary>Metadatos</summary><dl>{{range .Frontmatter}}<dt>{{.Key}}</dt><dd>{{.Value}}</dd>{{end}}</dl></details>{{end}}
 </header>
 <article class="markdown-body">{{.HTML}}</article>
