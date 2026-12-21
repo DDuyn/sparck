@@ -12,8 +12,10 @@ import (
 )
 
 const (
-	defaultOllamaEndpoint = "http://localhost:11434"
-	defaultOpenAIEndpoint = "https://api.openai.com/v1"
+	// OllamaEndpoint y OpenAIEndpoint son los endpoints por defecto de sus
+	// adaptadores: la única fuente, también para la interfaz.
+	OllamaEndpoint = "http://localhost:11434"
+	OpenAIEndpoint = "https://api.openai.com/v1"
 )
 
 var httpClient = &http.Client{Timeout: 2 * time.Minute}
@@ -97,7 +99,7 @@ func baseURL(endpoint, def string) string {
 type ollama struct{ base, url, model string }
 
 func newOllama(s Settings) *ollama {
-	base := baseURL(s.Endpoint, defaultOllamaEndpoint)
+	base := baseURL(s.Endpoint, OllamaEndpoint)
 	return &ollama{base: base, url: base + "/api/embed", model: s.Model}
 }
 
@@ -138,7 +140,7 @@ func (o *ollama) Embed(ctx context.Context, texts []string) ([][]float32, error)
 type openAI struct{ base, url, model, key string }
 
 func newOpenAI(s Settings) *openAI {
-	base := baseURL(s.Endpoint, defaultOpenAIEndpoint)
+	base := baseURL(s.Endpoint, OpenAIEndpoint)
 	return &openAI{base: base, url: base + "/embeddings", model: s.Model, key: s.APIKey}
 }
 

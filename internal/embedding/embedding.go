@@ -100,6 +100,27 @@ func IsGitHubModels(endpoint string) bool {
 	return err == nil && u.Hostname() == g.Hostname()
 }
 
+// Flavor deduce la variante de Proveedor de una configuración: "none",
+// "ollama", "openai" (el oficial o sin endpoint), "github" u "other" (un
+// servidor compatible con OpenAI).
+func Flavor(provider, endpoint string) string {
+	switch provider {
+	case "", "none":
+		return "none"
+	case "ollama":
+		return "ollama"
+	}
+	u, err := url.Parse(endpoint)
+	o, _ := url.Parse(OpenAIEndpoint)
+	switch {
+	case endpoint == "" || (err == nil && u.Hostname() == o.Hostname()):
+		return "openai"
+	case err == nil && IsGitHubModels(endpoint):
+		return "github"
+	}
+	return "other"
+}
+
 // CanListModels indica si el Proveedor de s ofrece listar sus modelos; si no,
 // la interfaz oculta el control.
 func CanListModels(s Settings) bool {

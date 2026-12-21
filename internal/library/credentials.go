@@ -19,31 +19,72 @@ func credentialsPath(o options) string {
 	return p
 }
 
-// embeddingSettings convierte la configuración de embeddings en los ajustes de
-// un adaptador, resolviendo la clave. Prioridad: la variable de entorno de
-// api_key_env, override (una clave recién escrita, aún sin guardar, que ocupa el
-// lugar de api_key_ref) y el secreto api_key_ref de credentials.json.
-func embeddingSettings(c EmbeddingsConfig, override, credsPath string) (embedding.Settings, error) {
-	s := embedding.Settings{Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model}
+// Fuentes de la clave de un Proveedor (KeyState.Source).
+const (
+	KeyFromEnv   = "env"   // variable de entorno de api_key_env, con valor
+	KeyFromTyped = "typed" // clave recién escrita, aún sin guardar
+	KeyFromSaved = "saved" // secreto api_key_ref de credentials.json
+	KeyNone      = "none"
+)
+
+// resolveKey aplica la prioridad de la clave, la única regla: la variable de
+// entorno de api_key_env, typed (una clave recién escrita, aún sin guardar, que
+// ocupa el lugar de api_key_ref) y el secreto api_key_ref de credentials.json.
+func resolveKey(c EmbeddingsConfig, typed, credsPath string) (source, key string, err error) {
 	switch {
 	case c.APIKeyEnv != "" && os.Getenv(c.APIKeyEnv) != "":
-		s.APIKey = os.Getenv(c.APIKeyEnv)
-	case override != "":
-		s.APIKey = override
+		return KeyFromEnv, os.Getenv(c.APIKeyEnv), nil
+	case typed != "":
+		return KeyFromTyped, typed, nil
 	case c.APIKeyRef != "":
 		creds, err := config.LoadCredentials(credsPath)
 		if err != nil {
-			return s, err
+			return KeyNone, "", err
 		}
 		key, ok := creds[c.APIKeyRef]
 		if !ok || key == "" {
-			return s, fmt.Errorf("embeddings: credential %q (api_key_ref) is not saved in %s", c.APIKeyRef, credsPath)
+			return KeyNone, "", fmt.Errorf("embeddings: credential %q (api_key_ref) is not saved in %s", c.APIKeyRef, credsPath)
 		}
-		s.APIKey = key
-	default:
+		return KeyFromSaved, key, nil
+	}
+	return KeyNone, "", nil
+}
+
+// embeddingSettings convierte la configuración de embeddings en los ajustes de
+// un adaptador, resolviendo la clave con resolveKey.
+func embeddingSettings(c EmbeddingsConfig, typed, credsPath string) (embedding.Settings, error) {
+	s := embedding.Settings{Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model}
+	source, key, err := resolveKey(c, typed, credsPath)
+	if err != nil {
+		return s, err
+	}
+	if source == KeyNone {
 		s.KeyEnv = c.APIKeyEnv // vacía o sin definir: el adaptador lo señala
 	}
+	s.APIKey = key
 	return s, nil
+}
+
+// KeyState describe la clave de un Proveedor sin exponerla.
+type KeyState struct {
+	Source string // KeyFromEnv, KeyFromTyped, KeyFromSaved o KeyNone
+	Saved  bool   // hay un secreto guardado con el api_key_ref de la configuración
+	Hint   string // últimos caracteres del secreto guardado; vacío si no hay o es corto
+}
+
+// EmbeddingsKey dice de dónde saldría la clave de c y qué hay guardado con su
+// api_key_ref, para que la interfaz lo muestre. typed es una clave recién
+// escrita, aún sin guardar.
+func (l *Library) EmbeddingsKey(c EmbeddingsConfig, typed string) KeyState {
+	st := KeyState{Source: KeyNone}
+	if source, _, err := resolveKey(c, typed, l.credsPath); err == nil {
+		st.Source = source
+	}
+	if c.APIKeyRef != "" {
+		st.Saved = l.HasCredential(c.APIKeyRef)
+		st.Hint = l.CredentialHint(c.APIKeyRef)
+	}
+	return st
 }
 
 // SaveCredential guarda la clave name en credentials.json (permisos 0600,
@@ -83,11 +124,17 @@ var (
 	ErrNoModelList   = embedding.ErrNoModelList
 )
 
-// GitHubModelsEndpoint es el endpoint de inferencia de GitHub Models.
-const GitHubModelsEndpoint = embedding.GitHubModelsEndpoint
+// Endpoints por defecto de los Proveedores; viven en el adaptador.
+const (
+	GitHubModelsEndpoint = embedding.GitHubModelsEndpoint
+	OllamaEndpoint       = embedding.OllamaEndpoint
+)
 
-// IsGitHubModels indica si endpoint es de GitHub Models.
-func IsGitHubModels(endpoint string) bool { return embedding.IsGitHubModels(endpoint) }
+// EmbeddingsFlavor deduce la variante del Proveedor de c: "none", "ollama",
+// "openai", "github" u "other".
+func EmbeddingsFlavor(c EmbeddingsConfig) string {
+	return embedding.Flavor(c.Provider, c.Endpoint)
+}
 
 // CanListModels indica si el Proveedor de c sabe listar sus modelos; si no, la
 // interfaz no debe ofrecer el control.

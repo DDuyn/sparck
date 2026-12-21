@@ -136,3 +136,24 @@ func TestReplacingTheSavedCredentialSwitchesTheKeyOnTheNextReconfigure(t *testin
 		t.Errorf("last Authorization = %q, want the replaced key", last)
 	}
 }
+
+func TestEmbeddingsKeyReportsWhereTheKeyComesFromWithoutExposingIt(t *testing.T) {
+	lib, _ := openWithCredentials(t, filepath.Join(t.TempDir(), "credentials.json"), library.EmbeddingsConfig{})
+	cfg := library.EmbeddingsConfig{Provider: "openai", APIKeyRef: "embeddings", APIKeyEnv: "TEST_EMBED_KEY_STATE"}
+	if got := lib.EmbeddingsKey(cfg, ""); got.Source != library.KeyNone || got.Saved || got.Hint != "" {
+		t.Errorf("no key anywhere = %+v", got)
+	}
+	if err := lib.SaveCredential("embeddings", "ghp_secretvalue1234"); err != nil {
+		t.Fatal(err)
+	}
+	if got := lib.EmbeddingsKey(cfg, ""); got.Source != library.KeyFromSaved || !got.Saved || got.Hint != "1234" {
+		t.Errorf("saved = %+v", got)
+	}
+	if got := lib.EmbeddingsKey(cfg, "typed-key"); got.Source != library.KeyFromTyped {
+		t.Errorf("typed should win over saved: %+v", got)
+	}
+	t.Setenv("TEST_EMBED_KEY_STATE", "from-env")
+	if got := lib.EmbeddingsKey(cfg, "typed-key"); got.Source != library.KeyFromEnv {
+		t.Errorf("env should win over typed: %+v", got)
+	}
+}

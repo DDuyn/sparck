@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -15,9 +14,7 @@ import (
 )
 
 const (
-	ollamaEndpoint = "http://localhost:11434"
-	openAIHost     = "api.openai.com"
-	probeTimeout   = 30 * time.Second
+	probeTimeout = 30 * time.Second
 )
 
 // preset es una opción preparada del Proveedor: rellena el endpoint y define qué
@@ -42,7 +39,7 @@ var presets = []preset{
 		Model: "openai/text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "github-models",
 		Suggestions: []string{"openai/text-embedding-3-small", "openai/text-embedding-3-large"}},
 	{Value: "openai", Label: "OpenAI", Provider: "openai", Model: "text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "openai"},
-	{Value: "ollama", Label: "Ollama (en tu equipo)", Provider: "ollama", Endpoint: ollamaEndpoint, Model: "nomic-embed-text", ShowEndpoint: true},
+	{Value: "ollama", Label: "Ollama (en tu equipo)", Provider: "ollama", Endpoint: library.OllamaEndpoint, Model: "nomic-embed-text", ShowEndpoint: true},
 	{Value: "other", Label: "Otro compatible con OpenAI", Provider: "openai", ShowEndpoint: true, ShowKey: true, Credential: "openai-compatible"},
 }
 
@@ -57,20 +54,7 @@ func findPreset(value string) (preset, bool) {
 
 // presetOf deduce la opción preparada de una configuración guardada.
 func presetOf(c library.EmbeddingsConfig) string {
-	switch c.Provider {
-	case "", "none":
-		return "none"
-	case "ollama":
-		return "ollama"
-	}
-	u, err := url.Parse(c.Endpoint)
-	switch {
-	case c.Endpoint == "" || (err == nil && u.Hostname() == openAIHost):
-		return "openai"
-	case err == nil && library.IsGitHubModels(c.Endpoint):
-		return "github"
-	}
-	return "other"
+	return library.EmbeddingsFlavor(c)
 }
 
 type presetOption struct {
@@ -110,8 +94,8 @@ func (s *server) newEmbeddingsView(p preset) *embeddingsView {
 		v.Options = append(v.Options, presetOption{Value: o.Value, Label: o.Label, Selected: o.Value == p.Value})
 	}
 	if p.Credential != "" {
-		v.HasKey = s.lib.HasCredential(p.Credential)
-		v.KeyHint = s.lib.CredentialHint(p.Credential)
+		k := s.lib.EmbeddingsKey(library.EmbeddingsConfig{APIKeyRef: p.Credential}, "")
+		v.HasKey, v.KeyHint = k.Saved, k.Hint
 	}
 	v.CanList = library.CanListModels(library.EmbeddingsConfig{Provider: p.Provider, Endpoint: p.Endpoint})
 	return v
