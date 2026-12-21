@@ -2,15 +2,20 @@
 
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="results" aria-live="polite">
-{{if not .Query.Q}}<p class="prompt">Escribe en la barra de búsqueda para buscar en la biblioteca. Atajos: <kbd>/</kbd> o <kbd>Ctrl</kbd>+<kbd>K</kbd>.</p>
+{{if not .Query.Q}}<div class="empty-state">
+<svg class="spark-large" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg>
+<p class="prompt">Escribe en la barra de búsqueda para buscar en la biblioteca.</p>
+<p class="shortcuts">Atajos: <kbd>/</kbd> o <kbd>Ctrl</kbd>+<kbd>K</kbd> para buscar, <kbd>↓</kbd> <kbd>↑</kbd> para moverte por los resultados, <kbd>Enter</kbd> para abrir y <kbd>Esc</kbd> para soltar la búsqueda.</p>
+</div>
 {{else if not .Results}}<p class="empty">No hay resultados para «{{.Query.Q}}».{{if .Query.HasFilters}} Prueba a quitar los filtros.{{end}}</p>
 {{else}}<p class="count">{{if gt .Total (len .Results)}}Mostrando los {{len .Results}} primeros de {{.Total}} documentos para «{{.Query.Q}}». Afina la búsqueda o usa los filtros.{{else}}{{.Total}} documento{{if ne .Total 1}}s{{end}} para «{{.Query.Q}}».{{end}}</p>
-{{range .Results}}<article class="result">
-<h2><a href="{{.Href}}">{{.Title}}</a></h2>
+<ol class="result-list">
+{{range .Results}}<li><article class="result result-{{typeClass .Type}}">
+<h2><a href="{{.Href}}" data-result-link>{{.Title}}</a></h2>
 <p class="meta">{{template "badge" .Type}} <span class="source">{{.Source}}</span> <span class="path">{{.Path}}</span>{{if .SpecID}} <span class="spec">spec {{.SpecID}}</span>{{end}}</p>
 {{if .Breadcrumb}}<p class="breadcrumb">{{.Breadcrumb}}</p>{{end}}
 {{with .Snippet}}<p class="snippet">{{range .}}{{if .Match}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</p>{{end}}
-</article>
-{{end}}{{end}}
+</article></li>
+{{end}}</ol>{{end}}
 </main>
 </div>{{end}}

@@ -156,7 +156,7 @@ func TestHtmxSearchReturnsTheFragmentAndSetsTheURL(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	mustContain(t, body, `<div id="page"`, "<title>zafiro", `<article class="result"`)
+	mustContain(t, body, `<div id="page"`, "<title>zafiro", `<article class="result `)
 	mustNotContain(t, body, "<html", "<!doctype", `<aside id="sidebar"`, `id="searchform"`)
 	// ...con la URL canónica (sin parámetros vacíos).
 	if got := rec.Header().Get("HX-Push-Url"); got != "/search?q=zafiro&type=plan" {
