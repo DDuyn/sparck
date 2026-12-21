@@ -7,7 +7,7 @@
 {{else}}<p class="count">{{if gt .Total (len .Results)}}Mostrando los {{len .Results}} primeros de {{.Total}} documentos para «{{.Query.Q}}». Afina la búsqueda o usa los filtros.{{else}}{{.Total}} documento{{if ne .Total 1}}s{{end}} para «{{.Query.Q}}».{{end}}</p>
 {{range .Results}}<article class="result">
 <h2><a href="{{.Href}}">{{.Title}}</a></h2>
-<p class="meta"><span class="badge badge-{{.Type}}">{{.Type}}</span> <span class="source">{{.Source}}</span> <span class="path">{{.Path}}</span>{{if .SpecID}} <span class="spec">spec {{.SpecID}}</span>{{end}}</p>
+<p class="meta">{{template "badge" .Type}} <span class="source">{{.Source}}</span> <span class="path">{{.Path}}</span>{{if .SpecID}} <span class="spec">spec {{.SpecID}}</span>{{end}}</p>
 {{if .Breadcrumb}}<p class="breadcrumb">{{.Breadcrumb}}</p>{{end}}
 {{with .Snippet}}<p class="snippet">{{range .}}{{if .Match}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</p>{{end}}
 </article>

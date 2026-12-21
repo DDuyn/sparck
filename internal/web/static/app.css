@@ -14,6 +14,7 @@
   --on-accent: #fffaf0;
   --card: #fffaf0;
   --shadow: 3px 3px 0 rgba(42, 33, 26, .12);
+  --t-constitution: #9d174d; --t-spec: #1d4ed8; --t-plan: #8a5a00; --t-skill: #1a7f37; --t-adr: #6d28d9; --t-ticket: #b4440e; --t-doc: #0f766e;
   color-scheme: light;
   --sidebar-w: 300px;
   --toc-w: 240px;
@@ -137,6 +138,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 .tree > ul { padding-left: 0; }
 .tree li { margin: 1px 0; }
 .tree summary {
+  list-style: none;
   cursor: pointer;
   padding: 2px 4px;
   border-radius: 4px;
@@ -163,14 +165,39 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 .crumbs { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .crumbs .path { font-family: var(--mono); }
 .badge {
-  display: inline-block;
-  padding: 0 8px;
+  --c: var(--t-doc);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 7px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--c) 14%, var(--card));
+  color: var(--c);
   font-weight: 600;
   font-size: 12px;
 }
+.badge .icon { width: 13px; height: 13px; }
+.badge-constitution { --c: var(--t-constitution); }
+.badge-spec, .badge-spec-artifact { --c: var(--t-spec); }
+.badge-plan, .badge-tasks { --c: var(--t-plan); }
+.badge-skill { --c: var(--t-skill); }
+.badge-adr { --c: var(--t-adr); }
+.badge-ticket { --c: var(--t-ticket); }
+.badge-doc { --c: var(--t-doc); }
+
+/* --- Iconos de línea (sprite del layout) --- */
+.icon {
+  width: 16px; height: 16px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+  vertical-align: -3px;
+}
+.topnav a, .tree summary, .filters summary { display: flex; align-items: center; gap: 7px; }
+.tree summary .icon:first-child { width: 12px; height: 12px; transition: transform .15s; }
+.tree details[open] > summary > .icon:first-child { transform: rotate(90deg); }
+#searchform { position: relative; }
+#searchform > .icon { position: absolute; left: 10px; top: 10px; color: var(--muted); pointer-events: none; }
+#searchform #q { padding-left: 32px; }
+@media (prefers-reduced-motion: reduce) { .tree summary .icon { transition: none; } }
 .frontmatter { margin-top: 8px; }
 .frontmatter summary { cursor: pointer; }
 .frontmatter dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; margin: 8px 0 0; }
@@ -257,6 +284,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
   --bg: #0d1117; --bg-soft: #161b22; --fg: #e6edf3; --muted: #8d96a0;
   --border: #30363d; --accent: #58a6ff; --accent-soft: #10243e;
   --code-bg: #161b22; --mark-bg: #5a4a00; --on-accent: #0d1117; --card: #161b22;
+  --t-constitution: #f472b6; --t-spec: #7fb0ec; --t-plan: #e0b341; --t-skill: #5fcf7a; --t-adr: #c7a0f0; --t-ticket: #f08a5d; --t-doc: #4fd1c0;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -264,6 +292,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
     --bg: #0d1117; --bg-soft: #161b22; --fg: #e6edf3; --muted: #8d96a0;
     --border: #30363d; --accent: #58a6ff; --accent-soft: #10243e;
     --code-bg: #161b22; --mark-bg: #5a4a00; --on-accent: #0d1117; --card: #161b22;
+    --t-constitution: #f472b6; --t-spec: #7fb0ec; --t-plan: #e0b341; --t-skill: #5fcf7a; --t-adr: #c7a0f0; --t-ticket: #f08a5d; --t-doc: #4fd1c0;
     color-scheme: dark;
   }
 }

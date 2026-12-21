@@ -51,7 +51,7 @@ func TestSpecsPageListsEverySpecWithLinksToItsArtifacts(t *testing.T) {
 		`href="/doc/kit/specs/001-login/plan.md"`,
 		`href="/doc/kit/specs/001-login/tasks.md"`,
 		`href="/doc/kit/specs/001-login/research.md"`,
-		`<span class="badge badge-plan">plan</span>`,
+		`<span class="badge badge-plan">`+icon("map")+`plan</span>`,
 		`href="/doc/kit/specs/002-facturacion-mensual/spec.md"`,
 	)
 	// Dentro de una spec, los artefactos van en orden: spec, plan, tasks.
@@ -101,9 +101,9 @@ func TestHomeShowsSourcesWithCountersByType(t *testing.T) {
 		`<aside id="sidebar"`,
 		`<h2>kit</h2>`,
 		"9 documentos",
-		`<span class="badge badge-spec">spec</span> <span class="n">2</span>`,
-		`<span class="badge badge-skill">skill</span> <span class="n">2</span>`,
-		`<span class="badge badge-constitution">constitution</span> <span class="n">1</span>`,
+		`<span class="badge badge-spec">`+icon("layers")+`spec</span> <span class="n">2</span>`,
+		`<span class="badge badge-skill">`+icon("zap")+`skill</span> <span class="n">2</span>`,
+		`<span class="badge badge-constitution">`+icon("scroll")+`constitution</span> <span class="n">1</span>`,
 	)
 	partial := get("GET", "/", "HX-Request", "true")
 	mustContain(t, partial.Body.String(), `<div id="page"`, "9 documentos")

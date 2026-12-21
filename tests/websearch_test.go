@@ -34,7 +34,7 @@ func TestEachResultShowsTypeTitleBreadcrumbAndHighlightedSnippet(t *testing.T) {
 	body := get("GET", "/search?q=zafiro&type=plan").Body.String()
 
 	mustContain(t, body,
-		`<span class="badge badge-plan">plan</span>`,
+		`<span class="badge badge-plan">`+icon("map")+`plan</span>`,
 		"Plan de login", // título
 		"specs/001-login/plan.md",
 		`<p class="breadcrumb">Plan de login</p>`,

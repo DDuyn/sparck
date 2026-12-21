@@ -3,7 +3,7 @@
 {{define "page"}}<div id="page" class="page">
 <main id="content">
 <header class="doc-meta">
-<p class="crumbs"><span class="badge badge-{{.Doc.Type}}">{{.Doc.Type}}</span> <span class="source">{{.Doc.Source}}</span> <span class="path">{{.Doc.Path}}</span></p>
+<p class="crumbs">{{template "badge" .Doc.Type}} <span class="source">{{.Doc.Source}}</span> <span class="path">{{.Doc.Path}}</span></p>
 {{if .Frontmatter}}<details class="frontmatter"><summary>Metadatos</summary><dl>{{range .Frontmatter}}<dt>{{.Key}}</dt><dd>{{.Value}}</dd>{{end}}</dl></details>{{end}}
 </header>
 <article class="markdown-body">{{.HTML}}</article>

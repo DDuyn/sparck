@@ -7,7 +7,7 @@
 {{else}}{{range .Specs}}<article class="spec">
 <h2><span class="spec-id">{{.ID}}</span> {{.Title}}</h2>
 <p class="meta"><span class="slug">{{.Slug}}</span> <span class="muted">· {{.Source}}</span></p>
-<ul class="artifacts">{{range .Docs}}<li><span class="badge badge-{{.Type}}">{{.Type}}</span> <a href="{{.Href}}">{{.Title}}</a> <span class="path">{{.Path}}</span></li>
+<ul class="artifacts">{{range .Docs}}<li>{{template "badge" .Type}} <a href="{{.Href}}">{{.Title}}</a> <span class="path">{{.Path}}</span></li>
 {{end}}</ul>
 </article>
 {{end}}{{end}}

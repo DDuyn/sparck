@@ -66,7 +66,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 		opt(s)
 	}
 	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome"} {
-		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }}).ParseFS(assets, "templates/layout.html", "templates/tree.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
+		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
 		}
@@ -134,6 +134,49 @@ type pageData struct {
 }
 
 type keyValue struct{ Key, Value string }
+
+// typeIcons es la tabla fija de iconos por Tipo conocido. Cualquier otro Tipo
+// (definido por la configuración) usa el de doc.
+var typeIcons = map[string]string{
+	"constitution":  "scroll",
+	"spec":          "layers",
+	"plan":          "map",
+	"tasks":         "tasks",
+	"spec-artifact": "file",
+	"skill":         "zap",
+	"doc":           "file",
+	"adr":           "adr",
+	"ticket":        "ticket",
+}
+
+// typeIcon devuelve el nombre del icono de un Tipo.
+func typeIcon(t string) string {
+	if icon, ok := typeIcons[t]; ok {
+		return icon
+	}
+	return typeIcons["doc"]
+}
+
+// typeClass devuelve el sufijo de clase de color de un Tipo: el propio si es
+// conocido y, si no, "doc".
+func typeClass(t string) string {
+	if _, ok := typeIcons[t]; ok {
+		return t
+	}
+	return "doc"
+}
+
+// nodeIcon devuelve el icono de un nodo de carpeta del árbol: el de su Tipo,
+// el de la Fuente o el de carpeta.
+func nodeIcon(n *treeView) string {
+	switch n.Kind {
+	case string(library.NodeSource):
+		return "source"
+	case string(library.NodeType):
+		return typeIcon(n.Name)
+	}
+	return "folder"
+}
 
 // treeView es un nodo del árbol listo para pintar.
 type treeView struct {
