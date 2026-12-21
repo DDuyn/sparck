@@ -101,6 +101,10 @@ _Evitar_: opción preparada, preset; modelo (el modelo es una propiedad del Prov
 El protocolo con el que Sparck habla con un Proveedor: `ollama`, `openai` (también los servidores compatibles) o `none` (desactivado). Es lo que guarda la clave `embeddings.provider` del YAML, que conserva ese nombre por compatibilidad; el Proveedor se deduce del Adaptador y del endpoint.
 _Evitar_: Proveedor (para el protocolo), driver.
 
+**Causa del fallo** · Código: `embedding.Cause`, `EmbeddingsStatus.Cause`
+La clasificación cerrada de por qué falló el Proveedor: sin conexión, clave rechazada, modelo inexistente u otro error. Es lo único del error que sale de la biblioteca (el texto puede traer una clave y va solo al registro). El estado y «Probar conexión» muestran la misma causa con la ayuda que el catálogo da a ese Proveedor.
+_Evitar_: mensaje de error (para lo que se muestra).
+
 **Credencial** · Código: `api_key_ref`, `SaveCredential`, `credentials.json`
 Una clave de API guardada fuera del YAML, con nombre, en la carpeta de usuario. El YAML solo la referencia por su nombre; la interfaz solo muestra sus últimos caracteres.
 
@@ -114,7 +118,7 @@ El vector de un Fragmento. Se calcula a partir del texto «Título › breadcrum
 Un Fragmento que aún no tiene vector del modelo actual. Los pendientes son la cola: viven en el propio índice y sobreviven a los reinicios.
 
 **Cola de embeddings** y **ronda** · Código: `indexer.EmbedQueue`, `Kick`, `Wait`
-Un trabajador en segundo plano que, en cada ronda, embebe por lotes (`batch_size`) los pendientes hasta que no queda ninguno o el Proveedor falla. Tras cada indexado se pide una ronda. El error de la última ronda se muestra en el estado.
+Un trabajador en segundo plano que, en cada ronda, embebe por lotes (`batch_size`) los pendientes hasta que no queda ninguno o el Proveedor falla. Tras cada indexado se pide una ronda. La causa del fallo de la última ronda se muestra en el estado (ver Causa del fallo).
 
 ## Lectura
 
