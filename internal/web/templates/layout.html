@@ -38,7 +38,7 @@
 <footer class="sidebar-foot">
 {{/* Se carga al abrir la página; después el propio parcial se refresca. */ -}}
 <div id="status-slot" hx-get="/status" hx-trigger="load" hx-target="this" hx-swap="outerHTML"></div>
-<div class="foot-row"><span class="version">Sparck {{version}}</span><button id="theme-toggle" type="button" class="theme-toggle" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button></div>
+<div class="foot-row"><span class="version">Sparck {{version}}</span><button id="theme-toggle" type="button" class="theme-toggle" aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro"><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg></button></div>
 </footer>
 </aside>
 {{template "page" .}}
