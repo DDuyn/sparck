@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/dduyn/sparck/internal/library"
 	"github.com/dduyn/sparck/internal/version"
@@ -56,6 +57,7 @@ type server struct {
 	lib        Library
 	configFile library.ConfigFile
 	picker     FolderPicker                  // nil = sin selector de carpetas
+	picking    atomic.Bool                   // hay un diálogo de carpeta abierto
 	mu         sync.Mutex                    // serializa los guardados de la configuración
 	pages      map[string]*template.Template // por página: layout + parciales + la página
 }

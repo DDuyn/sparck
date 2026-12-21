@@ -250,10 +250,16 @@ func (s *server) pickFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row, _ := strconv.Atoi(r.PostFormValue("row"))
+	// Solo un diálogo a la vez en todo el servidor.
+	if !s.picking.CompareAndSwap(false, true) {
+		s.renderPreview(w, previewView{Row: row, Message: "Ya hay un selector abierto.", Kind: "warn"})
+		return
+	}
+	defer s.picking.Store(false)
 	path, picked, err := s.picker.Pick(r.Context(), s.initialFolder(normalizePath(r.PostFormValue("path"))))
 	if err != nil {
 		log.Printf("web: pick folder: %v", err)
-		http.Error(w, "error interno", http.StatusInternalServerError)
+		s.renderPreview(w, previewView{Row: row, Message: "No se pudo abrir el selector; escribe la ruta", Kind: "warn"})
 		return
 	}
 	if !picked {

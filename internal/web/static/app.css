@@ -516,3 +516,7 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   .path-line { flex-direction: column; }
   .settings button.pick-folder { justify-content: center; }
 }
+
+.pick-folder .when-busy { display: none; }
+.pick-folder.htmx-request .when-idle { display: none; }
+.pick-folder.htmx-request .when-busy { display: inline; }

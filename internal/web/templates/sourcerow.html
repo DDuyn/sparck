@@ -1,7 +1,7 @@
 {{/* Una Fuente del formulario. Los campos se repiten, uno por fila (name, path, include, exclude). */ -}}
 {{define "source-row"}}<fieldset class="source-row">
 <div class="field"><label for="path-{{.Index}}">Carpeta</label>
-<div class="path-line">{{template "path-input" .}}{{if .CanPick}}<button type="button" class="pick-folder" hx-post="/settings/pick-folder" hx-include="closest .source-row" hx-vals='{"row": {{.Index}}}' hx-target="#preview-{{.Index}}" hx-swap="outerHTML" hx-sync="closest .source-row:replace"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Elegir carpeta…</button>{{end}}</div></div>
+<div class="path-line">{{template "path-input" .}}{{if .CanPick}}<button type="button" class="pick-folder" hx-post="/settings/pick-folder" hx-include="closest .source-row" hx-vals='{"row": {{.Index}}}' hx-target="#preview-{{.Index}}" hx-swap="outerHTML" hx-sync="closest .source-row:replace" hx-disabled-elt="this"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="when-idle">Elegir carpeta…</span><span class="when-busy">Esperando al selector…</span></button>{{end}}</div></div>
 {{if .Errors.path}}<p class="field-error" role="alert">{{.Errors.path}}</p>{{end}}
 <span id="preview-{{.Index}}" class="preview" aria-live="polite"></span>
 <label>Nombre {{template "name-input" .}}</label>
