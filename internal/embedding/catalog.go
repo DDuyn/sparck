@@ -74,12 +74,15 @@ var Catalog = []Provider{
 			CauseUnreachable:   "Comprueba tu conexión a internet.",
 			CauseUnauthorized:  "Revisa la clave de OpenAI y su caducidad.",
 			CauseModelNotFound: "Revisa el nombre del modelo en la documentación de OpenAI.",
+			CauseOther:         "El detalle está en el registro de Sparck.",
 		}},
 	{ID: "ollama", Adapter: "ollama", DefaultEndpoint: OllamaEndpoint, Fallback: true, AsksEndpoint: true, CanList: true,
 		DefaultModel: "nomic-embed-text",
 		Help: map[Cause]string{
 			CauseUnreachable:   "Ollama no responde: instálalo y arráncalo desde ollama.com, o revisa la dirección si está en otra máquina.",
+			CauseUnauthorized:  "Si tu servidor de Ollama exige clave, revísala y su caducidad.",
 			CauseModelNotFound: "Ollama no tiene ese modelo: descárgalo con «ollama pull {model}».",
+			CauseOther:         "El detalle está en el registro de Sparck.",
 		}},
 	{ID: "other", Adapter: "openai", Fallback: true, AsksEndpoint: true, EndpointRequired: true, AsksKey: true, CanList: true,
 		Credential: "openai-compatible",
@@ -87,6 +90,7 @@ var Catalog = []Provider{
 			CauseUnreachable:   "Revisa la dirección del servidor y que esté en marcha.",
 			CauseUnauthorized:  "Revisa la clave y su caducidad.",
 			CauseModelNotFound: "Revisa el nombre del modelo y, si es correcto, revisa la dirección: puede que no sea la de su API.",
+			CauseOther:         "El detalle está en el registro de Sparck.",
 		}},
 }
 

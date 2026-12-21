@@ -123,3 +123,17 @@ func TestOllamaWithAnUnknownModelDoesNotBlameTheAddressOrAKey(t *testing.T) {
 
 	mustNotContain(t, st, "clave")
 }
+
+func TestEveryProviderWithAnAdapterHasHelpForEveryCause(t *testing.T) {
+	causes := []library.Cause{library.CauseUnreachable, library.CauseUnauthorized, library.CauseModelNotFound, library.CauseOther}
+	for _, p := range library.Providers() {
+		if p.Adapter == "none" {
+			continue
+		}
+		for _, c := range causes {
+			if p.HelpFor(c, "m") == "" {
+				t.Errorf("provider %q has no help for cause %q", p.ID, c)
+			}
+		}
+	}
+}

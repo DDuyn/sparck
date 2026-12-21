@@ -303,7 +303,7 @@ func failureText(cause library.Cause, p library.Provider, model string) string {
 	case library.CauseModelNotFound:
 		head = "El Proveedor no conoce el modelo «" + model + "»."
 	default:
-		return "El Proveedor ha respondido con un error; el detalle está en el registro de Sparck."
+		head = "El Proveedor ha respondido con un error."
 	}
 	if help := p.HelpFor(cause, model); help != "" {
 		head += " " + help
