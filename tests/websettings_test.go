@@ -291,6 +291,9 @@ func TestSettingsShowsEveryFieldErrorOfEverySourceAtOnce(t *testing.T) {
 		"Ya hay otra Fuente con este nombre.",
 		"Indica la carpeta.",
 	)
+	if n := strings.Count(body, `class="field-error"`); n != 4 {
+		t.Errorf("field errors rendered = %d, want 4 (one per failing field)", n)
+	}
 	if _, err := os.Stat(e.cfgPath); err == nil {
 		t.Error("an invalid configuration must not be written")
 	}
