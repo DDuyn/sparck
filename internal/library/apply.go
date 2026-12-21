@@ -2,9 +2,9 @@ package library
 
 import (
 	"context"
+	"errors"
 
 	"github.com/dduyn/sparck/internal/config"
-	"github.com/dduyn/sparck/internal/configchange"
 	"github.com/dduyn/sparck/internal/embedding"
 )
 
@@ -30,53 +30,61 @@ func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
 // el formulario conoce aunque c no lo distinga (un «Otro compatible» sin
 // endpoint se parece a OpenAI).
 func (l *Library) ValidateProvider(id string, c EmbeddingsConfig, key string) error {
-	_, err := resolveEmbeddings(id, c, key, l.credsPath)
+	_, err := resolveEmbeddings(id, c, key, l.credsPath, l.getenv)
 	return err
 }
 
 // ErrConfigNotSaved indica que Apply aplicó la configuración pero no pudo
 // escribirla: Sparck la usa hasta reiniciar y el archivo sigue con la anterior.
-var ErrConfigNotSaved = configchange.ErrNotSaved
+var ErrConfigNotSaved = errors.New("config: applied but not saved")
 
 // ApplyOptions son los efectos secundarios de Apply, que solo se ejecutan si la
 // configuración es válida y se ha aplicado.
 type ApplyOptions struct {
 	ConfigPath      string // si no está vacío, el YAML donde se escribe cfg
+	ProviderID      string // Proveedor del catálogo contra el que validar; vacío: el que se deduce de cfg
 	CredentialName  string // clave nueva de credentials.json; vacía: no se guarda
 	CredentialValue string
 }
 
-// Apply valida cfg, la aplica con Reconfigure y solo entonces la escribe en
-// ConfigPath: una configuración que Sparck no puede abrir no llega a disco. La
-// secuencia vive en internal/configchange.
+// Apply valida cfg una sola vez, guarda la Credencial nueva, la aplica y solo
+// entonces escribe el YAML: una configuración que Sparck no puede abrir no llega
+// a disco. La clave va antes de aplicar porque el Proveedor la lee de
+// credentials.json: si aplicar falla, queda guardada aunque el archivo no
+// cambie. Si se aplica pero no se puede escribir, el error envuelve a
+// ErrConfigNotSaved.
 func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (IndexReport, error) {
-	t := &changeTarget{l: l}
-	err := configchange.Apply(ctx, t, config.Save, configchange.Change{
-		Config: cfg, Path: opts.ConfigPath, CredentialName: opts.CredentialName, CredentialValue: opts.CredentialValue,
-	})
-	return t.report, err
-}
-
-// changeTarget adapta la fachada a configchange.Target y recuerda el informe
-// del indexado.
-type changeTarget struct {
-	l      *Library
-	report IndexReport
-}
-
-func (t *changeTarget) Validate(cfg Config, key string) error {
+	cfg = cfg.WithDefaults()
 	if err := cfg.Validate(); err != nil {
-		return err
+		return IndexReport{}, err
 	}
-	return t.l.ValidateEmbeddings(cfg.Embeddings, key)
-}
-
-func (t *changeTarget) SaveCredential(name, value string) error {
-	return t.l.SaveCredential(name, value)
-}
-
-func (t *changeTarget) Reconfigure(ctx context.Context, cfg Config) error {
-	var err error
-	t.report, err = t.l.Reconfigure(ctx, cfg)
-	return err
+	// La única validación: los ajustes resueltos sirven después para construir el
+	// Proveedor, sin volver a leer la clave.
+	settings, err := resolveEmbeddings(opts.ProviderID, cfg.Embeddings, opts.CredentialValue, l.credsPath, l.getenv)
+	if err != nil {
+		return IndexReport{}, err
+	}
+	cls, err := newClassifier(cfg)
+	if err != nil {
+		return IndexReport{}, err
+	}
+	provider, err := providerFrom(cfg, settings)
+	if err != nil {
+		return IndexReport{}, err
+	}
+	if opts.CredentialValue != "" {
+		if err := l.SaveCredential(opts.CredentialName, opts.CredentialValue); err != nil {
+			return IndexReport{}, err
+		}
+	}
+	report, err := l.reconfigure(ctx, cfg, cls, provider)
+	if err != nil {
+		return report, err
+	}
+	if opts.ConfigPath != "" {
+		if err := config.Save(opts.ConfigPath, cfg); err != nil {
+			return report, errors.Join(ErrConfigNotSaved, err)
+		}
+	}
+	return report, nil
 }

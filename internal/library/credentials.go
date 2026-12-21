@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/dduyn/sparck/internal/config"
 	"github.com/dduyn/sparck/internal/embedding"
@@ -31,10 +30,14 @@ const (
 // resolveKey aplica la prioridad de la clave, la única regla: la variable de
 // entorno de api_key_env, typed (una clave recién escrita, aún sin guardar, que
 // ocupa el lugar de api_key_ref) y el secreto api_key_ref de credentials.json.
-func resolveKey(c EmbeddingsConfig, typed, credsPath string) (source, key string, err error) {
+func resolveKey(c EmbeddingsConfig, typed, credsPath string, getenv func(string) string) (source, key string, err error) {
+	var fromEnv string
+	if c.APIKeyEnv != "" {
+		fromEnv = getenv(c.APIKeyEnv) // una sola lectura por resolución
+	}
 	switch {
-	case c.APIKeyEnv != "" && os.Getenv(c.APIKeyEnv) != "":
-		return KeyFromEnv, os.Getenv(c.APIKeyEnv), nil
+	case fromEnv != "":
+		return KeyFromEnv, fromEnv, nil
 	case typed != "":
 		return KeyFromTyped, typed, nil
 	case c.APIKeyRef != "":
@@ -55,9 +58,9 @@ func resolveKey(c EmbeddingsConfig, typed, credsPath string) (source, key string
 // un adaptador, resolviendo la clave con resolveKey: la única resolución. keyErr
 // es el fallo de la clave (una Credencial no guardada o credentials.json
 // ilegible), aparte de las reglas del Proveedor.
-func resolveSettings(c EmbeddingsConfig, typed, credsPath string) (s embedding.Settings, keyErr error) {
+func resolveSettings(c EmbeddingsConfig, typed, credsPath string, getenv func(string) string) (s embedding.Settings, keyErr error) {
 	s = embedding.Settings{Adapter: c.Provider, Endpoint: c.Endpoint, Model: c.Model, KeyEnv: c.APIKeyEnv}
-	_, s.APIKey, keyErr = resolveKey(c, typed, credsPath)
+	_, s.APIKey, keyErr = resolveKey(c, typed, credsPath, getenv)
 	return s, keyErr
 }
 
@@ -65,8 +68,8 @@ func resolveSettings(c EmbeddingsConfig, typed, credsPath string) (s embedding.S
 // (vacío: el que se deduce de su Adaptador y su endpoint): la única validación,
 // la misma para el formulario, Open, Reconfigure y Apply. Los fallos son
 // *EmbeddingsError, todos a la vez.
-func resolveEmbeddings(id string, c EmbeddingsConfig, typed, credsPath string) (embedding.Settings, error) {
-	s, keyErr := resolveSettings(c, typed, credsPath)
+func resolveEmbeddings(id string, c EmbeddingsConfig, typed, credsPath string, getenv func(string) string) (embedding.Settings, error) {
+	s, keyErr := resolveSettings(c, typed, credsPath, getenv)
 	var p embedding.Provider
 	if id != "" {
 		var ok bool
@@ -113,7 +116,7 @@ type KeyState struct {
 // escrita, aún sin guardar.
 func (l *Library) EmbeddingsKey(c EmbeddingsConfig, typed string) KeyState {
 	st := KeyState{Source: KeyNone}
-	if source, _, err := resolveKey(c, typed, l.credsPath); err == nil {
+	if source, _, err := resolveKey(c, typed, l.credsPath, l.getenv); err == nil {
 		st.Source = source
 	}
 	if c.APIKeyRef != "" {
@@ -200,7 +203,7 @@ func CanListModels(c EmbeddingsConfig) bool {
 // corto, sin tocar la configuración vigente. key es una clave recién escrita
 // que aún no se ha guardado; vacía, se usa la de api_key_env o api_key_ref.
 func (l *Library) TestEmbeddings(ctx context.Context, c EmbeddingsConfig, key string) error {
-	s, err := resolveEmbeddings("", c, key, l.credsPath)
+	s, err := resolveEmbeddings("", c, key, l.credsPath, l.getenv)
 	if err != nil {
 		return err
 	}
@@ -210,7 +213,7 @@ func (l *Library) TestEmbeddings(ctx context.Context, c EmbeddingsConfig, key st
 // EmbeddingModels lista los modelos del Proveedor de c (ErrNoModelList si no los
 // ofrece). key funciona como en TestEmbeddings.
 func (l *Library) EmbeddingModels(ctx context.Context, c EmbeddingsConfig, key string) ([]string, error) {
-	s, keyErr := resolveSettings(c, key, l.credsPath)
+	s, keyErr := resolveSettings(c, key, l.credsPath, l.getenv)
 	if keyErr != nil {
 		return nil, keyErr
 	}

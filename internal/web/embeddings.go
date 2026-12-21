@@ -158,6 +158,12 @@ func embeddingsMessage(ee *library.EmbeddingsError) string {
 func (s *server) validate(f *embeddingsForm, withKey bool) bool {
 	v := f.view
 	err := s.lib.ValidateProvider(v.Provider.ID, f.cfg, f.key)
+	return setFieldErrors(v, err, withKey)
+}
+
+// setFieldErrors deja en v los errores de campo que contiene err y dice si no
+// había ninguno.
+func setFieldErrors(v *embeddingsView, err error, withKey bool) bool {
 	for _, ee := range library.EmbeddingsErrors(err) {
 		if ee.Field == "key" && !withKey {
 			continue
@@ -178,15 +184,20 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 
 	f, ok := s.readEmbeddings(r)
-	if !ok || !s.validate(&f, true) {
+	if !ok {
 		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
 	cfg := s.lib.Config()
 	cfg.Embeddings = f.cfg
 	_, err := s.lib.Apply(context.WithoutCancel(r.Context()), cfg, library.ApplyOptions{
-		ConfigPath: s.configFile.Path, CredentialName: f.view.Provider.Credential, CredentialValue: f.key,
+		ConfigPath: s.configFile.Path, ProviderID: f.view.Provider.ID, CredentialName: f.view.Provider.Credential, CredentialValue: f.key,
 	})
+	if len(library.EmbeddingsErrors(err)) > 0 {
+		setFieldErrors(f.view, err, true) // la validación de Apply, la única
+		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
+		return
+	}
 	if err != nil {
 		log.Printf("web: apply embeddings: %v", err)
 		f.view.Errors["provider"] = &fieldErr{"provider", "apply", applyFailure(err)}

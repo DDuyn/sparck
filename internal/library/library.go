@@ -139,6 +139,7 @@ type Library struct {
 	cfg        Config
 	classifier classify.Classifier
 	credsPath  string
+	getenv     func(string) string
 
 	searcher *retrieval.Searcher
 	engine   *indexer.Engine // indexado, Proveedor y vigilantes: aplica las configuraciones
@@ -154,7 +155,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	}
 	o := collect(opts)
 	credsPath := credentialsPath(o)
-	provider, err := newProvider(cfg, o, credsPath)
+	provider, err := newProvider(cfg, o, credsPath, o.env())
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +175,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	searcher := retrieval.New(st, func() retrieval.Embedder { return eng.Embedder() })
-	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, searcher: searcher, engine: eng}, nil
+	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), searcher: searcher, engine: eng}, nil
 }
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
@@ -304,14 +305,19 @@ func (s engineStore) Begin(ctx context.Context) (indexer.Batch, error) {
 // newProvider devuelve el Proveedor que pide la configuración, con sus ajustes
 // resueltos, o el que se inyecte con WithEmbedder; sin Embedder si la semántica
 // está desactivada.
-func newProvider(cfg Config, o options, credsPath string) (indexer.Provider, error) {
+func newProvider(cfg Config, o options, credsPath string, getenv func(string) string) (indexer.Provider, error) {
 	if o.embedder != nil {
 		return indexer.Provider{Embedder: o.embedder, BatchSize: cfg.Embeddings.BatchSize, Injected: true}, nil
 	}
-	s, err := resolveEmbeddings("", cfg.Embeddings, "", credsPath)
+	s, err := resolveEmbeddings("", cfg.Embeddings, "", credsPath, getenv)
 	if err != nil {
 		return indexer.Provider{}, err
 	}
+	return providerFrom(cfg, s)
+}
+
+// providerFrom construye el Proveedor de unos ajustes ya resueltos y validados.
+func providerFrom(cfg Config, s embedding.Settings) (indexer.Provider, error) {
 	e, err := embedding.New(s)
 	if err != nil {
 		return indexer.Provider{}, err
@@ -351,10 +357,16 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 		return IndexReport{}, err
 	}
 	o := collect(opts)
-	provider, err := newProvider(cfg, o, l.credsPath)
+	provider, err := newProvider(cfg, o, l.credsPath, l.getenv)
 	if err != nil {
 		return IndexReport{}, err
 	}
+	return l.reconfigure(ctx, cfg, cls, provider)
+}
+
+// reconfigure aplica una configuración ya validada con su clasificador y su
+// Proveedor ya construidos.
+func (l *Library) reconfigure(ctx context.Context, cfg Config, cls classify.Classifier, provider indexer.Provider) (IndexReport, error) {
 	return l.engine.Reconfigure(ctx, indexer.Settings{
 		Sources: cfg.Sources, Classifier: cls, Provider: provider,
 		Applied: func() {

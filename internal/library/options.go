@@ -1,6 +1,10 @@
 package library
 
-import "github.com/dduyn/sparck/internal/embedding"
+import (
+	"os"
+
+	"github.com/dduyn/sparck/internal/embedding"
+)
 
 // Embedder convierte textos en vectores para la búsqueda semántica. La
 // configuración elige el Proveedor; WithEmbedder permite inyectar uno propio.
@@ -12,6 +16,7 @@ type Option func(*options)
 type options struct {
 	embedder  Embedder
 	credsPath string
+	getenv    func(string) string
 }
 
 // WithCredentialsFile indica dónde se guardan los secretos (credentials.json).
@@ -20,10 +25,24 @@ func WithCredentialsFile(path string) Option {
 	return func(o *options) { o.credsPath = path }
 }
 
+// WithEnv sustituye la lectura de variables de entorno (api_key_env), pensada
+// para comprobar cuántas veces se resuelve una clave. Sin ella se usa os.Getenv.
+func WithEnv(getenv func(string) string) Option {
+	return func(o *options) { o.getenv = getenv }
+}
+
 // WithEmbedder usa e como Proveedor de embeddings en lugar del que indique la
 // configuración.
 func WithEmbedder(e Embedder) Option {
 	return func(o *options) { o.embedder = e }
+}
+
+// env devuelve la lectura de variables de entorno de las opciones.
+func (o options) env() func(string) string {
+	if o.getenv != nil {
+		return o.getenv
+	}
+	return os.Getenv
 }
 
 // collect aplica las opciones sobre unas options vacías.
