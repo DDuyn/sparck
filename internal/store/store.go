@@ -58,9 +58,14 @@ func (s *Store) Close() error { return s.db.Close() }
 //   - journal_mode=WAL: los lectores no esperan a quien escribe.
 //   - busy_timeout: dos escritores a la vez esperan turno en lugar de fallar con
 //     "database is locked".
+//
+// Y por transacción: _txlock=immediate toma el bloqueo de escritura en el BEGIN,
+// donde sí se respeta busy_timeout. Con BEGIN diferido, una transacción que
+// empieza leyendo y luego escribe falla con SQLITE_BUSY al instante en WAL si
+// otro escritor confirmó entre medias.
 func dsn(path string) string {
 	escaped := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
-	return "file:" + escaped + "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
+	return "file:" + escaped + "?_txlock=immediate&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
 }
 
 // migrate aplica en orden las migraciones con número mayor que
