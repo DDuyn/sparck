@@ -6,8 +6,6 @@ package embedding
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net/url"
 	"sort"
 )
 
@@ -34,39 +32,40 @@ type Embedder interface {
 
 // Settings es lo que hace falta de la configuración para elegir un Proveedor.
 type Settings struct {
-	Provider string // "none" (o vacío) desactiva la búsqueda semántica
-	Endpoint string // URL base; vacío = la de por defecto del adaptador
+	Adapter  string // "none" (o vacío) desactiva la búsqueda semántica
+	Endpoint string // URL base; vacío = la de por defecto del Adaptador
 	Model    string
-	APIKey   string // valor ya leído de la variable de entorno
-	KeyEnv   string // nombre de esa variable (solo para los mensajes de error)
+	APIKey   string // clave ya resuelta (ver library: variable, tecleada o credentials.json)
+	KeyEnv   string // nombre de api_key_env (solo para los mensajes de error)
+}
+
+// Resolve deduce el Proveedor de s. Un Adaptador desconocido devuelve un
+// *FieldError sobre el campo provider.
+func Resolve(s Settings) (Provider, error) {
+	p, ok := ProviderOf(s.Adapter, s.Endpoint)
+	if !ok {
+		return Provider{}, UnknownProvider(s.Adapter)
+	}
+	return p, nil
 }
 
 // New devuelve el Proveedor que indican los ajustes, o nil si la semántica está
-// desactivada ("none"). Falla si el Proveedor no existe.
+// desactivada ("none"). Falla con los errores de Validate.
 func New(s Settings) (Embedder, error) {
-	switch s.Provider {
-	case "", "none":
-		return nil, nil
+	p, err := Resolve(s)
+	if err != nil {
+		return nil, err
 	}
-	if s.Provider != "ollama" && s.Provider != "openai" {
-		return nil, fmt.Errorf("embeddings: unknown provider %q", s.Provider)
+	if err := Validate(p, s); err != nil {
+		return nil, err
 	}
-	if s.Model == "" {
-		return nil, errors.New("embeddings: model is required")
-	}
-	if s.KeyEnv != "" && s.APIKey == "" {
-		return nil, fmt.Errorf("embeddings: environment variable %s (api_key_env) is empty or unset", s.KeyEnv)
-	}
-	switch s.Provider {
+	switch p.Adapter {
 	case "ollama":
 		return newOllama(s), nil
 	case "openai":
-		if s.Endpoint == "" && s.APIKey == "" {
-			return nil, errors.New("embeddings: provider openai needs api_key_env (or an endpoint of a compatible server)")
-		}
 		return newOpenAI(s), nil
 	}
-	return nil, fmt.Errorf("embeddings: unknown provider %q", s.Provider)
+	return nil, nil
 }
 
 // Check comprueba que el Proveedor responde: embebe un texto corto. Los fallos
@@ -89,34 +88,11 @@ type modelLister interface {
 	Models(ctx context.Context) ([]string, error)
 }
 
-// Flavor deduce la variante de Proveedor de una configuración: "none",
-// "ollama", "openai" (el oficial o sin endpoint) u "other" (un
-// servidor compatible con OpenAI).
-func Flavor(provider, endpoint string) string {
-	switch provider {
-	case "", "none":
-		return "none"
-	case "ollama":
-		return "ollama"
-	}
-	u, err := url.Parse(endpoint)
-	o, _ := url.Parse(OpenAIEndpoint)
-	if endpoint == "" || (err == nil && u.Hostname() == o.Hostname()) {
-		return "openai"
-	}
-	return "other"
-}
-
 // CanListModels indica si el Proveedor de s ofrece listar sus modelos; si no,
 // la interfaz oculta el control.
 func CanListModels(s Settings) bool {
-	switch s.Provider {
-	case "ollama":
-		return true
-	case "openai":
-		return true
-	}
-	return false
+	p, ok := ProviderOf(s.Adapter, s.Endpoint)
+	return ok && p.CanList
 }
 
 // Models lista los modelos del Proveedor, ordenados. Devuelve ErrNoModelList si
@@ -126,7 +102,7 @@ func Models(ctx context.Context, s Settings) ([]string, error) {
 		return nil, ErrNoModelList
 	}
 	var l modelLister
-	switch s.Provider {
+	switch s.Adapter {
 	case "ollama":
 		l = newOllama(s)
 	case "openai":

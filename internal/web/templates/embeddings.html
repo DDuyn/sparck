@@ -5,31 +5,31 @@
 <p class="muted">Con un Proveedor, la búsqueda también encuentra documentos por significado, no solo por palabras. Sin él, sigue funcionando por texto.</p>
 {{if .Saved}}<p class="notice notice-ok" role="status">Guardado. Los vectores se están recalculando: el avance se ve en el indicador de estado, abajo a la derecha.</p>{{end}}
 <label>Proveedor
-<select name="preset" hx-get="/settings/embeddings/fields" hx-trigger="change" hx-target="#embedding-fields" hx-swap="innerHTML">
+<select name="provider" hx-get="/settings/embeddings/fields" hx-trigger="change" hx-target="#embedding-fields" hx-swap="innerHTML">
 {{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
 {{end}}</select>
 </label>
-{{if .Errors.preset}}<p class="field-error" role="alert">{{.Errors.preset}}</p>{{end}}
+{{with .Errors.provider}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 <div id="embedding-fields">{{template "embeddings-fields" .}}</div>
 <p class="actions"><button type="submit" class="primary">Guardar</button></p>
 </form>
 </section>{{end}}
 
-{{define "embeddings-fields"}}{{with .Preset}}{{if eq .Value "none"}}<p class="muted">La búsqueda será solo por texto.</p>{{end}}{{end}}
-{{if .Preset.ShowEndpoint}}<label>Dirección del servidor <input name="endpoint" value="{{.Endpoint}}" placeholder="http://localhost:1234/v1" autocomplete="off" spellcheck="false"></label>
-{{if .Errors.endpoint}}<p class="field-error" role="alert">{{.Errors.endpoint}}</p>{{end}}{{end}}
-{{if ne .Preset.Value "none"}}<label>Modelo <input name="model" value="{{.Model}}" list="embedding-models" autocomplete="off" spellcheck="false"></label>
-{{if .Errors.model}}<p class="field-error" role="alert">{{.Errors.model}}</p>{{end}}
+{{define "embeddings-fields"}}{{with .Provider}}{{if eq .Adapter "none"}}<p class="muted">La búsqueda será solo por texto.</p>{{end}}{{end}}
+{{if .Provider.AsksEndpoint}}<label>Dirección del servidor <input name="endpoint" value="{{.Endpoint}}" placeholder="http://localhost:1234/v1" autocomplete="off" spellcheck="false"></label>
+{{with .Errors.endpoint}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}{{end}}
+{{if ne .Provider.Adapter "none"}}<label>Modelo <input name="model" value="{{.Model}}" list="embedding-models" autocomplete="off" spellcheck="false"></label>
+{{with .Errors.model}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 <span id="model-options"><datalist id="embedding-models">{{range .Suggestions}}<option value="{{.}}">{{end}}</datalist></span>
 {{if .CanList}}<button type="button" hx-post="/settings/embeddings/models" hx-include="closest form" hx-target="#model-options" hx-swap="outerHTML">Listar modelos</button>{{end}}
 {{end}}
-{{if .Preset.ShowKey}}<label>Clave de API{{if .HasKey}} <span class="muted">(guardada{{if .KeyHint}}, termina en «{{.KeyHint}}»{{end}}; déjalo en blanco para conservarla)</span>{{end}}
+{{if .Provider.AsksKey}}<label>Clave de API{{if .HasKey}} <span class="muted">(guardada{{if .KeyHint}}, termina en «{{.KeyHint}}»{{end}}; déjalo en blanco para conservarla)</span>{{end}}
 <input type="password" name="api_key" value="" autocomplete="off" spellcheck="false" placeholder="{{if .HasKey}}••••••••{{else}}Pega aquí la clave{{end}}"></label>
 <label>…o variable de entorno que la contiene <span class="muted">(tiene prioridad sobre la clave guardada)</span>
 <input name="api_key_env" value="{{.KeyEnv}}" placeholder="OPENAI_API_KEY" autocomplete="off" spellcheck="false"></label>
-{{if .Errors.key}}<p class="field-error" role="alert">{{.Errors.key}}</p>{{end}}
+{{with .Errors.key}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 <p class="muted">La clave se guarda en un archivo aparte de tu carpeta de usuario, nunca en <code>sparck.yaml</code>.</p>{{end}}
-{{if ne .Preset.Value "none"}}<p class="actions"><button type="button" hx-post="/settings/embeddings/test" hx-include="closest form" hx-target="#embedding-test" hx-swap="innerHTML">Probar conexión</button> <span id="embedding-test" aria-live="polite"></span></p>{{end}}{{end}}
+{{if ne .Provider.Adapter "none"}}<p class="actions"><button type="button" hx-post="/settings/embeddings/test" hx-include="closest form" hx-target="#embedding-test" hx-swap="innerHTML">Probar conexión</button> <span id="embedding-test" aria-live="polite"></span></p>{{end}}{{end}}
 
 {{/* Resultado de «Probar conexión». */ -}}
 {{define "embedding-test"}}<span class="notice notice-{{.Kind}}" role="status">{{.Message}}</span>{{end}}

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -43,26 +44,61 @@ func resolveKey(c EmbeddingsConfig, typed, credsPath string) (source, key string
 		}
 		key, ok := creds[c.APIKeyRef]
 		if !ok || key == "" {
-			return KeyNone, "", fmt.Errorf("embeddings: credential %q (api_key_ref) is not saved in %s", c.APIKeyRef, credsPath)
+			return KeyNone, "", embedding.NewKeyNotSaved(c.APIKeyRef, " in "+credsPath)
 		}
 		return KeyFromSaved, key, nil
 	}
 	return KeyNone, "", nil
 }
 
-// embeddingSettings convierte la configuración de embeddings en los ajustes de
-// un adaptador, resolviendo la clave con resolveKey.
-func embeddingSettings(c EmbeddingsConfig, typed, credsPath string) (embedding.Settings, error) {
-	s := embedding.Settings{Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model}
-	source, key, err := resolveKey(c, typed, credsPath)
-	if err != nil {
+// resolveSettings convierte la configuración de embeddings en los ajustes de
+// un adaptador, resolviendo la clave con resolveKey: la única resolución. keyErr
+// es el fallo de la clave (una Credencial no guardada o credentials.json
+// ilegible), aparte de las reglas del Proveedor.
+func resolveSettings(c EmbeddingsConfig, typed, credsPath string) (s embedding.Settings, keyErr error) {
+	s = embedding.Settings{Adapter: c.Provider, Endpoint: c.Endpoint, Model: c.Model, KeyEnv: c.APIKeyEnv}
+	_, s.APIKey, keyErr = resolveKey(c, typed, credsPath)
+	return s, keyErr
+}
+
+// resolveEmbeddings resuelve c y la valida contra el Proveedor id del catálogo
+// (vacío: el que se deduce de su Adaptador y su endpoint): la única validación,
+// la misma para el formulario, Open, Reconfigure y Apply. Los fallos son
+// *EmbeddingsError, todos a la vez.
+func resolveEmbeddings(id string, c EmbeddingsConfig, typed, credsPath string) (embedding.Settings, error) {
+	s, keyErr := resolveSettings(c, typed, credsPath)
+	var p embedding.Provider
+	if id != "" {
+		var ok bool
+		if p, ok = embedding.Lookup(id); !ok {
+			return s, embedding.UnknownProvider(id)
+		}
+	} else {
+		var err error
+		if p, err = embedding.Resolve(s); err != nil {
+			return s, err
+		}
+	}
+	if p.Adapter == "none" {
+		return s, nil
+	}
+	if keyErr != nil {
+		if _, ok := keyErr.(*embedding.FieldError); !ok {
+			return s, keyErr
+		}
+	}
+	err := embedding.Validate(p, s)
+	if keyErr == nil {
 		return s, err
 	}
-	if source == KeyNone {
-		s.KeyEnv = c.APIKeyEnv // vacía o sin definir: el adaptador lo señala
+	// Una Credencial que no está guardada sustituye al fallo genérico de la clave.
+	errs := []error{}
+	for _, fe := range embedding.FieldErrors(err) {
+		if fe.Field != embedding.FieldKey {
+			errs = append(errs, fe)
+		}
 	}
-	s.APIKey = key
-	return s, nil
+	return s, errors.Join(append(errs, keyErr)...)
 }
 
 // KeyState describe la clave de un Proveedor sin exponerla.
@@ -129,23 +165,30 @@ const (
 	OllamaEndpoint = embedding.OllamaEndpoint
 )
 
-// EmbeddingsFlavor deduce la variante del Proveedor de c: "none", "ollama",
-// "openai" u "other".
-func EmbeddingsFlavor(c EmbeddingsConfig) string {
-	return embedding.Flavor(c.Provider, c.Endpoint)
+// Provider es una entrada del catálogo de Proveedores (ver embedding.Catalog).
+type Provider = embedding.Provider
+
+// Providers devuelve el catálogo de Proveedores, en el orden en que se ofrecen.
+func Providers() []Provider { return append([]Provider(nil), embedding.Catalog...) }
+
+// ProviderOf deduce el Proveedor de c a partir de su Adaptador y su endpoint.
+// Con un Adaptador desconocido devuelve el Proveedor vacío.
+func ProviderOf(c EmbeddingsConfig) Provider {
+	p, _ := embedding.ProviderOf(c.Provider, c.Endpoint)
+	return p
 }
 
 // CanListModels indica si el Proveedor de c sabe listar sus modelos; si no, la
 // interfaz no debe ofrecer el control.
 func CanListModels(c EmbeddingsConfig) bool {
-	return embedding.CanListModels(embedding.Settings{Provider: c.Provider, Endpoint: c.Endpoint})
+	return embedding.CanListModels(embedding.Settings{Adapter: c.Provider, Endpoint: c.Endpoint})
 }
 
 // TestEmbeddings comprueba la conexión con el Proveedor de c embebiendo un texto
 // corto, sin tocar la configuración vigente. key es una clave recién escrita
 // que aún no se ha guardado; vacía, se usa la de api_key_env o api_key_ref.
 func (l *Library) TestEmbeddings(ctx context.Context, c EmbeddingsConfig, key string) error {
-	s, err := embeddingSettings(c, key, l.credsPath)
+	s, err := resolveEmbeddings("", c, key, l.credsPath)
 	if err != nil {
 		return err
 	}
@@ -155,9 +198,9 @@ func (l *Library) TestEmbeddings(ctx context.Context, c EmbeddingsConfig, key st
 // EmbeddingModels lista los modelos del Proveedor de c (ErrNoModelList si no los
 // ofrece). key funciona como en TestEmbeddings.
 func (l *Library) EmbeddingModels(ctx context.Context, c EmbeddingsConfig, key string) ([]string, error) {
-	s, err := embeddingSettings(c, key, l.credsPath)
-	if err != nil {
-		return nil, err
+	s, keyErr := resolveSettings(c, key, l.credsPath)
+	if keyErr != nil {
+		return nil, keyErr
 	}
 	return embedding.Models(ctx, s)
 }

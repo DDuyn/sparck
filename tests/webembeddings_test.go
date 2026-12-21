@@ -15,13 +15,13 @@ const githubModelsEndpoint = "https://models.github.ai/inference"
 
 func TestSettingsOffersThePreparedProviders(t *testing.T) {
 	body := newSettingsEnv(t).do("GET", "/settings", nil).Body.String()
-	mustContain(t, body, `name="preset"`, "Ninguno", "OpenAI", "Ollama", "Otro compatible con OpenAI")
+	mustContain(t, body, `name="provider"`, "Ninguno", "OpenAI", "Ollama", "Otro compatible con OpenAI")
 	mustNotContain(t, body, "GitHub Models", `value="github"`, "models:read")
 }
 
 func TestGitHubModelsIsNoLongerAProvider(t *testing.T) {
 	e := newSettingsEnv(t)
-	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"github"}, "model": {"m"}, "api_key": {"k"}})
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"github"}, "model": {"m"}, "api_key": {"k"}})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422", rec.Code)
 	}
@@ -30,7 +30,7 @@ func TestGitHubModelsIsNoLongerAProvider(t *testing.T) {
 
 func TestAGitHubModelsEndpointIsTreatedAsAnyOtherCompatibleProvider(t *testing.T) {
 	cfg := library.EmbeddingsConfig{Provider: "openai", Endpoint: githubModelsEndpoint, Model: "m"}
-	if got := library.EmbeddingsFlavor(cfg); got != "other" {
+	if got := library.ProviderOf(cfg).ID; got != "other" {
 		t.Errorf("flavor = %q, want other", got)
 	}
 	if !library.CanListModels(cfg) {
@@ -47,8 +47,8 @@ func TestAGitHubModelsEndpointIsTreatedAsAnyOtherCompatibleProvider(t *testing.T
 
 func TestEachOptionAsksOnlyForWhatItNeeds(t *testing.T) {
 	e := newSettingsEnv(t)
-	fields := func(preset string) string {
-		return e.do("GET", "/settings/embeddings/fields?preset="+preset, nil).Body.String()
+	fields := func(provider string) string {
+		return e.do("GET", "/settings/embeddings/fields?provider="+provider, nil).Body.String()
 	}
 	mustNotContain(t, fields("none"), `name="model"`, `name="api_key"`)
 	mustContain(t, fields("openai"), `name="model"`, `name="api_key"`)
@@ -60,13 +60,13 @@ func TestEachOptionAsksOnlyForWhatItNeeds(t *testing.T) {
 
 func TestListingModelsIsOfferedOnlyWhereTheProviderCanDoIt(t *testing.T) {
 	e := newSettingsEnv(t)
-	for preset, want := range map[string]bool{"none": false, "openai": true, "ollama": true, "other": true} {
-		body := e.do("GET", "/settings/embeddings/fields?preset="+preset, nil).Body.String()
+	for provider, want := range map[string]bool{"none": false, "openai": true, "ollama": true, "other": true} {
+		body := e.do("GET", "/settings/embeddings/fields?provider="+provider, nil).Body.String()
 		if got := strings.Contains(body, "/settings/embeddings/models"); got != want {
-			t.Errorf("%s: model listing control = %v, want %v", preset, got, want)
+			t.Errorf("%s: model listing control = %v, want %v", provider, got, want)
 		}
-		if preset != "none" && !strings.Contains(body, "/settings/embeddings/test") {
-			t.Errorf("%s: missing the connection test", preset)
+		if provider != "none" && !strings.Contains(body, "/settings/embeddings/test") {
+			t.Errorf("%s: missing the connection test", provider)
 		}
 	}
 }
@@ -79,13 +79,13 @@ func TestSavingEachOptionWritesItsConfiguration(t *testing.T) {
 		form url.Values
 		want library.EmbeddingsConfig
 	}{
-		{"ollama", url.Values{"preset": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic-embed-text"}},
+		{"ollama", url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic-embed-text"}},
 			library.EmbeddingsConfig{Provider: "ollama", Endpoint: api.URL, Model: "nomic-embed-text", BatchSize: 32}},
-		{"openai with an environment variable", url.Values{"preset": {"openai"}, "model": {"text-embedding-3-small"}, "api_key_env": {"MY_OPENAI_KEY"}},
+		{"openai with an environment variable", url.Values{"provider": {"openai"}, "model": {"text-embedding-3-small"}, "api_key_env": {"MY_OPENAI_KEY"}},
 			library.EmbeddingsConfig{Provider: "openai", Model: "text-embedding-3-small", APIKeyEnv: "MY_OPENAI_KEY", BatchSize: 32}},
-		{"other compatible server without key", url.Values{"preset": {"other"}, "endpoint": {oa.URL}, "model": {"local"}},
+		{"other compatible server without key", url.Values{"provider": {"other"}, "endpoint": {oa.URL}, "model": {"local"}},
 			library.EmbeddingsConfig{Provider: "openai", Endpoint: oa.URL, Model: "local", BatchSize: 32}},
-		{"none", url.Values{"preset": {"none"}, "model": {"ignored"}},
+		{"none", url.Values{"provider": {"none"}, "model": {"ignored"}},
 			library.EmbeddingsConfig{Provider: "none", BatchSize: 32}},
 	}
 	t.Setenv("MY_OPENAI_KEY", "env-key")
@@ -117,7 +117,7 @@ func TestSavingAProviderAppliesItAndRecalculatesVectors(t *testing.T) {
 	if _, err := e.lib.Index(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic"}})
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -134,10 +134,10 @@ func TestSavingAProviderValidatesBeforeWritingAnything(t *testing.T) {
 		form url.Values
 		want string
 	}{
-		{"model is required", url.Values{"preset": {"ollama"}}, "Indica el modelo"},
-		{"other needs an endpoint", url.Values{"preset": {"other"}, "model": {"m"}}, "Indica la dirección"},
-		{"OpenAI needs a key or a variable", url.Values{"preset": {"openai"}, "model": {"m"}}, "Pega una clave"},
-		{"unknown option", url.Values{"preset": {"cohere"}}, "no es válida"},
+		{"model is required", url.Values{"provider": {"ollama"}}, "Indica el modelo"},
+		{"other needs an endpoint", url.Values{"provider": {"other"}, "model": {"m"}}, "Indica la dirección"},
+		{"OpenAI needs a key or a variable", url.Values{"provider": {"openai"}, "model": {"m"}}, "Pega una clave"},
+		{"unknown option", url.Values{"provider": {"cohere"}}, "no es válida"},
 	}
 	for _, c := range cases {
 		rec := e.do("POST", "/settings/embeddings", c.form)
@@ -157,7 +157,7 @@ func TestSavingAProviderValidatesBeforeWritingAnything(t *testing.T) {
 func TestConnectionTestReportsSuccessInSpanish(t *testing.T) {
 	api := openaiAPI(t)
 	e := newSettingsEnv(t)
-	rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {api.URL}, "model": {"m"}, "api_key": {"typed-key-9999"}})
+	rec := e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"other"}, "endpoint": {api.URL}, "model": {"m"}, "api_key": {"typed-key-9999"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -188,17 +188,17 @@ func TestConnectionTestSaysWhyItFailsWithoutLeakingTheKey(t *testing.T) {
 	for _, c := range cases {
 		api := openaiAPI(t)
 		api.setStatus(c.status)
-		rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {api.URL}, "model": {"m"}, "api_key": {key}})
+		rec := e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"other"}, "endpoint": {api.URL}, "model": {"m"}, "api_key": {key}})
 		mustContain(t, rec.Body.String(), c.want)
 		mustNotContain(t, rec.Body.String(), key)
 	}
 	api := openaiAPI(t)
 	closed := api.URL
 	api.Close()
-	rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {closed}, "model": {"m"}})
+	rec := e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"other"}, "endpoint": {closed}, "model": {"m"}})
 	mustContain(t, rec.Body.String(), "No se puede conectar")
 
-	rec = e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"ollama"}})
+	rec = e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"ollama"}})
 	mustContain(t, rec.Body.String(), "Indica el modelo")
 }
 
@@ -206,11 +206,11 @@ func TestListModelsFillsTheModelSuggestions(t *testing.T) {
 	api := ollamaAPI(t)
 	api.models = map[string]any{"models": []map[string]any{{"name": "nomic-embed-text"}, {"name": "mxbai-embed-large"}}}
 	e := newSettingsEnv(t)
-	rec := e.do("POST", "/settings/embeddings/models", url.Values{"preset": {"ollama"}, "endpoint": {api.URL}})
+	rec := e.do("POST", "/settings/embeddings/models", url.Values{"provider": {"ollama"}, "endpoint": {api.URL}})
 	mustContain(t, rec.Body.String(), `<option value="mxbai-embed-large">`, `<option value="nomic-embed-text">`)
 
 	oa := openaiAPI(t) // no /models
-	rec = e.do("POST", "/settings/embeddings/models", url.Values{"preset": {"other"}, "endpoint": {oa.URL}})
+	rec = e.do("POST", "/settings/embeddings/models", url.Values{"provider": {"other"}, "endpoint": {oa.URL}})
 	mustContain(t, rec.Body.String(), "no ofrece la lista")
 	mustNotContain(t, rec.Body.String(), "<option")
 }
@@ -218,7 +218,7 @@ func TestListModelsFillsTheModelSuggestions(t *testing.T) {
 func TestEmbeddingsPostsAreProtectedAgainstForeignOrigins(t *testing.T) {
 	e := newSettingsEnv(t)
 	for _, path := range []string{"/settings/embeddings", "/settings/embeddings/test", "/settings/embeddings/models"} {
-		rec := e.do("POST", path, url.Values{"preset": {"none"}}, "Origin", "http://evil.example")
+		rec := e.do("POST", path, url.Values{"provider": {"none"}}, "Origin", "http://evil.example")
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("%s: status = %d, want 403", path, rec.Code)
 		}
@@ -227,17 +227,17 @@ func TestEmbeddingsPostsAreProtectedAgainstForeignOrigins(t *testing.T) {
 
 func TestEachOptionKeepsItsOwnKey(t *testing.T) {
 	e := newSettingsEnv(t)
-	e.do("POST", "/settings/embeddings", url.Values{"preset": {"other"}, "endpoint": {"http://localhost:1234/v1"}, "model": {"m"}, "api_key": {"other_token_1111"}})
+	e.do("POST", "/settings/embeddings", url.Values{"provider": {"other"}, "endpoint": {"http://localhost:1234/v1"}, "model": {"m"}, "api_key": {"other_token_1111"}})
 
 	// Switching to OpenAI must not reuse the other provider's token.
-	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"openai"}, "model": {"text-embedding-3-small"}})
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"openai"}, "model": {"text-embedding-3-small"}})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422 asking for an OpenAI key", rec.Code)
 	}
 	mustContain(t, rec.Body.String(), "Pega una clave")
-	mustNotContain(t, e.do("GET", "/settings/embeddings/fields?preset=openai", nil).Body.String(), "1111")
+	mustNotContain(t, e.do("GET", "/settings/embeddings/fields?provider=openai", nil).Body.String(), "1111")
 
-	rec = e.do("POST", "/settings/embeddings", url.Values{"preset": {"openai"}, "model": {"text-embedding-3-small"}, "api_key": {"sk-openai-key-2222"}})
+	rec = e.do("POST", "/settings/embeddings", url.Values{"provider": {"openai"}, "model": {"text-embedding-3-small"}, "api_key": {"sk-openai-key-2222"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -245,7 +245,7 @@ func TestEachOptionKeepsItsOwnKey(t *testing.T) {
 		t.Errorf("api_key_ref = %q, want openai", got)
 	}
 	// Back to the other provider: its token is still there.
-	mustContain(t, e.do("GET", "/settings/embeddings/fields?preset=other", nil).Body.String(), "1111")
+	mustContain(t, e.do("GET", "/settings/embeddings/fields?provider=other", nil).Body.String(), "1111")
 }
 
 func TestConnectionTestNeverEchoesTheProviderBodyEvenWithASavedKey(t *testing.T) {
@@ -258,7 +258,7 @@ func TestConnectionTestNeverEchoesTheProviderBodyEvenWithASavedKey(t *testing.T)
 	if err := e.lib.SaveCredential("openai-compatible", saved); err != nil {
 		t.Fatal(err)
 	}
-	rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {echo.URL}, "model": {"m"}})
+	rec := e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"other"}, "endpoint": {echo.URL}, "model": {"m"}})
 	mustContain(t, rec.Body.String(), "ha respondido con un error")
 	mustNotContain(t, rec.Body.String(), saved)
 }
@@ -267,14 +267,14 @@ func TestNotFoundOnAnEditableEndpointAlsoPointsAtTheAddress(t *testing.T) {
 	api := openaiAPI(t)
 	api.setStatus(http.StatusNotFound)
 	e := newSettingsEnv(t)
-	rec := e.do("POST", "/settings/embeddings/test", url.Values{"preset": {"other"}, "endpoint": {api.URL + "/wrong"}, "model": {"m"}})
+	rec := e.do("POST", "/settings/embeddings/test", url.Values{"provider": {"other"}, "endpoint": {api.URL + "/wrong"}, "model": {"m"}})
 	mustContain(t, rec.Body.String(), "no conoce el modelo", "dirección")
 }
 
 func TestLeavingTheKeyBlankKeepsTheSavedOne(t *testing.T) {
 	e := newSettingsEnv(t)
 	form := func(model, key string) url.Values {
-		return url.Values{"preset": {"openai"}, "model": {model}, "api_key": {key}}
+		return url.Values{"provider": {"openai"}, "model": {model}, "api_key": {key}}
 	}
 	e.do("POST", "/settings/embeddings", form("text-embedding-3-small", "first-key-1234"))
 	rec := e.do("POST", "/settings/embeddings", form("text-embedding-3-large", ""))

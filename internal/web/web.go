@@ -38,7 +38,7 @@ type Library interface {
 	Status(ctx context.Context) (library.Status, error)
 	Config() library.Config
 	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
-	ValidateEmbeddings(c library.EmbeddingsConfig, key string) error
+	ValidateProvider(id string, c library.EmbeddingsConfig, key string) error
 	EmbeddingsKey(c library.EmbeddingsConfig, typed string) library.KeyState
 	TestEmbeddings(ctx context.Context, c library.EmbeddingsConfig, key string) error
 	EmbeddingModels(ctx context.Context, c library.EmbeddingsConfig, key string) ([]string, error)

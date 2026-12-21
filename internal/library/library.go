@@ -307,7 +307,7 @@ func newEmbedder(cfg Config, o options, credsPath string) (Embedder, error) {
 	if o.embedder != nil {
 		return o.embedder, nil
 	}
-	s, err := embeddingSettings(cfg.Embeddings, "", credsPath)
+	s, err := resolveEmbeddings("", cfg.Embeddings, "", credsPath)
 	if err != nil {
 		return nil, err
 	}

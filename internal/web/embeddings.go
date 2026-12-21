@@ -17,52 +17,40 @@ const (
 	probeTimeout = 30 * time.Second
 )
 
-// preset es una opción preparada del Proveedor: rellena el endpoint y define qué
-// campos se piden.
-type preset struct {
-	Value, Label string
-	Provider     string // adaptador: "none", "ollama" u "openai"
-	Endpoint     string // endpoint fijo o por defecto
-	Model        string // modelo sugerido
-	ShowEndpoint bool
-	ShowKey      bool
-	KeyRequired  bool
-	// Credential es el nombre de su clave en credentials.json (y en api_key_ref):
-	// cada opción guarda la suya, para no enviar a un Proveedor la clave de otro.
-	Credential  string
-	Suggestions []string // modelos conocidos, para los que no pueden listarse
+// providerLabels son las etiquetas de los Proveedores del catálogo: lo único
+// del formulario que no sale de él. Sin etiqueta se muestra el id.
+var providerLabels = map[string]string{
+	"none":   "Ninguno (solo búsqueda por texto)",
+	"openai": "OpenAI",
+	"ollama": "Ollama (en tu equipo)",
+	"other":  "Otro compatible con OpenAI",
 }
 
-var presets = []preset{
-	{Value: "none", Label: "Ninguno (solo búsqueda por texto)", Provider: "none"},
-	{Value: "openai", Label: "OpenAI", Provider: "openai", Model: "text-embedding-3-small", ShowKey: true, KeyRequired: true, Credential: "openai"},
-	{Value: "ollama", Label: "Ollama (en tu equipo)", Provider: "ollama", Endpoint: library.OllamaEndpoint, Model: "nomic-embed-text", ShowEndpoint: true},
-	{Value: "other", Label: "Otro compatible con OpenAI", Provider: "openai", ShowEndpoint: true, ShowKey: true, Credential: "openai-compatible"},
+func providerLabel(p library.Provider) string {
+	if l, ok := providerLabels[p.ID]; ok {
+		return l
+	}
+	return p.ID
 }
 
-func findPreset(value string) (preset, bool) {
-	for _, p := range presets {
-		if p.Value == value {
+func findProvider(id string) (library.Provider, bool) {
+	for _, p := range library.Providers() {
+		if p.ID == id {
 			return p, true
 		}
 	}
-	return preset{}, false
+	return library.Provider{}, false
 }
 
-// presetOf deduce la opción preparada de una configuración guardada.
-func presetOf(c library.EmbeddingsConfig) string {
-	return library.EmbeddingsFlavor(c)
-}
-
-type presetOption struct {
+type providerOption struct {
 	Value, Label string
 	Selected     bool
 }
 
 // embeddingsView son los datos del formulario del Proveedor.
 type embeddingsView struct {
-	Preset      preset
-	Options     []presetOption
+	Provider    library.Provider
+	Options     []providerOption
 	Endpoint    string
 	Model       string
 	KeyEnv      string
@@ -70,31 +58,38 @@ type embeddingsView struct {
 	HasKey      bool
 	CanList     bool
 	Suggestions []string
-	Errors      map[string]string
+	Errors      map[string]*fieldErr
 	Saved       bool
 }
 
+// fieldErr es el error de un campo: el texto en castellano y el código cerrado
+// de la validación.
+type fieldErr struct{ Field, Code, Message string }
+
 func (s *server) viewFromConfig(c library.EmbeddingsConfig) *embeddingsView {
-	p, _ := findPreset(presetOf(c))
+	p := library.ProviderOf(c)
+	if p.ID == "" {
+		p = library.Providers()[0]
+	}
 	v := s.newEmbeddingsView(p)
 	v.Endpoint, v.Model, v.KeyEnv = c.Endpoint, c.Model, c.APIKeyEnv
-	if p.Endpoint != "" && !p.ShowEndpoint {
-		v.Endpoint = p.Endpoint
+	if !p.AsksEndpoint {
+		v.Endpoint = p.DefaultEndpoint
 	}
 	return v
 }
 
-// newEmbeddingsView prepara el formulario de una opción con sus valores por defecto.
-func (s *server) newEmbeddingsView(p preset) *embeddingsView {
-	v := &embeddingsView{Preset: p, Endpoint: p.Endpoint, Model: p.Model, Suggestions: p.Suggestions}
-	for _, o := range presets {
-		v.Options = append(v.Options, presetOption{Value: o.Value, Label: o.Label, Selected: o.Value == p.Value})
+// newEmbeddingsView prepara el formulario de un Proveedor con sus valores por defecto.
+func (s *server) newEmbeddingsView(p library.Provider) *embeddingsView {
+	v := &embeddingsView{Provider: p, Endpoint: p.DefaultEndpoint, Model: p.DefaultModel, Suggestions: p.Suggestions}
+	for _, o := range library.Providers() {
+		v.Options = append(v.Options, providerOption{Value: o.ID, Label: providerLabel(o), Selected: o.ID == p.ID})
 	}
 	if p.Credential != "" {
 		k := s.lib.EmbeddingsKey(library.EmbeddingsConfig{APIKeyRef: p.Credential}, "")
 		v.HasKey, v.KeyHint = k.Saved, k.Hint
 	}
-	v.CanList = library.CanListModels(library.EmbeddingsConfig{Provider: p.Provider, Endpoint: p.Endpoint})
+	v.CanList = p.CanList
 	return v
 }
 
@@ -105,33 +100,33 @@ type embeddingsForm struct {
 	key  string // clave recién escrita (vacía: se conserva la guardada)
 }
 
-// readEmbeddings lee el formulario y construye la configuración. Si la opción
-// no existe, devuelve ok = false con el error en la vista.
+// readEmbeddings lee el formulario y construye la configuración. Si el
+// Proveedor no está en el catálogo, devuelve ok = false con el error en la vista.
 func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
-	p, found := findPreset(r.PostFormValue("preset"))
+	p, found := findProvider(r.PostFormValue("provider"))
 	if !found {
-		p = presets[0]
+		p = library.Providers()[0]
 	}
 	f.view = s.newEmbeddingsView(p)
-	f.view.Errors = map[string]string{}
+	f.view.Errors = map[string]*fieldErr{}
 	if !found {
-		f.view.Errors["preset"] = "La opción elegida no es válida."
+		f.view.Errors["provider"] = &fieldErr{"provider", "unknown", "La opción elegida no es válida."}
 		return f, false
 	}
 	f.view.Model = strings.TrimSpace(r.PostFormValue("model"))
 	f.view.KeyEnv = strings.TrimSpace(r.PostFormValue("api_key_env"))
-	if p.ShowEndpoint {
+	if p.AsksEndpoint {
 		f.view.Endpoint = strings.TrimSpace(r.PostFormValue("endpoint"))
 	}
 	f.key = strings.TrimSpace(r.PostFormValue("api_key"))
 
-	f.cfg = library.EmbeddingsConfig{Provider: p.Provider, BatchSize: s.lib.Config().Embeddings.BatchSize}
-	if p.Provider == "none" {
+	f.cfg = library.EmbeddingsConfig{Provider: p.Adapter, BatchSize: s.lib.Config().Embeddings.BatchSize}
+	if p.Adapter == "none" {
 		f.view.Model, f.view.Endpoint, f.view.KeyEnv = "", "", ""
 		return f, true
 	}
-	f.cfg.Endpoint, f.cfg.Model = f.view.Endpoint, f.view.Model
-	if p.ShowKey {
+	f.cfg.Endpoint, f.cfg.Model = p.ConfigEndpoint(f.view.Endpoint), f.view.Model
+	if p.AsksKey {
 		f.cfg.APIKeyEnv = f.view.KeyEnv
 		if f.key != "" || f.view.HasKey {
 			f.cfg.APIKeyRef = p.Credential
@@ -140,27 +135,35 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 	return f, true
 }
 
+// fieldMessagesEmbeddings son los textos de los errores de la validación, por
+// campo y código.
+func embeddingsMessage(ee *library.EmbeddingsError) string {
+	switch ee.Field + "/" + ee.Code {
+	case "endpoint/required":
+		return "Indica la dirección del servidor."
+	case "model/required":
+		return "Indica el modelo."
+	case "key/env-empty":
+		return "La variable de entorno " + ee.Env + " está vacía o no existe."
+	case "provider/unknown":
+		return "La opción elegida no es válida."
+	}
+	return "Pega una clave o indica una variable de entorno que la contenga."
+}
+
 // validate rellena los errores por campo y dice si el formulario es utilizable.
-// Las reglas de la configuración viven en la fachada (ValidateEmbeddings); aquí
-// solo quedan las de la opción elegida y los textos. withKey = false las omite
-// para la clave (probar la conexión ya falla con su propio error).
+// Las reglas viven en el catálogo de Proveedores (la fachada las expone con
+// ValidateProvider); aquí solo quedan los textos. withKey = false omite los
+// de la clave (probar la conexión ya falla con su propio error).
 func (s *server) validate(f *embeddingsForm, withKey bool) bool {
-	p, v := f.view.Preset, f.view
-	if p.Provider == "none" {
-		return true
-	}
-	if p.Value == "other" && v.Endpoint == "" {
-		v.Errors["endpoint"] = "Indica la dirección del servidor."
-	}
-	var ee *library.EmbeddingsError
-	if err := s.lib.ValidateEmbeddings(f.cfg, f.key); errors.As(err, &ee) {
-		switch {
-		case ee.Field == "model":
-			v.Errors["model"] = "Indica el modelo."
-		case ee.Field == "key" && withKey && ee.Code == "env-empty":
-			v.Errors["key"] = "La variable de entorno " + ee.Env + " está vacía o no existe."
-		case ee.Field == "key" && withKey:
-			v.Errors["key"] = "Pega una clave o indica una variable de entorno que la contenga."
+	v := f.view
+	err := s.lib.ValidateProvider(v.Provider.ID, f.cfg, f.key)
+	for _, ee := range library.EmbeddingsErrors(err) {
+		if ee.Field == "key" && !withKey {
+			continue
+		}
+		if _, dup := v.Errors[ee.Field]; !dup {
+			v.Errors[ee.Field] = &fieldErr{ee.Field, ee.Code, embeddingsMessage(ee)}
 		}
 	}
 	return len(v.Errors) == 0
@@ -182,11 +185,11 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	cfg := s.lib.Config()
 	cfg.Embeddings = f.cfg
 	_, err := s.lib.Apply(context.WithoutCancel(r.Context()), cfg, library.ApplyOptions{
-		ConfigPath: s.configFile.Path, CredentialName: f.view.Preset.Credential, CredentialValue: f.key,
+		ConfigPath: s.configFile.Path, CredentialName: f.view.Provider.Credential, CredentialValue: f.key,
 	})
 	if err != nil {
 		log.Printf("web: apply embeddings: %v", err)
-		f.view.Errors["preset"] = applyFailure(err)
+		f.view.Errors["provider"] = &fieldErr{"provider", "apply", applyFailure(err)}
 		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
@@ -208,9 +211,9 @@ func (s *server) renderSettingsWith(w http.ResponseWriter, r *http.Request, stat
 
 // embeddingsFields devuelve los campos de una opción al cambiarla en el desplegable.
 func (s *server) embeddingsFields(w http.ResponseWriter, r *http.Request) {
-	p, ok := findPreset(r.URL.Query().Get("preset"))
+	p, ok := findProvider(r.URL.Query().Get("provider"))
 	if !ok {
-		p = presets[0]
+		p = library.Providers()[0]
 	}
 	s.renderPartial(w, "embeddings-fields", s.newEmbeddingsView(p))
 }
@@ -260,7 +263,7 @@ func pluralModels(n int) string {
 
 // fieldOrder es el orden de los campos del formulario, para mostrar siempre el
 // mismo error cuando hay varios.
-var fieldOrder = []string{"preset", "endpoint", "model", "key"}
+var fieldOrder = []string{"provider", "endpoint", "model", "key"}
 
 // probeForm lee el formulario de una prueba y, si no sirve, responde con tmpl y
 // el primer error. Probar la conexión valida los campos (validate); listar
@@ -275,12 +278,12 @@ func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string, 
 		s.validate(&f, false)
 	}
 	for _, field := range fieldOrder {
-		if msg := f.view.Errors[field]; msg != "" {
-			s.renderPartial(w, tmpl, probeView{Kind: "warn", Message: msg})
+		if fe := f.view.Errors[field]; fe != nil {
+			s.renderPartial(w, tmpl, probeView{Kind: "warn", Message: fe.Message})
 			return f, false
 		}
 	}
-	if f.view.Preset.Provider == "none" {
+	if f.view.Provider.Adapter == "none" {
 		s.renderPartial(w, tmpl, probeView{Kind: "warn", Message: "Elige un Proveedor para probarlo."})
 		return f, false
 	}
@@ -297,7 +300,7 @@ func describeProbeError(err error, f embeddingsForm) string {
 		return "El Proveedor rechaza la clave. Comprueba que es correcta y que no ha caducado."
 	case errors.Is(err, library.ErrModelNotFound):
 		msg := "El Proveedor no conoce el modelo «" + f.cfg.Model + "»."
-		if f.view.Preset.ShowEndpoint {
+		if f.view.Provider.AsksEndpoint {
 			msg += " Si el nombre es correcto, revisa la dirección del servidor: puede que no sea la de su API."
 		}
 		return msg

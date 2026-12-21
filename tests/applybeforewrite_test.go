@@ -17,7 +17,7 @@ func TestSavingAnEnvKeyThatIsEmptyWritesNothing(t *testing.T) {
 	e := newSettingsEnv(t)
 
 	rec := e.do("POST", "/settings/embeddings", url.Values{
-		"preset": {"other"}, "endpoint": {oa.URL}, "model": {"local"}, "api_key_env": {"EMPTY_KEY_VAR"},
+		"provider": {"other"}, "endpoint": {oa.URL}, "model": {"local"}, "api_key_env": {"EMPTY_KEY_VAR"},
 	})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422: %s", rec.Code, rec.Body.String())
@@ -50,7 +50,7 @@ func TestAppliedButUnwritableConfigSaysSoInsteadOfAGeneric500(t *testing.T) {
 	if err := os.WriteFile(filepath.Dir(e.cfgPath), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rec := e.do("POST", "/settings/embeddings", url.Values{"preset": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic-embed-text"}})
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {"nomic-embed-text"}})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422: %s", rec.Code, rec.Body.String())
 	}

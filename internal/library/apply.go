@@ -2,54 +2,36 @@ package library
 
 import (
 	"context"
-	"fmt"
-	"os"
 
 	"github.com/dduyn/sparck/internal/config"
 	"github.com/dduyn/sparck/internal/configchange"
+	"github.com/dduyn/sparck/internal/embedding"
 )
 
 // EmbeddingsError es una configuración de embeddings inutilizable, asociada al
-// campo del formulario que la causa para que la interfaz lo muestre junto a él.
-type EmbeddingsError struct {
-	Field string // "model" o "key"
-	Code  string // "required", "env-empty" o "not-saved"
-	Env   string // nombre de la variable de entorno, si interviene
-	msg   string
+// campo del formulario que la causa (Field: "provider", "endpoint", "model" o
+// "key"; Code: "required", "unknown", "env-empty" o "not-saved") para que la
+// interfaz lo muestre junto a él.
+type EmbeddingsError = embedding.FieldError
+
+// EmbeddingsErrors devuelve los *EmbeddingsError que contiene err, en el orden
+// del formulario.
+func EmbeddingsErrors(err error) []*EmbeddingsError { return embedding.FieldErrors(err) }
+
+// ValidateEmbeddings comprueba, sin tocar nada, que c se puede abrir con el
+// Proveedor que se deduce de ella: las reglas de su entrada del catálogo y que
+// la clave se pueda resolver. Los fallos son *EmbeddingsError (ver
+// EmbeddingsErrors).
+func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
+	return l.ValidateProvider("", c, key)
 }
 
-func (e *EmbeddingsError) Error() string { return e.msg }
-
-// ValidateEmbeddings comprueba, sin tocar nada, que c se puede abrir: hay modelo
-// y, cuando el adaptador necesita clave, se puede resolver (api_key_env con
-// valor, key recién escrita o api_key_ref guardada). Los fallos son
-// *EmbeddingsError.
-func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
-	if c.Provider == "" || c.Provider == "none" {
-		return nil
-	}
-	fail := func(field, code, env, format string, args ...any) error {
-		return &EmbeddingsError{Field: field, Code: code, Env: env, msg: fmt.Sprintf(format, args...)}
-	}
-	if c.Model == "" {
-		return fail("model", "required", "", "embeddings: model is required")
-	}
-	if key != "" || (c.APIKeyEnv != "" && os.Getenv(c.APIKeyEnv) != "") {
-		return nil
-	}
-	if c.APIKeyRef != "" {
-		if !l.HasCredential(c.APIKeyRef) {
-			return fail("key", "not-saved", "", "embeddings: credential %q (api_key_ref) is not saved", c.APIKeyRef)
-		}
-		return nil
-	}
-	switch {
-	case c.APIKeyEnv != "":
-		return fail("key", "env-empty", c.APIKeyEnv, "embeddings: environment variable %s (api_key_env) is empty or unset", c.APIKeyEnv)
-	case c.Provider == "openai" && c.Endpoint == "":
-		return fail("key", "required", "", "embeddings: this provider needs a key (api_key_ref or api_key_env)")
-	}
-	return nil
+// ValidateProvider es ValidateEmbeddings para el Proveedor id del catálogo, que
+// el formulario conoce aunque c no lo distinga (un «Otro compatible» sin
+// endpoint se parece a OpenAI).
+func (l *Library) ValidateProvider(id string, c EmbeddingsConfig, key string) error {
+	_, err := resolveEmbeddings(id, c, key, l.credsPath)
+	return err
 }
 
 // ErrConfigNotSaved indica que Apply aplicó la configuración pero no pudo
