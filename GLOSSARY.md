@@ -93,10 +93,13 @@ Restringe una búsqueda por Fuente, Tipo o id de spec. Si se pasan varios, se co
 
 ## Embeddings
 
-**Proveedor** · Código: `Embedder`, `embedding.New`
-El servicio que convierte textos en vectores: `ollama`, `openai` (o cualquier API compatible) o `none` (desactivado). Se elige en `embeddings.provider`; los tests inyectan uno falso con `WithEmbedder`.
-Opciones preparadas de la interfaz (`preset`, solo en la web): Ninguno, GitHub Models, OpenAI, Ollama y Otro compatible con OpenAI; cada una es una configuración de los adaptadores `ollama` u `openai`.
-_Evitar_: modelo (el modelo es una propiedad del Proveedor).
+**Proveedor** · Código: `embedding.Provider` (entrada del catálogo), `Embedder`
+El servicio de embeddings que se elige: Ninguno, OpenAI, Ollama u Otro compatible con OpenAI. El catálogo de Proveedores fija para cada uno su Adaptador, su endpoint por defecto, si exige clave o endpoint, si sabe listar modelos y la ayuda que se muestra cuando falla. Los tests inyectan uno falso con `WithEmbedder`.
+_Evitar_: opción preparada, preset; modelo (el modelo es una propiedad del Proveedor).
+
+**Adaptador** · Código: `embeddings.provider` (YAML), `embedding.New`
+El protocolo con el que Sparck habla con un Proveedor: `ollama`, `openai` (también los servidores compatibles) o `none` (desactivado). Es lo que guarda la clave `embeddings.provider` del YAML, que conserva ese nombre por compatibilidad; el Proveedor se deduce del Adaptador y del endpoint.
+_Evitar_: Proveedor (para el protocolo), driver.
 
 **Credencial** · Código: `api_key_ref`, `SaveCredential`, `credentials.json`
 Una clave de API guardada fuera del YAML, con nombre, en la carpeta de usuario. El YAML solo la referencia por su nombre; la interfaz solo muestra sus últimos caracteres.
