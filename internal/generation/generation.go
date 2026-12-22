@@ -77,11 +77,24 @@ func Generate(ctx context.Context, s provider.Settings, messages []Message, sile
 	text, err := collect(resp.Body, func(line []byte) (string, bool, error) {
 		watchdog.Reset(silence)
 		return read(line)
-	}, progress)
+	}, pausing(watchdog, silence, progress))
 	if err != nil {
 		return fail(err)
 	}
 	return text, nil
+}
+
+// pausing detiene watchdog mientras corre progress: un lector lento no es el
+// Proveedor callado.
+func pausing(watchdog *time.Timer, silence time.Duration, progress func(string)) func(string) {
+	if progress == nil {
+		return nil
+	}
+	return func(text string) {
+		watchdog.Stop()
+		defer watchdog.Reset(silence)
+		progress(text)
+	}
 }
 
 // collect junta los tramos de una respuesta en streaming, línea a línea, hasta

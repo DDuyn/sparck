@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -92,12 +93,16 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 		progress(a)
 		shown := a
 		write = func(text string) {
-			html, err := partialHTML(text, hrefs)
+			if shown.HTML == "" && !canStartShowing(text, hrefs) {
+				return
+			}
+			// Una vez enseñada, lo que la rechace también la retira.
+			html, err := answerHTML(text, hrefs)
 			if err != nil {
 				log.Print(err)
 				return
 			}
-			if html != "" && html != shown.HTML {
+			if html != shown.HTML {
 				shown.HTML = html
 				progress(shown)
 			}
@@ -131,15 +136,50 @@ func answerHTML(reply string, hrefs []string) (string, error) {
 	return html, nil
 }
 
-// partialHTML es answerHTML para una Respuesta a medio escribir. Un código en
-// línea sin cerrar todavía no cuenta: sus referencias no serán Citas.
-func partialHTML(text string, hrefs []string) (string, error) {
-	if strings.Count(text, "`")%2 == 1 {
-		if html, err := answerHTML(text+"`", hrefs); err != nil || html == "" {
-			return "", err
+// reference es una referencia a Fragmentos tal como la escribe el modelo.
+var reference = regexp.MustCompile(`\[\d+(?:\s*,\s*\d+)*\]`)
+
+// canStartShowing dice si una Respuesta a medio escribir ya se puede enseñar:
+// su primera frase está completa (no puede convertirse en «no lo encuentro») y
+// tiene una Cita que lo que falte por escribir no puede deshacer.
+func canStartShowing(text string, hrefs []string) bool {
+	if !strings.ContainsAny(fromFirstLetter(text), ".!?\n") {
+		return false
+	}
+	for _, m := range reference.FindAllStringIndex(text, -1) {
+		if !closed(text[:m[0]]) {
+			continue
+		}
+		if html, err := answerHTML(text[:m[1]], hrefs); err == nil && html != "" {
+			return true
 		}
 	}
-	return answerHTML(text, hrefs)
+	return false
+}
+
+var backticks = regexp.MustCompile("`+")
+
+// htmlOpening es el arranque de una etiqueta o un comentario HTML sin cerrar.
+var htmlOpening = regexp.MustCompile(`<[A-Za-z!/?][^>]*$`)
+
+// closed dice si text no deja nada abierto que pueda tragarse lo que venga
+// después: código en línea o en bloque, HTML, un enlace o una imagen.
+func closed(text string) bool {
+	open := 0 // longitud de la marca de código abierta
+	for _, run := range backticks.FindAllString(text, -1) {
+		switch open {
+		case 0:
+			open = len(run)
+		case len(run):
+			open = 0
+		}
+	}
+	link := strings.LastIndex(text, "](")
+	return open == 0 &&
+		!htmlOpening.MatchString(text) &&
+		strings.LastIndex(text, "<!--") <= strings.LastIndex(text, "-->") &&
+		strings.Count(text, "[") <= strings.Count(text, "]") &&
+		(link < 0 || strings.Contains(text[link:], ")"))
 }
 
 // Href es la dirección de la sección exacta de un Fragmento.
@@ -154,11 +194,16 @@ func saysNotFound(reply string) bool {
 	if strings.Contains(reply, strings.ToUpper(notFoundMark)) {
 		return true
 	}
-	first := strings.TrimLeftFunc(reply, func(r rune) bool { return !unicode.IsLetter(r) })
+	first := fromFirstLetter(reply)
 	if end := strings.IndexAny(first, ".!?\n"); end >= 0 {
 		first = first[:end]
 	}
 	return strings.Contains(strings.ToLower(first), notFoundMark)
+}
+
+// fromFirstLetter es text sin lo que precede a su primera letra.
+func fromFirstLetter(text string) string {
+	return strings.TrimLeftFunc(text, func(r rune) bool { return !unicode.IsLetter(r) })
 }
 
 // messages arma la conversación: la instrucción y, aparte, los Fragmentos

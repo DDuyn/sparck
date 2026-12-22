@@ -270,3 +270,59 @@ func TestAskPageCarriesWhatTheScriptNeeds(t *testing.T) {
 		`class="ask-stop" hidden`, `class="ask-status" role="status"`, `class="ask-output"`)
 	mustContain(t, e.do("GET", "/static/ask.js", nil), "application/x-ndjson")
 }
+
+// Each reply looks cited half way, and turns out not to be once it is complete.
+func TestAReferenceThatMayStillStopBeingACitationSendsNothing(t *testing.T) {
+	cases := map[string][]string{
+		"double backticks":      {"Gana ``a [1]. ", "`` hoy."},
+		"an HTML comment":       {"Gana <!-- [1]. ", " --> hoy."},
+		"an HTML attribute":     {"Gana <a title=\"[1]. ", "\">x</a> hoy."},
+		"an image":              {"Gana ![[1]. ", "](http://x/a.png) hoy."},
+		"a link destination":    {"Gana [x](http://a/[1].", ") hoy."},
+		"the mark still coming": {"Gana según [1], no lo", " encuentro."},
+	}
+	for name, parts := range cases {
+		t.Run(name, func(t *testing.T) {
+			e, api := gatedEnv(t, "ollama")
+			s := e.stream(question)
+			go func() {
+				for _, p := range parts {
+					api.parts <- p
+				}
+				close(api.parts)
+			}()
+
+			last, seen := s.rest()
+
+			mustContain(t, last.Result, "No lo encuentro")
+			mustNotContain(t, seen, "Gana")
+		})
+	}
+}
+
+func TestTextRejectedByALaterMarkIsNotKept(t *testing.T) {
+	e, api := gatedEnv(t, "ollama")
+	s := e.stream(question)
+	s.next()
+	api.write(t, "Gana el Barça [1]. ")
+	mustContain(t, s.next().Result, "Gana")
+	api.write(t, "NO LO ENCUENTRO")
+	mustNotContain(t, s.next().Result, "Gana")
+	api.write(t, breakReply)
+
+	last, _ := s.rest()
+
+	mustContain(t, last.Result, `role="alert"`)
+	mustNotContain(t, last.Result, "Gana")
+}
+
+func TestAReaderThatFallsBehindIsNotTheProviderGoingSilent(t *testing.T) {
+	api := slowChat(t, 20*time.Millisecond, "Descarga el binario [1]. ", "Y ya.")
+	e := newAskEnv(t, library.LibrarianConfig{Provider: "ollama", Endpoint: api.URL, Model: "m"}, library.WithAnswerSilence(100*time.Millisecond))
+
+	a, err := e.lib.Ask(t.Context(), question, func(library.Answer) { time.Sleep(300 * time.Millisecond) })
+
+	if err != nil || a.Cause != "" || a.HTML == "" {
+		t.Errorf("Cause %q, HTML %q, err %v; want the whole Answer", a.Cause, a.HTML, err)
+	}
+}
