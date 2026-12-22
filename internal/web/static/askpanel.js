@@ -38,6 +38,7 @@
     panel().hidden = false;
     button().hidden = true;
     button().setAttribute("aria-expanded", "true");
+    document.dispatchEvent(new CustomEvent("sparck:panel-open"));
     // Con un Hilo o una pregunta a medias se deja como estaba; si no, se pide
     // otra vez, por si ha cambiado el Proveedor.
     var field = find("[name=question]");

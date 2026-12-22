@@ -7,6 +7,32 @@
   var STREAM = "application/x-ndjson";
   var current = null; // la pregunta en curso
 
+  // El Personaje cuenta cómo va la pregunta: traduce el desenlace que marca el
+  // servidor a un estado de app.css (vacío: reposo).
+  var OUTCOME_STATES = { found: "found", none: "none", failed: "none", interrupted: "" };
+  var resting = null; // la vuelta a reposo pendiente
+  var held = false; // hay un desenlace que espera a que se abra el panel
+
+  function show(state) {
+    clearTimeout(resting);
+    held = false;
+    if (state) document.documentElement.dataset.librarian = state;
+    else delete document.documentElement.dataset.librarian;
+  }
+
+  // settle deja un desenlace un rato o, con el panel cerrado, hasta abrirlo.
+  function settle(ask, state) {
+    show(state);
+    if (!state) return;
+    var panel = ask.form.closest("#ask-panel");
+    if (panel && panel.hidden) held = true;
+    else resting = setTimeout(show, 4000);
+  }
+
+  document.addEventListener("sparck:panel-open", function () {
+    if (held) show("");
+  });
+
   // turnSection abre el sitio de una pregunta al final del Hilo. Hasta que el
   // servidor contesta, ya la muestra y la lleva como interrumpida.
   function turnSection(form, output, question) {
@@ -42,9 +68,10 @@
 
   // finish deja el formulario listo para otra pregunta. note, si lo hay, queda
   // bajo lo escrito.
-  function finish(ask, message, note) {
+  function finish(ask, state, message, note) {
     if (current !== ask) return;
     current = null;
+    settle(ask, state);
     ask.form.classList.remove("asking");
     ask.button.disabled = false;
     if (document.activeElement === ask.stop) ask.button.focus();
@@ -67,7 +94,7 @@
     var ask = current;
     if (!ask) return;
     ask.abort.abort();
-    finish(ask, "Respuesta interrumpida.", "Respuesta interrumpida.");
+    finish(ask, "", "Respuesta interrumpida.", "Respuesta interrumpida.");
   }
 
   // La instantánea del historial de htmx es HTML: lo escrito y elegido en el
@@ -101,7 +128,9 @@
           ask.painted = true;
           if (update.done) {
             var failed = ask.section.querySelector("[role=alert]");
-            return finish(ask, failed ? "La respuesta ha fallado." : "Respuesta terminada.");
+            var mark = ask.section.querySelector("[data-outcome]");
+            var state = mark ? OUTCOME_STATES[mark.dataset.outcome] : "";
+            return finish(ask, state, failed ? "La respuesta ha fallado." : "Respuesta terminada.");
           }
         }
         return next();
@@ -137,6 +166,7 @@
     form.classList.add("asking");
     ask.button.disabled = true;
     ask.stop.hidden = false;
+    show("searching");
     ask.status.textContent = "Buscando en tus Documentos y esperando al modelo…";
 
     fetch(form.action, { method: "POST", headers: { Accept: STREAM }, body: body, signal: ask.abort.signal })
@@ -158,7 +188,7 @@
         ask.abort.abort();
         // Si no llegó nada del servidor, la pregunta no entra en el Hilo.
         if (!ask.painted) ask.section.querySelector("[name=turn]").remove();
-        finish(ask, "La respuesta ha fallado.", "No se pudo completar la respuesta. Comprueba que Sparck sigue en marcha y vuelve a preguntar.");
+        finish(ask, "none", "La respuesta ha fallado.", "No se pudo completar la respuesta. Comprueba que Sparck sigue en marcha y vuelve a preguntar.");
       });
   });
 
