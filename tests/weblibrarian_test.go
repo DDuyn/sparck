@@ -261,3 +261,20 @@ func TestCheckingAnAddressOutsideThisComputerUpdatesTheWarning(t *testing.T) {
 	mustContain(t, local, `<div id="privacy-warning" hx-swap-oob="outerHTML">`)
 	mustNotContain(t, local, sentAway)
 }
+
+func TestTheAddressFieldWarnsBeforeSavingARemoteOne(t *testing.T) {
+	e := newSettingsEnv(t)
+	const hint = "Si pones la de otra máquina, los trozos de tus Documentos viajarán hasta ella."
+	mustContain(t, librarianDetail(e, "ollama"), hint)
+	mustNotContain(t, detail(e, "ollama"), hint)
+}
+
+func TestCheckingTheLibrarianPreselectsNoModelItCannotVouchFor(t *testing.T) {
+	e := newSettingsEnv(t)
+	api := ollamaWithModels(t, "bge-m3", "llama3:8b")
+	body := librarianCheck(e, librarianForm("ollama", api.URL, ""))
+	mustContain(t, body, `value="__other" checked`)
+	mustNotContain(t, body, `value="bge-m3" checked`, `value="llama3:8b" checked`)
+	// The model already chosen keeps its mark.
+	mustContain(t, librarianCheck(e, librarianForm("ollama", api.URL, "llama3:8b")), `value="llama3:8b" checked`)
+}

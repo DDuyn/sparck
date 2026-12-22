@@ -23,7 +23,7 @@
 {{template "card-close"}}</li>
 {{if .HasConnection}}<li class="step">{{template "card-open" (card "Conexión" true)}}
 {{if .Provider.AsksEndpoint}}<details class="adv"{{if .EndpointOpen}} open{{end}}><summary>{{if .Provider.DefaultEndpoint}}Dirección del servidor: <code>{{.Provider.DefaultEndpoint}}</code>{{else}}Dirección del servidor{{end}}</summary>
-{{if .Provider.DefaultEndpoint}}<p class="muted">Es una dirección de <em>tu propio equipo</em>, no de internet: normalmente no hay que tocarla. Cámbiala solo si {{.Info.Name}} está en otra máquina.</p>{{end}}
+{{if .Provider.DefaultEndpoint}}<p class="muted">Es una dirección de <em>tu propio equipo</em>, no de internet: normalmente no hay que tocarla. Cámbiala solo si {{.Info.Name}} está en otra máquina.{{if .Librarian}} Si pones la de otra máquina, los trozos de tus Documentos viajarán hasta ella.{{end}}</p>{{end}}
 <label>Dirección <input name="endpoint" value="{{.Endpoint}}" placeholder="http://localhost:1234/v1" autocomplete="off" spellcheck="false"></label>
 {{with .Info.Examples}}<p class="muted">Ejemplos: {{range $i, $e := .}}{{if $i}} · {{end}}{{$e.Label}} <code>{{$e.URL}}</code>{{end}}</p>{{end}}
 {{with .Errors.endpoint}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}

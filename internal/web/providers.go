@@ -358,7 +358,7 @@ func (v *providerView) partition(embed bool) []string {
 
 // Chosen es el modelo de la lista que va marcado; vacío si va «Otro…». Gana el
 // modelo ya elegido si está en la lista; si no, y sin tocar el recomendado, el
-// recomendado o el primero de embeddings.
+// recomendado o, en los embeddings, el primero de los principales.
 func (v *providerView) Chosen() string {
 	for _, m := range v.Models {
 		if m == v.Model {
@@ -366,6 +366,15 @@ func (v *providerView) Chosen() string {
 		}
 	}
 	if v.Model != "" && v.Model != v.Provider.DefaultModel {
+		return ""
+	}
+	// El Bibliotecario no adivina: el primero de la lista puede no saber redactar.
+	if v.Librarian() {
+		for _, m := range v.Models {
+			if m == v.Provider.DefaultModel {
+				return m
+			}
+		}
 		return ""
 	}
 	primary := v.PrimaryModels()
