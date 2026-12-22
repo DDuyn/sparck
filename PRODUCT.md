@@ -111,8 +111,17 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 
 Ideas aparcadas: no forman parte de ningún sistema en curso.
 
-- **Bibliotecario**: hacerle preguntas a la biblioteca y que responda con un resumen y cite los Documentos (la generación que le falta a la recuperación para ser un RAG; ver `docs/ARCHITECTURE.md` §5). Requiere su propio ADR: qué modelo, dónde se ejecuta, qué datos salen de la máquina.
-- **Proveedor Copilot**: embeddings con una suscripción de GitHub Copilot. No hay API pública: solo un endpoint no documentado (`api.githubcopilot.com/embeddings`) con intercambio de token. Primero investigar (`/ariadna:research`); entra como una entrada del catálogo y un Adaptador.
+- **Bibliotecario** (chat): hacerle preguntas a la biblioteca y que responda citando los Documentos (la generación que le falta a la recuperación para ser un RAG; ver `docs/ARCHITECTURE.md` §5). Requiere su propio ADR. Decidido en el grilling del 22 de diciembre de 2026:
+  - **Configuración**: separada de la de embeddings. Se pueden conectar varios Proveedores de chat a la vez y el modelo se elige en el propio chat; los embeddings siguen con un solo Proveedor.
+  - **Orden**, una feature cada uno: (1) el chat con Ollama y compatibles con OpenAI, con varias conexiones desde el principio; (2) GitHub Copilot; (3) la API de Claude, con Adaptador propio y clave de API (Anthropic no permite usar la suscripción Pro/Max desde otras aplicaciones).
+  - **Respuestas**: solo con lo que dicen los Documentos, con citas que enlazan a la sección, y «no lo encuentro» si no está. Sin herramientas ni acceso a archivos, con cualquier Proveedor.
+  - **Pantalla**: `/chat`, con la respuesta en streaming, botón de parar y filtro por Fuente. Se puede repreguntar; el hilo se pierde al cerrar la página.
+  - **Sin embeddings** recupera solo por texto y lo avisa. **Si el Proveedor falla**, muestra la causa y la ayuda, y nunca cambia solo a otro.
+  - **Privacidad**: aviso al conectar un servicio externo y modelo que responde siempre visible, sin confirmar en cada pregunta.
+- **Copilot para el chat**: con el Copilot SDK oficial para Go y la suscripción de la persona. Su runtime no va en el binario: lo instala quien lo use y Sparck lo arranca como proceso aparte, con las herramientas del agente desactivadas.
+- **Copilot para embeddings**: no se ha encontrado API pública; solo un endpoint no documentado (`api.githubcopilot.com/embeddings`) con intercambio de token. Aparcado hasta que la haya.
+- **Suscripción de ChatGPT para el chat**: «Sign in with ChatGPT» está en vista previa limitada a aplicaciones asociadas. Aparcado hasta que se abra a cualquier aplicación.
+- **Historial del chat**: guardar los hilos y volver a ellos.
 
 ## Objetivos de rendimiento
 
