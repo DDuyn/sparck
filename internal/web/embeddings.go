@@ -170,8 +170,8 @@ func onThisComputer(endpoint string) bool {
 	return host == "localhost" || ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
 }
 
-// embeddingsForm es lo que el usuario envió.
-type embeddingsForm struct {
+// providerForm es lo que el usuario envió.
+type providerForm struct {
 	view *providerView
 	cfg  library.EmbeddingsConfig
 	key  string // clave recién escrita (vacía: se conserva la guardada)
@@ -179,13 +179,13 @@ type embeddingsForm struct {
 
 // readEmbeddings lee el formulario y construye la configuración. Si el
 // Proveedor no está en el catálogo, devuelve ok = false con el error en la vista.
-func (s *server) readEmbeddings(r *http.Request) (embeddingsForm, bool) {
+func (s *server) readEmbeddings(r *http.Request) (providerForm, bool) {
 	return s.readProvider(r, library.ForEmbeddings)
 }
 
 // readProvider lee el formulario de Proveedor de purpose. f.cfg tiene la forma
 // común de las dos secciones (ver librarianConfig).
-func (s *server) readProvider(r *http.Request, purpose library.Purpose) (f embeddingsForm, ok bool) {
+func (s *server) readProvider(r *http.Request, purpose library.Purpose) (f providerForm, ok bool) {
 	p, found := library.Lookup(r.PostFormValue("provider"))
 	if !found {
 		p = library.Providers()[0]
@@ -221,9 +221,9 @@ func (s *server) readProvider(r *http.Request, purpose library.Purpose) (f embed
 	return f, true
 }
 
-// embeddingsMessage devuelve el texto en castellano de un error de la
+// providerMessage devuelve el texto en castellano de un error de la
 // validación, según su campo y su código.
-func embeddingsMessage(ee *library.EmbeddingsError) string {
+func providerMessage(ee *library.EmbeddingsError) string {
 	switch ee.Field + "/" + ee.Code {
 	case "endpoint/required":
 		return "Indica la dirección del servidor."
@@ -241,7 +241,7 @@ func embeddingsMessage(ee *library.EmbeddingsError) string {
 // Las reglas viven en el catálogo de Proveedores (la fachada las expone con
 // ValidateProvider); aquí solo quedan los textos. withKey = false omite los
 // de la clave (probar la conexión ya falla con su propio error).
-func (s *server) validate(f *embeddingsForm, withKey bool) bool {
+func (s *server) validate(f *providerForm, withKey bool) bool {
 	v := f.view
 	err := s.lib.ValidateProvider(v.Provider.ID, f.cfg, f.key)
 	return setFieldErrors(v, err, withKey)
@@ -255,7 +255,7 @@ func setFieldErrors(v *providerView, err error, withKey bool) bool {
 			continue
 		}
 		if _, dup := v.Errors[ee.Field]; !dup {
-			v.Errors[ee.Field] = &fieldErr{ee.Field, ee.Code, embeddingsMessage(ee)}
+			v.Errors[ee.Field] = &fieldErr{ee.Field, ee.Code, providerMessage(ee)}
 		}
 	}
 	return len(v.Errors) == 0
@@ -405,10 +405,10 @@ var fieldOrder = []string{"provider", "endpoint", "model", "key"}
 // probeForm lee el formulario de una prueba y, si no sirve, responde con tmpl y
 // el primer error. Probar la conexión valida los campos (validate); listar
 // modelos no los necesita.
-func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string, validate bool) (embeddingsForm, bool) {
+func (s *server) probeForm(w http.ResponseWriter, r *http.Request, tmpl string, validate bool) (providerForm, bool) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "formulario no válido", http.StatusBadRequest)
-		return embeddingsForm{}, false
+		return providerForm{}, false
 	}
 	f, ok := s.readEmbeddings(r)
 	if ok && validate {
@@ -449,7 +449,7 @@ func failureText(cause library.Cause, p library.Provider, model string) string {
 }
 
 // describeProbeError explica en castellano por qué falló una prueba.
-func describeProbeError(err error, f embeddingsForm) string {
+func describeProbeError(err error, f providerForm) string {
 	if errors.Is(err, library.ErrNoModelList) {
 		return "Este Proveedor no ofrece la lista de modelos; escribe el nombre a mano."
 	}

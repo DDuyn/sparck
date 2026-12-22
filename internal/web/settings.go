@@ -52,14 +52,14 @@ type sourceRow struct {
 
 // settingsView son los datos de /settings y /welcome.
 type settingsView struct {
-	File        string
-	HasComments bool
-	Saved       bool
-	Error       string // fallo al aplicar o guardar que no es de un campo
-	Rows        []sourceRow
-	Provider    *cardView // el Proveedor vigente; solo en /settings
-	Librarian   *cardView // el del Bibliotecario; solo en /settings
-	Model       string    // el modelo del Bibliotecario
+	File           string
+	HasComments    bool
+	Saved          bool
+	Error          string // fallo al aplicar o guardar que no es de un campo
+	Rows           []sourceRow
+	Provider       *cardView // el Proveedor vigente; solo en /settings
+	Librarian      *cardView // el del Bibliotecario; solo en /settings
+	LibrarianModel string    // el modelo del Bibliotecario
 }
 
 // previewView es el parcial que acompaña a cada ruta mientras se escribe.
@@ -307,7 +307,7 @@ func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	if page == "settings" {
 		view.Provider = s.currentCard(r, library.ForEmbeddings)
 		view.Librarian = s.currentCard(r, library.ForLibrarian)
-		view.Model = s.lib.Librarian().Model
+		view.LibrarianModel = s.lib.Librarian().Model
 	}
 	if s.configFile.Path != "" {
 		has, err := library.ConfigHasComments(s.configFile.Path)
