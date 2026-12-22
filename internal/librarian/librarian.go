@@ -94,11 +94,18 @@ func Href(p model.Passage) string {
 	return model.DocRoute(p.Source, p.Path) + (&url.URL{Fragment: p.Anchor}).String()
 }
 
-// saysNotFound dice si el modelo empieza por declarar que no lo encuentra, con
-// las marcas de formato que sean.
+// saysNotFound dice si el modelo declara que no lo encuentra: con la marca que
+// se le pide (en mayúsculas) en cualquier parte, o con esas palabras en su
+// primera frase.
 func saysNotFound(reply string) bool {
-	start := strings.TrimLeftFunc(reply, func(r rune) bool { return !unicode.IsLetter(r) })
-	return strings.HasPrefix(strings.ToLower(start), notFoundMark)
+	if strings.Contains(reply, strings.ToUpper(notFoundMark)) {
+		return true
+	}
+	first := strings.TrimLeftFunc(reply, func(r rune) bool { return !unicode.IsLetter(r) })
+	if end := strings.IndexAny(first, ".!?\n"); end >= 0 {
+		first = first[:end]
+	}
+	return strings.Contains(strings.ToLower(first), notFoundMark)
 }
 
 // messages arma la conversación: la instrucción y, aparte, los Fragmentos

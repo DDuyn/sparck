@@ -272,6 +272,8 @@ func TestAskShowsNotFoundInsteadOfTheModelText(t *testing.T) {
 		"the model says it is not": "NO LO ENCUENTRO. El Barça ganó tres a uno [1].",
 		"same, with markdown":      "**No lo encuentro** en los fragmentos [1]; el Barça ganó tres a uno.",
 		"empty answer":             "",
+		"apologising first":        "Lo siento, no lo encuentro [1]. El Barça ganó tres a uno.",
+		"the mark at the end":      "El Barça ganó tres a uno [1].\n\nNO LO ENCUENTRO",
 	}
 	for name, reply := range cases {
 		t.Run(name, func(t *testing.T) {
