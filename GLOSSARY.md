@@ -134,7 +134,7 @@ _Evitar_: resultado (es lo que devuelve la búsqueda).
 La referencia de una Respuesta a uno de los Fragmentos que se enviaron al modelo; enlaza a su Ancla. Una referencia a un Fragmento que no se envió no es una Cita y se descarta. Mientras la Respuesta se escribe, la primera Cita es lo que permite empezar a mostrarla.
 
 **Hilo** · Código: `Conversation`
-Las preguntas y Respuestas seguidas de una página abierta, que permiten repreguntar. No se guarda.
+Las preguntas y Respuestas seguidas de una página abierta, que permiten repreguntar: desde la segunda pregunta, el modelo la reescribe con el Hilo para que se entienda sola, y con eso se busca y se responde. Viaja desde el navegador en cada pregunta y el servidor no lo guarda. Se vacía con «Nueva conversación» o al recargar la página.
 
 ## Lectura
 
