@@ -16,6 +16,7 @@
   function show(state) {
     clearTimeout(resting);
     held = false;
+    delete document.documentElement.dataset.librarianHeld;
     if (state) document.documentElement.dataset.librarian = state;
     else delete document.documentElement.dataset.librarian;
   }
@@ -25,8 +26,10 @@
     show(state);
     if (!state) return;
     var panel = ask.form.closest("#ask-panel");
-    if (panel && panel.hidden) held = true;
-    else resting = setTimeout(show, 4000);
+    if (panel && panel.hidden) {
+      held = true;
+      document.documentElement.dataset.librarianHeld = "";
+    } else resting = setTimeout(show, 4000);
   }
 
   document.addEventListener("sparck:panel-open", function () {

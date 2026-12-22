@@ -630,16 +630,16 @@ html.js .character-save { display: none; }
 #ask-panel-character { display: contents; }
 @keyframes character-blink { 0%, 95%, 100% { opacity: 0; } 96%, 98% { opacity: 1; } }
 /* Los estados. ask.js pone data-librarian en la raíz (sin él, reposo), que htmx no cambia: vale para el botón, el panel
-y /ask, también si se cambia de Personaje. Con «reducir movimiento» quedan las caras, sin animación. */
-html[data-librarian="searching"] :is(.librarian-button, .ask-panel-head, .page-head) .character { animation: character-hover .9s ease-in-out infinite; }
-html[data-librarian="searching"] :is(.librarian-button, .ask-panel-head, .page-head) .pupils { transform: translate(1.6px, -1.2px); animation: character-scan 1.4s ease-in-out infinite; }
-html[data-librarian="searching"] :is(.librarian-button, .ask-panel-head, .page-head) .page-leaf { opacity: 1; transform-box: fill-box; transform-origin: left center; animation: character-page .9s ease-in-out infinite; }
-html[data-librarian="found"] :is(.librarian-button, .ask-panel-head, .page-head) .character { animation: character-hop .6s ease-out; }
-html[data-librarian="found"] :is(.librarian-button, .ask-panel-head, .page-head) .eyes-open { display: none; }
-html[data-librarian="found"] :is(.librarian-button, .ask-panel-head, .page-head) .happy { display: inline; }
-html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, .page-head) .character { transform: translateY(2px) rotate(-7deg); }
-html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, .page-head) .sleepy { display: inline; }
-html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, .page-head) .pupils { transform: translateY(1.5px); }
+y /ask, también si se cambia de Personaje. data-librarian-held: el desenlace espera a que se abra el panel y no es de /ask. Con «reducir movimiento» quedan las caras, sin animación. */
+html[data-librarian="searching"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .character { animation: character-hover .9s ease-in-out infinite; }
+html[data-librarian="searching"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .pupils { transform: translate(1.6px, -1.2px); animation: character-scan 1.4s ease-in-out infinite; }
+html[data-librarian="searching"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .page-leaf { opacity: 1; transform-box: fill-box; transform-origin: left center; animation: character-page .9s ease-in-out infinite; }
+html[data-librarian="found"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .character { animation: character-hop .6s ease-out; }
+html[data-librarian="found"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .eyes-open { display: none; }
+html[data-librarian="found"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .happy { display: inline; }
+html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .character { transform: translateY(2px) rotate(-7deg); }
+html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .sleepy { display: inline; }
+html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, :where(html:not([data-librarian-held])) .page-head) .pupils { transform: translateY(1.5px); }
 /* El saludo al elegirlo. */
 html .librarian-button[data-greeting] .character { animation: character-hop .6s ease-out 2; }
 html .librarian-button[data-greeting] .character .eyes-open { display: none; }
