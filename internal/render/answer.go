@@ -20,6 +20,10 @@ import (
 // también el destino que algunos modelos le añaden, «(…)», que no es suyo.
 var citationRef = regexp.MustCompile(`^\[(\d+(?:\s*,\s*\d+)*)\](?:\([^)]*\))?`)
 
+// plainLanguage es un nombre de lenguaje que se pinta tal como está escrito: sin
+// entidades ni escapes que goldmark decodifique después.
+var plainLanguage = regexp.MustCompile(`^[A-Za-z0-9_+.#-]*(\s|$)`)
+
 var kindCitation = ast.NewNodeKind("Citation")
 
 type citation struct {
@@ -131,7 +135,11 @@ func sanitize(doc ast.Node, src []byte) {
 	}
 	// Un bloque mermaid se dibujaría en el navegador, con sus enlaces.
 	for _, c := range code {
-		if c.Info != nil && bytes.HasPrefix(bytes.ToLower(c.Info.Segment.Value(src)), []byte("mermaid")) {
+		if c.Info == nil {
+			continue
+		}
+		info := c.Info.Segment.Value(src)
+		if !plainLanguage.Match(info) || bytes.HasPrefix(bytes.ToLower(info), []byte("mermaid")) {
 			c.Info = nil
 		}
 	}

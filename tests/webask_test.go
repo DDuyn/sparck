@@ -296,6 +296,15 @@ func TestAnswerHasNoRawHTMLImagesOrExternalLinks(t *testing.T) {
 	mustNotContain(t, body, "<script>alert", "evil.test", "<img", "language-mermaid")
 }
 
+func TestAnswerHasNoMermaidDiagramHoweverItsLanguageIsWritten(t *testing.T) {
+	for _, info := range []string{"mermaid", "Mermaid", "mer&#109;aid", `mer\maid x`} {
+		api := newChatAPI(t, "Así [1].\n\n```"+info+"\ngraph TD; A-->B\n```\n")
+		body := newAskEnv(t, ollamaLibrarian(api)).ask(question, "docs")
+		mustContain(t, body, "graph TD")
+		mustNotContain(t, strings.ToLower(body), "language-mer")
+	}
+}
+
 func TestAskWarnsWhenThereAreNoEmbeddings(t *testing.T) {
 	const warning = "puede encontrar menos"
 	api := newChatAPI(t, "Así [1].")
