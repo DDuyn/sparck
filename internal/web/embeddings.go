@@ -284,7 +284,7 @@ func (s *server) saveProvider(w http.ResponseWriter, r *http.Request, purpose li
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	welcome := purpose == library.ForEmbeddings && isWelcome(r)
+	welcome := isWelcome(r)
 	f, ok := s.readProvider(r, purpose)
 	f.view.Welcome = welcome
 	if !ok {
