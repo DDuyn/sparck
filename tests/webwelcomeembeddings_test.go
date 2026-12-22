@@ -82,3 +82,7 @@ func TestErrorsFromStepTwoStayInStepTwo(t *testing.T) {
 	mustContain(t, body, `name="context" value="welcome"`, `href="/welcome/embeddings"`)
 	mustNotContain(t, body, `href="/settings/embeddings"`)
 }
+
+func TestTheFirstWelcomeStepSaysItIsStepOneOfTwo(t *testing.T) {
+	mustContain(t, newSettingsEnv(t).do("GET", "/welcome", nil).Body.String(), "Paso 1 de 2 · Tu carpeta")
+}

@@ -1,6 +1,7 @@
 {{define "title"}}Bienvenida · Sparck{{end}}
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="settings welcome">
+<p class="eyebrow">Paso 1 de 2 · Tu carpeta</p>
 <header class="page-head page-head-hero"><svg class="spark-large" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg><h1>Bienvenida a Sparck</h1></header>
 <p class="lede">Sparck es tu biblioteca de documentación Markdown. Para empezar, indica la carpeta de tu proyecto: la indexaremos y podrás buscar y leer sus documentos enseguida.</p>
 {{with .Settings}}{{if .Error}}<p class="notice notice-warn" role="alert">{{.Error}}</p>{{end}}
