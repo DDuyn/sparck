@@ -93,7 +93,7 @@ Restringe una búsqueda por Fuente, Tipo o id de spec. Si se pasan varios, se co
 
 ## Embeddings
 
-**Proveedor** · Código: `embedding.Provider` (entrada del catálogo), `Embedder`
+**Proveedor** · Código: `provider.Provider` (entrada del catálogo), `Embedder`
 El servicio de embeddings que se elige: Ninguno, OpenAI, Ollama u Otro compatible con OpenAI. El catálogo de Proveedores fija para cada uno su Adaptador, su endpoint por defecto, si exige clave o endpoint, si sabe listar modelos y la ayuda que se muestra cuando falla. Los tests inyectan uno falso con `WithEmbedder`.
 _Evitar_: opción preparada, preset; modelo (el modelo es una propiedad del Proveedor).
 
@@ -101,7 +101,7 @@ _Evitar_: opción preparada, preset; modelo (el modelo es una propiedad del Prov
 El protocolo con el que Sparck habla con un Proveedor: `ollama`, `openai` (también los servidores compatibles) o `none` (desactivado). Es lo que guarda la clave `embeddings.provider` del YAML, que conserva ese nombre por compatibilidad; el Proveedor se deduce del Adaptador y del endpoint.
 _Evitar_: Proveedor (para el protocolo), driver.
 
-**Causa del fallo** · Código: `embedding.Cause`, `EmbeddingsStatus.Cause`
+**Causa del fallo** · Código: `provider.Cause`, `EmbeddingsStatus.Cause`
 La clasificación cerrada de por qué falló el Proveedor: sin conexión, clave rechazada, modelo inexistente u otro error. Es lo único del error que sale de la biblioteca (el texto puede traer una clave y va solo al registro). El estado y «Probar conexión» muestran la misma causa con la ayuda que el catálogo da a ese Proveedor.
 _Evitar_: mensaje de error (para lo que se muestra).
 

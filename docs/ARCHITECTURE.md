@@ -38,7 +38,8 @@ internal/
   retrieval           orquesta la búsqueda híbrida
   store               único paquete con SQL (migraciones y consultas .sql embebidas)
   source              único que lee el sistema de archivos (walk + fsnotify)
-  embedding           único que habla HTTP con Proveedores
+  provider            lo común de los Proveedores: catálogo, claves, validación, causas, modelos y transporte HTTP
+  embedding           adaptadores que calculan vectores
   config              sparck.yaml: carga, valores por defecto, validación
   classify   (puro)   Tipo e id de spec a partir de la ruta
   mdparse    (puro)   título, frontmatter, Fragmentos, enlaces
@@ -55,8 +56,10 @@ flowchart TD
     cmd[cmd/sparck] --> lib[internal/library<br/>fachada]
     cmd --> web
     web --> lib
-    lib --> indexer & retrieval & store & embedding & config & classify & tree & render
-    indexer --> source & classify & mdparse & config
+    lib --> indexer & retrieval & store & embedding & provider & config & classify & tree & render
+    indexer --> source & classify & mdparse & config & provider
+    embedding --> provider
+    provider --> config
     retrieval --> search
     render --> mdparse
     source --> config
@@ -65,7 +68,8 @@ flowchart TD
 Reglas (ADR 0001 §2 y ADR 0002 §4):
 
 - **Una sola dirección.** Los paquetes de orquestación (`indexer`, `retrieval`) dependen de los puros y de interfaces; nunca al revés. No hay ciclos (Go no los admite entre paquetes).
-- **E/S aislada.** Cada sistema externo tiene un único paquete que lo toca: `store` (SQLite), `source` (disco), `embedding` (HTTP). Si cambia SQLite o un Proveedor, el cambio queda en un solo sitio (**localidad**).
+- **E/S aislada.** Cada sistema externo tiene un único paquete que lo toca: `store` (SQLite), `source` (disco), `provider` (HTTP con Proveedores). Si cambia SQLite o un Proveedor, el cambio queda en un solo sitio (**localidad**).
+- **Lo común de los Proveedores, en `provider`.** No sabe para qué se usa cada uno: quien lo usa le da su sección de la configuración (`Section`) y construye sus adaptadores sobre `provider.Client`. `embedding` pone los que calculan vectores; los que generan texto van en su propio módulo, sin depender de `embedding`.
 - **Paquetes puros.** `classify`, `mdparse`, `search`, `tree` y `render` no tocan disco, base de datos ni red: reciben datos y devuelven datos.
 - **Todos pueden usar `model`.** `model` contiene los tipos del dominio (Documento, Fragmento, Resultado…) y no importa nada del proyecto.
 
@@ -90,7 +94,7 @@ En Go las interfaces se satisfacen implícitamente. La recomendación oficial es
 - `retrieval` declara `Store` y `Embedder`.
 - `web` declara `Library`: la parte de la fachada que usa.
 
-Ninguno importa `store` ni `embedding`. El `*store.Store` concreto las cumple sin saberlo.
+Ninguno importa `store` ni `embedding` (`indexer` usa de `provider` solo los `Settings` resueltos). El `*store.Store` concreto las cumple sin saberlo.
 
 ### 3.4 Adaptador
 

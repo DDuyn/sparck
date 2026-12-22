@@ -1,6 +1,6 @@
 # ADR 0001: Arquitectura en módulos profundos, SQL embebido y política de tests
 
-Estado: aceptado. Completado y corregido por el [ADR 0002](0002-orquestacion-en-indexer-y-retrieval.md): orquestación en `indexer` y `retrieval`, `embed` renombrado a `embedding`, `cmd/` puede importar `internal/web`. La fachada se mueve a `internal/library` en el [ADR 0003](0003-aplicacion-no-libreria.md).
+Estado: aceptado. Completado y corregido por el [ADR 0002](0002-orquestacion-en-indexer-y-retrieval.md): orquestación en `indexer` y `retrieval`, `embed` renombrado a `embedding`, `cmd/` puede importar `internal/web`. La fachada se mueve a `internal/library` en el [ADR 0003](0003-aplicacion-no-libreria.md). Desde #43, lo común de los Proveedores (incluido su HTTP) está en `internal/provider`, que puede usar `internal/config`; `embedding` e `indexer` pueden usar `provider` (§2).
 
 ## Contexto
 
@@ -18,7 +18,7 @@ El primer tramo (ticket 01) dejó en un solo archivo el recorrido de disco, el e
 - Todo puede depender de `internal/model`; `model` no depende de ningún otro paquete del proyecto.
 - `source` y la fachada pueden usar los tipos de `internal/config` (`SourceConfig`); `config` no depende de nadie más.
 - `classify`, `mdparse`, `search`, `tree` y `render` son **puros**: sin disco, sin base de datos, sin red. `render` usa `mdparse` (generador de anclas, frontmatter) para que los ids del HTML coincidan con las anclas de los Fragmentos.
-- Solo `store` conoce SQLite; solo `embed` conoce HTTP de proveedores; solo `source` recorre el sistema de archivos; solo `folderpicker` lanza diálogos del sistema (selector de carpetas).
+- Solo `store` conoce SQLite; solo `provider` conoce HTTP de proveedores; solo `source` recorre el sistema de archivos; solo `folderpicker` lanza diálogos del sistema (selector de carpetas).
 - Las interfaces se definen donde se consumen (p. ej. `indexer` declara el `Store` y el `Embedder` que necesita), no donde se implementan.
 - `indexer` y `web` no importan tipos concretos de `store`; reciben interfaces por constructor.
 - Prohibidos los ciclos; `cmd/` y la web solo importan la fachada (que reexporta lo que necesitan: tipos, `DocRoute`…). La web define la interfaz `Library` que consume y se construye con ella.
