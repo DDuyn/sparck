@@ -1,6 +1,10 @@
 package tests
 
-import "testing"
+import (
+	"net/url"
+	"strings"
+	"testing"
+)
 
 // foreignMessage is what the page says of a question that is not about the library.
 const foreignMessage = "No es un tema de este proyecto"
@@ -41,4 +45,55 @@ func TestInDoubtItIsNotFoundAndNotForeign(t *testing.T) {
 			mustNotContain(t, body, foreignMessage)
 		})
 	}
+}
+
+func TestAStreamedForeignQuestionShowsNoModelText(t *testing.T) {
+	e, api := gatedEnv(t, "ollama")
+	s := e.stream(question)
+	s.next()
+	api.write(t, "Gana el Barça [1]. ")
+	mustContain(t, s.next().Result, "Gana")
+	api.write(t, "PREGUNTA AJENA")
+	writing := s.next().Result
+	mustNotContain(t, writing, "Gana", foreignMessage) // not decided until the end
+	close(api.parts)
+
+	last, _ := s.rest()
+
+	mustContain(t, last.Result, foreignMessage)
+	mustNotContain(t, last.Result, "Gana", "No lo encuentro")
+	mustHaveOutcome(t, last.Result, "none")
+}
+
+func TestTheThreadKeepsWhichQuestionsWereForeign(t *testing.T) {
+	const unrelated = "¿Quién ganó?"
+	api := newChatAPI(t, "")
+	api.replies = []string{"PREGUNTA AJENA", "quién ganó instalando Sparck", "NO LO ENCUENTRO"}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	second := e.followUp(e.ask(question, "docs"), unrelated, "docs")
+	// What «Abrir en la página» does with the Thread of the panel.
+	reopened := e.do("POST", "/ask", url.Values{"question": {""}, "turn": turns(second)})
+
+	for _, page := range []string{second, reopened} {
+		first, latest, ok := strings.Cut(result(t, page), unrelated)
+		if !ok {
+			t.Fatalf("the page has no follow-up\n%s", page)
+		}
+		mustContain(t, first, foreignMessage)
+		mustContain(t, latest, "No lo encuentro")
+		mustNotContain(t, latest, foreignMessage)
+	}
+}
+
+func TestTheModelIsToldWhenToUseEachMark(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	e.ask(question, "docs")
+
+	mustContain(t, api.sent(t),
+		"trata de lo mismo que los fragmentos pero la respuesta no está en ellos, responde exactamente: NO LO ENCUENTRO",
+		"no tiene nada que ver con lo que tratan los fragmentos, responde exactamente: PREGUNTA AJENA",
+		"Ante la duda, responde NO LO ENCUENTRO")
 }
