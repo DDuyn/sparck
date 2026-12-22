@@ -131,7 +131,7 @@ type catalogView struct {
 	Purpose             library.Purpose
 	Recommended, Others []cardView
 	Error               *fieldErr // un Proveedor desconocido al guardar
-	Welcome             bool      // es el paso 2 de la bienvenida
+	Welcome             bool      // es un paso de la bienvenida
 }
 
 // Base es la ruta del catálogo de Proveedores del contexto.
@@ -238,6 +238,16 @@ func (s *server) welcomeCatalog(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) welcomeDetail(w http.ResponseWriter, r *http.Request) {
 	s.providerDetail(w, r, library.ForEmbeddings, true)
+}
+
+// welcomeLibrarianCatalog es el paso 3 de la bienvenida: el catálogo del
+// Bibliotecario, sin redirigir aunque ya haya Fuentes.
+func (s *server) welcomeLibrarianCatalog(w http.ResponseWriter, r *http.Request) {
+	s.renderProviders(w, r, http.StatusOK, s.catalogView(r, library.ForLibrarian, true))
+}
+
+func (s *server) welcomeLibrarianDetail(w http.ResponseWriter, r *http.Request) {
+	s.providerDetail(w, r, library.ForLibrarian, true)
 }
 
 // embeddingsDetail es el detalle guiado de un Proveedor del catálogo.

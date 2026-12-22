@@ -40,7 +40,7 @@ type providerView struct {
 	CheckReady bool // al abrir, la comprobación se pide sola
 	Errors     map[string]*fieldErr
 	Saved      bool
-	// Welcome dice que el detalle se muestra en el paso 2 de la bienvenida.
+	// Welcome dice que el detalle se muestra en un paso de la bienvenida.
 	Welcome bool
 	// Configured dice que este Proveedor es el de la configuración vigente
 	// (y no es «Solo texto», que es lo que hay sin elegir nada).
