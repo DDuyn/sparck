@@ -294,9 +294,13 @@ func saysNotFound(reply string) bool {
 }
 
 // saysForeign dice si el modelo declara que la pregunta es ajena: con la marca
-// en mayúsculas en cualquier parte, o siendo ella toda su primera frase. Es más
-// estricto que saysNotFound porque dar por ajena una pregunta que no lo es es peor.
+// en mayúsculas en cualquier parte, o siendo ella toda su primera frase. Dar por
+// ajena una pregunta que no lo es sería peor, así que si además aparece la otra
+// marca, escrita como sea, no lo es.
 func saysForeign(reply string) bool {
+	if strings.Contains(strings.ToLower(reply), notFoundMark) {
+		return false
+	}
 	if strings.Contains(reply, strings.ToUpper(foreignMark)) {
 		return true
 	}

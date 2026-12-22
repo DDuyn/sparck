@@ -22,3 +22,23 @@ func TestAForeignQuestionIsSaidToBeOneInsteadOfTheModelText(t *testing.T) {
 		})
 	}
 }
+
+// Saying a topic is foreign when it is not would be worse than not finding it.
+func TestInDoubtItIsNotFoundAndNotForeign(t *testing.T) {
+	cases := map[string]string{
+		"only the other mark":                     "NO LO ENCUENTRO",
+		"both marks":                              "PREGUNTA AJENA. NO LO ENCUENTRO",
+		"both marks, one in words":                "PREGUNTA AJENA. Además, no lo encuentro.",
+		"the foreign one in words":                "No lo encuentro: es una PREGUNTA AJENA.",
+		"neither a mark nor a citation":           "El Barça ganó tres a uno.",
+		"the words of the mark inside a sentence": "Una pregunta ajena se rechaza.",
+	}
+	for name, reply := range cases {
+		t.Run(name, func(t *testing.T) {
+			e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, reply)))
+			body := result(t, e.ask(question, ""))
+			mustContain(t, body, "No lo encuentro")
+			mustNotContain(t, body, foreignMessage)
+		})
+	}
+}
