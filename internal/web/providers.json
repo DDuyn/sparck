@@ -16,7 +16,28 @@
       {"label": "Documentación de Ollama", "url": "https://docs.ollama.com"}
     ],
     "command": "ollama pull {model}",
-    "models": {"label": "Modelos de embeddings", "url": "https://ollama.com/search?c=embedding"}
+    "models": {"label": "Modelos de embeddings", "url": "https://ollama.com/search?c=embedding"},
+    "librarian": {
+      "prepare": "Ollama es un programa gratuito que ejecuta modelos de IA en tu ordenador; el Bibliotecario lo usa para redactar las respuestas. Instálalo, ábrelo y descarga el modelo.",
+      "links": [
+        {
+          "label": "Descargar Ollama",
+          "url": "https://ollama.com/download"
+        },
+        {
+          "label": "Modelos de Ollama",
+          "url": "https://ollama.com/search"
+        },
+        {
+          "label": "Documentación de Ollama",
+          "url": "https://docs.ollama.com"
+        }
+      ],
+      "models": {
+        "label": "Modelos de Ollama",
+        "url": "https://ollama.com/search"
+      }
+    }
   },
   "openai": {
     "name": "OpenAI",
@@ -29,7 +50,28 @@
       {"label": "Guía de embeddings", "url": "https://platform.openai.com/docs/guides/embeddings"},
       {"label": "Precios", "url": "https://openai.com/api/pricing"}
     ],
-    "models": {"label": "Modelos de embeddings", "url": "https://platform.openai.com/docs/guides/embeddings"}
+    "models": {"label": "Modelos de embeddings", "url": "https://platform.openai.com/docs/guides/embeddings"},
+    "librarian": {
+      "prepare": "Entra en tu cuenta de OpenAI y crea una clave de API. Se paga por uso, en cada pregunta.",
+      "links": [
+        {
+          "label": "Crear una clave",
+          "url": "https://platform.openai.com/api-keys"
+        },
+        {
+          "label": "Modelos",
+          "url": "https://platform.openai.com/docs/models"
+        },
+        {
+          "label": "Precios",
+          "url": "https://openai.com/api/pricing"
+        }
+      ],
+      "models": {
+        "label": "Modelos de OpenAI",
+        "url": "https://platform.openai.com/docs/models"
+      }
+    }
   },
   "other": {
     "name": "Otro compatible con OpenAI",
@@ -46,12 +88,49 @@
       {"label": "LM Studio", "url": "http://localhost:1234/v1"},
       {"label": "LocalAI", "url": "http://localhost:8080/v1"},
       {"label": "vLLM", "url": "http://localhost:8000/v1"}
-    ]
+    ],
+    "librarian": {
+      "description": "Tu propio servidor o un servicio con la misma API: LM Studio, llama.cpp, vLLM…",
+      "prepare": "Sirve cualquier servidor que hable el protocolo de chat de OpenAI. Arráncalo y busca «OpenAI compatible» o «API server» en su documentación para saber su dirección.",
+      "links": [
+        {
+          "label": "LM Studio",
+          "url": "https://lmstudio.ai/docs"
+        },
+        {
+          "label": "llama.cpp",
+          "url": "https://github.com/ggml-org/llama.cpp"
+        }
+      ],
+      "models": {
+        "label": "Modelos para LM Studio",
+        "url": "https://lmstudio.ai/models"
+      },
+      "examples": [
+        {
+          "label": "LM Studio",
+          "url": "http://localhost:1234/v1"
+        },
+        {
+          "label": "llama.cpp",
+          "url": "http://localhost:8080/v1"
+        },
+        {
+          "label": "vLLM",
+          "url": "http://localhost:8000/v1"
+        }
+      ]
+    }
   },
   "none": {
     "name": "Solo texto",
     "description": "Sin búsqueda por significado. Sparck busca por palabras; puedes activarla luego.",
     "icon": "i-text",
-    "prepare": "Sparck encontrará los documentos que contengan las palabras que escribas. Puedes activar la búsqueda por significado cuando quieras desde Ajustes."
+    "prepare": "Sparck encontrará los documentos que contengan las palabras que escribas. Puedes activar la búsqueda por significado cuando quieras desde Ajustes.",
+    "librarian": {
+      "name": "Ninguno",
+      "description": "Sin Bibliotecario. La búsqueda sigue igual; puedes activarlo luego.",
+      "prepare": "Sin Proveedor, la página Preguntar no responde. Puedes activar el Bibliotecario cuando quieras desde Ajustes."
+    }
   }
 }

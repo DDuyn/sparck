@@ -1,9 +1,11 @@
-{{define "title"}}Búsqueda por significado · Sparck{{end}}
+{{define "title"}}{{if .Catalog.Librarian}}Bibliotecario{{else}}Búsqueda por significado{{end}} · Sparck{{end}}
 {{define "page"}}<div id="page" class="page page-single">
 <main id="content" class="settings providers">
 {{with .Catalog}}{{if .Welcome}}<p class="eyebrow">Paso 2 de 2 · Búsqueda por significado</p>
 <header class="page-head"><h1>Búsqueda por significado</h1></header>
 <p class="lede">Con ella, Sparck encuentra documentos por lo que dicen, no solo por las palabras que contienen. Es opcional y podrás activarla después desde Ajustes.</p>
+{{else if .Librarian}}<header class="page-head">{{template "icon" "gear"}}<h1>Bibliotecario</h1></header>
+<p class="lede">Elige quién redacta las respuestas a tus preguntas, solo con lo que dicen tus Documentos. Puedes cambiarlo cuando quieras.</p>
 {{else}}<header class="page-head">{{template "icon" "gear"}}<h1>Búsqueda por significado</h1></header>
 <p class="lede">Elige quién calcula los vectores que permiten encontrar documentos por lo que dicen. Puedes cambiarlo cuando quieras.</p>
 {{end}}{{with .Error}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}

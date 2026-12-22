@@ -48,17 +48,26 @@ type KeyState struct {
 	Hint   string // últimos caracteres del secreto guardado; vacío si no hay o es corto
 }
 
+// LibrarianKey es EmbeddingsKey para la sección librarian.
+func (l *Library) LibrarianKey(c LibrarianConfig, typed string) KeyState {
+	return l.keyState(librarianRequest(c, typed), c.APIKeyRef)
+}
+
 // EmbeddingsKey dice de dónde saldría la clave de c y qué hay guardado con su
 // api_key_ref, para que la interfaz lo muestre. typed es una clave recién
 // escrita, aún sin guardar.
 func (l *Library) EmbeddingsKey(c EmbeddingsConfig, typed string) KeyState {
+	return l.keyState(embeddingsRequest(c, typed), c.APIKeyRef)
+}
+
+func (l *Library) keyState(r provider.Request, ref string) KeyState {
 	st := KeyState{Source: KeyNone}
-	if source, _, err := l.keys().Key(embeddingsRequest(c, typed)); err == nil {
+	if source, _, err := l.keys().Key(r); err == nil {
 		st.Source = source
 	}
-	if c.APIKeyRef != "" {
-		st.Saved = l.HasCredential(c.APIKeyRef)
-		st.Hint = l.CredentialHint(c.APIKeyRef)
+	if ref != "" {
+		st.Saved = l.HasCredential(ref)
+		st.Hint = l.CredentialHint(ref)
 	}
 	return st
 }
@@ -122,6 +131,14 @@ func Lookup(id string) (Provider, bool) { return provider.Lookup(id) }
 
 // Providers devuelve el catálogo de Proveedores, en el orden en que se ofrecen.
 func Providers() []Provider { return append([]Provider(nil), provider.Catalog...) }
+
+// Purpose es para qué se usa un Proveedor (ver provider.Purpose).
+type Purpose = provider.Purpose
+
+const (
+	ForEmbeddings = provider.Embeddings
+	ForLibrarian  = provider.Librarian
+)
 
 // ProviderOf deduce el Proveedor de c a partir de su Adaptador y su endpoint.
 // Con un Adaptador desconocido devuelve el Proveedor vacío.

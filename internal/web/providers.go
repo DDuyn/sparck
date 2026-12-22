@@ -47,6 +47,9 @@ type providerInfo struct {
 	// Models lleva a donde se consiguen modelos de embeddings; se muestra si el
 	// Proveedor responde sin ninguno y no tiene comando.
 	Models extLink `json:"models"`
+	// Librarian sustituye, campo a campo, lo que el Bibliotecario dice de otra
+	// forma; lo que deja vacío se hereda.
+	Librarian *providerInfo `json:"librarian"`
 }
 
 //go:embed providers.json
@@ -94,6 +97,24 @@ func presentationOf(p library.Provider) providerInfo {
 	return info
 }
 
+// presentationFor es la presentación del Proveedor para purpose.
+func presentationFor(purpose library.Purpose, p library.Provider) providerInfo {
+	info := presentationOf(p)
+	over := info.Librarian
+	if purpose != library.ForLibrarian || over == nil {
+		return info
+	}
+	for dst, src := range map[*string]string{&info.Name: over.Name, &info.Description: over.Description, &info.Prepare: over.Prepare} {
+		if src != "" {
+			*dst = src
+		}
+	}
+	// Enlaces y ejemplos hablan de embeddings: los del Bibliotecario sustituyen
+	// siempre, aunque no haya.
+	info.Links, info.Examples, info.Models = over.Links, over.Examples, over.Models
+	return info
+}
+
 // cardView es la tarjeta de un Proveedor en el catálogo y en el resumen de /settings.
 type cardView struct {
 	ID        string
@@ -107,19 +128,35 @@ type cardView struct {
 
 // catalogView son los datos del catálogo.
 type catalogView struct {
+	Purpose             library.Purpose
 	Recommended, Others []cardView
 	Error               *fieldErr // un Proveedor desconocido al guardar
 	Welcome             bool      // es el paso 2 de la bienvenida
 }
 
 // Base es la ruta del catálogo de Proveedores del contexto.
-func (v *catalogView) Base() string { return embeddingsBase(v.Welcome) }
+func (v *catalogView) Base() string { return providersBase(v.Purpose, v.Welcome) }
 
-// cards devuelve las tarjetas del catálogo con la marca del Proveedor vigente:
-// «Conectado» si su estado no tiene causa de fallo, «Con problemas» si la tiene.
-// Sin Proveedor activo (Solo texto) no hay conexión que marcar.
-func (s *server) cards(r *http.Request) []cardView {
-	cfg := s.lib.Config().Embeddings
+// Librarian dice si es el catálogo del Bibliotecario.
+func (v *catalogView) Librarian() bool { return v.Purpose == library.ForLibrarian }
+
+// current es la configuración vigente de purpose, con la forma común de los
+// formularios de Proveedor.
+func (s *server) current(purpose library.Purpose) library.EmbeddingsConfig {
+	cfg := s.lib.Config()
+	if purpose == library.ForLibrarian {
+		l := cfg.Librarian
+		return library.EmbeddingsConfig{Provider: l.Provider, Model: l.Model, Endpoint: l.Endpoint, APIKeyEnv: l.APIKeyEnv, APIKeyRef: l.APIKeyRef}
+	}
+	return cfg.Embeddings
+}
+
+// cards devuelve las tarjetas del catálogo con la marca del Proveedor vigente.
+// En los embeddings, «Conectado» si su estado no tiene causa de fallo y «Con
+// problemas» si la tiene; sin Proveedor activo (Solo texto) no hay conexión que
+// marcar, y el Bibliotecario no tiene estado.
+func (s *server) cards(r *http.Request, purpose library.Purpose) []cardView {
+	cfg := s.current(purpose)
 	cur := library.ProviderOf(cfg)
 	st, err := s.lib.Status(r.Context())
 	if err != nil {
@@ -127,10 +164,10 @@ func (s *server) cards(r *http.Request) []cardView {
 	}
 	var out []cardView
 	for _, p := range library.Providers() {
-		c := cardView{ID: p.ID, Adapter: p.Adapter, Info: presentationOf(p)}
+		c := cardView{ID: p.ID, Adapter: p.Adapter, Info: presentationFor(purpose, p)}
 		if p.ID == cur.ID {
 			c.Current = true
-			if err == nil && st.Embeddings.Enabled {
+			if purpose == library.ForEmbeddings && err == nil && st.Embeddings.Enabled {
 				if cause := st.Embeddings.Cause; cause != "" {
 					c.Problem = failureText(cause, p, cfg.Model)
 				} else {
@@ -143,27 +180,27 @@ func (s *server) cards(r *http.Request) []cardView {
 	return out
 }
 
-func (s *server) catalogView(r *http.Request, welcome bool) *catalogView {
-	v := &catalogView{Welcome: welcome}
-	var textOnly []cardView // «Solo texto» cierra la lista
-	for _, c := range s.cards(r) {
+func (s *server) catalogView(r *http.Request, purpose library.Purpose, welcome bool) *catalogView {
+	v := &catalogView{Purpose: purpose, Welcome: welcome}
+	var none []cardView // «ninguno» cierra la lista
+	for _, c := range s.cards(r, purpose) {
 		c.Base = v.Base()
 		switch {
 		case c.Info.Recommended:
 			v.Recommended = append(v.Recommended, c)
 		case c.Adapter == "none":
-			textOnly = append(textOnly, c)
+			none = append(none, c)
 		default:
 			v.Others = append(v.Others, c)
 		}
 	}
-	v.Others = append(v.Others, textOnly...)
+	v.Others = append(v.Others, none...)
 	return v
 }
 
 // currentCard es la tarjeta del Proveedor vigente, para el resumen de /settings.
-func (s *server) currentCard(r *http.Request) *cardView {
-	for _, c := range s.cards(r) {
+func (s *server) currentCard(r *http.Request, purpose library.Purpose) *cardView {
+	for _, c := range s.cards(r, purpose) {
 		if c.Current {
 			return &c
 		}
@@ -185,35 +222,43 @@ func (s *server) renderProvider(w http.ResponseWriter, r *http.Request, status i
 }
 
 func (s *server) embeddingsCatalog(w http.ResponseWriter, r *http.Request) {
-	s.renderProviders(w, r, http.StatusOK, s.catalogView(r, false))
+	s.renderProviders(w, r, http.StatusOK, s.catalogView(r, library.ForEmbeddings, false))
+}
+
+func (s *server) librarianCatalog(w http.ResponseWriter, r *http.Request) {
+	s.renderProviders(w, r, http.StatusOK, s.catalogView(r, library.ForLibrarian, false))
 }
 
 // welcomeCatalog es el paso 2 de la bienvenida: el mismo catálogo, sin
 // redirigir aunque ya haya Fuentes.
 func (s *server) welcomeCatalog(w http.ResponseWriter, r *http.Request) {
-	v := s.catalogView(r, true)
+	v := s.catalogView(r, library.ForEmbeddings, true)
 	s.renderProviders(w, r, http.StatusOK, v)
 }
 
 func (s *server) welcomeDetail(w http.ResponseWriter, r *http.Request) {
-	s.providerDetail(w, r, true)
+	s.providerDetail(w, r, library.ForEmbeddings, true)
 }
 
 // embeddingsDetail es el detalle guiado de un Proveedor del catálogo.
 func (s *server) embeddingsDetail(w http.ResponseWriter, r *http.Request) {
-	s.providerDetail(w, r, false)
+	s.providerDetail(w, r, library.ForEmbeddings, false)
 }
 
-func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, welcome bool) {
+func (s *server) librarianDetail(w http.ResponseWriter, r *http.Request) {
+	s.providerDetail(w, r, library.ForLibrarian, false)
+}
+
+func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, purpose library.Purpose, welcome bool) {
 	p, ok := library.Lookup(r.PathValue("provider"))
 	if !ok {
 		s.notFound(w, r)
 		return
 	}
-	cfg := s.lib.Config().Embeddings
-	v := s.newProviderView(p)
+	cfg := s.current(purpose)
+	v := s.newProviderView(purpose, p)
 	if library.ProviderOf(cfg).ID == p.ID {
-		v = s.viewFromConfig(cfg)
+		v = s.viewFromConfig(purpose, cfg)
 		v.Configured = p.Adapter != "none"
 	}
 	v.Welcome = welcome
@@ -282,7 +327,7 @@ func (s *server) markCheck(v *providerView) {
 		return
 	}
 	if p.KeyRequired {
-		k := s.lib.EmbeddingsKey(library.EmbeddingsConfig{APIKeyRef: p.Credential, APIKeyEnv: v.KeyEnv}, "")
+		k := s.keyState(v.Purpose, library.EmbeddingsConfig{APIKeyRef: p.Credential, APIKeyEnv: v.KeyEnv})
 		if k.Source == library.KeyNone {
 			return
 		}
@@ -293,12 +338,13 @@ func (s *server) markCheck(v *providerView) {
 // OtherValue es el valor de «Otro…» en la plantilla.
 func (v *providerView) OtherValue() string { return otherModel }
 
-// EmbedModels son los modelos listados cuyo nombre contiene «embed» (sin
-// distinguir mayúsculas), en el orden de la lista.
-func (v *providerView) EmbedModels() []string { return v.partition(true) }
+// PrimaryModels son los modelos listados que sirven para este Proveedor, según
+// su nombre contenga «embed» (sin distinguir mayúsculas): los que lo contienen
+// para los embeddings y los demás para el Bibliotecario. En el orden de la lista.
+func (v *providerView) PrimaryModels() []string { return v.partition(!v.Librarian()) }
 
 // RestModels son los demás modelos listados, para «Otros modelos».
-func (v *providerView) RestModels() []string { return v.partition(false) }
+func (v *providerView) RestModels() []string { return v.partition(v.Librarian()) }
 
 func (v *providerView) partition(embed bool) []string {
 	var out []string
@@ -322,14 +368,14 @@ func (v *providerView) Chosen() string {
 	if v.Model != "" && v.Model != v.Provider.DefaultModel {
 		return ""
 	}
-	embed := v.EmbedModels()
-	for _, m := range embed {
+	primary := v.PrimaryModels()
+	for _, m := range primary {
 		if m == v.Provider.DefaultModel {
 			return m
 		}
 	}
-	if len(embed) > 0 {
-		return embed[0]
+	if len(primary) > 0 {
+		return primary[0]
 	}
 	return ""
 }
@@ -353,5 +399,5 @@ func (v *providerView) RestOpen() bool {
 	return false
 }
 
-// NoEmbedModels: el Proveedor responde pero no tiene ningún modelo de embeddings.
-func (v *providerView) NoEmbedModels() bool { return v.Listed && len(v.EmbedModels()) == 0 }
+// NoPrimaryModels: el Proveedor responde pero no tiene ningún modelo que sirva.
+func (v *providerView) NoPrimaryModels() bool { return v.Listed && len(v.PrimaryModels()) == 0 }

@@ -58,6 +58,8 @@ type settingsView struct {
 	Error       string // fallo al aplicar o guardar que no es de un campo
 	Rows        []sourceRow
 	Provider    *cardView // el Proveedor vigente; solo en /settings
+	Librarian   *cardView // el del Bibliotecario; solo en /settings
+	Model       string    // el modelo del Bibliotecario
 }
 
 // previewView es el parcial que acompaña a cada ruta mientras se escribe.
@@ -303,7 +305,9 @@ func countText(p library.SourcePreview) string {
 func (s *server) renderSettings(w http.ResponseWriter, r *http.Request, status int, page string, view *settingsView) {
 	view.File = s.configFile.Path
 	if page == "settings" {
-		view.Provider = s.currentCard(r)
+		view.Provider = s.currentCard(r, library.ForEmbeddings)
+		view.Librarian = s.currentCard(r, library.ForLibrarian)
+		view.Model = s.lib.Librarian().Model
 	}
 	if s.configFile.Path != "" {
 		has, err := library.ConfigHasComments(s.configFile.Path)

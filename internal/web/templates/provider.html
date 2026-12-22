@@ -10,7 +10,7 @@
 {{template "card-close"}}
 {{else}}
 {{with .Errors.provider}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
-<form method="post" action="/settings/embeddings" class="embeddings-form">
+<form method="post" action="{{.Action}}" class="provider-form">
 <input type="hidden" name="provider" value="{{.Provider.ID}}">
 {{if .Welcome}}<input type="hidden" name="context" value="welcome">
 {{end}}
@@ -34,7 +34,7 @@
 <details class="adv"{{if .EnvOpen}} open{{end}}><summary>Prefiero una variable de entorno</summary>
 <label>Variable de entorno que contiene la clave <span class="muted">(tiene prioridad sobre la clave guardada)</span>
 <input name="api_key_env" value="{{.KeyEnv}}" placeholder="OPENAI_API_KEY" autocomplete="off" spellcheck="false"></label></details>{{end}}
-<p class="actions"><button type="button" hx-post="/settings/embeddings/check" hx-include="closest form" hx-target="#check-result" hx-swap="outerHTML">Comprobar</button> <span id="check-result" aria-live="polite"{{if .CheckReady}} hx-target="this" hx-post="/settings/embeddings/check" hx-include="closest form" hx-trigger="load" hx-swap="outerHTML"{{end}}></span></p>
+<p class="actions"><button type="button" hx-post="{{.Action}}/check" hx-include="closest form" hx-target="#check-result" hx-swap="outerHTML">Comprobar</button> <span id="check-result" aria-live="polite"{{if .CheckReady}} hx-target="this" hx-post="{{.Action}}/check" hx-include="closest form" hx-trigger="load" hx-swap="outerHTML"{{end}}></span></p>
 {{template "card-close"}}</li>{{end}}
 {{if .HasModel}}<li class="step">{{template "card-open" (card "Modelo" true)}}
 <div id="model-choices">{{template "model-choices-body" .}}</div>
@@ -42,8 +42,8 @@
 {{with .Errors.model}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 {{template "card-close"}}</li>{{end}}
 <li class="step">{{template "card-open" (card "Guardar y activar" true)}}
-{{if .HasModel}}<p class="actions"><button type="button" hx-post="/settings/embeddings/test" hx-include="closest form" hx-target="#embedding-test" hx-swap="innerHTML">Probar conexión</button> <span class="muted">Opcional.</span> <span id="embedding-test" aria-live="polite"></span></p>{{end}}
-<p class="actions"><button type="submit" class="primary">{{if .HasModel}}Guardar y activar{{else}}Usar solo texto{{end}}</button></p>
+{{if and .HasModel (not .Librarian)}}<p class="actions"><button type="button" hx-post="/settings/embeddings/test" hx-include="closest form" hx-target="#embedding-test" hx-swap="innerHTML">Probar conexión</button> <span class="muted">Opcional.</span> <span id="embedding-test" aria-live="polite"></span></p>{{end}}
+<p class="actions"><button type="submit" class="primary">{{if .HasModel}}Guardar y activar{{else if .Librarian}}Desactivar el Bibliotecario{{else}}Usar solo texto{{end}}</button></p>
 {{template "card-close"}}</li>
 </ol>
 </form>{{end}}

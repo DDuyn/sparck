@@ -21,6 +21,7 @@ const (
 
 // providerView son los datos del formulario del Proveedor.
 type providerView struct {
+	Purpose     library.Purpose
 	Provider    library.Provider
 	Info        providerInfo
 	Endpoint    string
@@ -80,13 +81,19 @@ func (s *server) embeddingsProgress(w http.ResponseWriter, r *http.Request) {
 }
 
 // Base es la ruta del catálogo de Proveedores del contexto.
-func (v *providerView) Base() string { return embeddingsBase(v.Welcome) }
+func (v *providerView) Base() string { return providersBase(v.Purpose, v.Welcome) }
 
-func embeddingsBase(welcome bool) string {
+// Action es la ruta donde se guarda el formulario; «Comprobar» cuelga de ella.
+func (v *providerView) Action() string { return providersBase(v.Purpose, false) }
+
+// Librarian dice si el formulario es el del Bibliotecario.
+func (v *providerView) Librarian() bool { return v.Purpose == library.ForLibrarian }
+
+func providersBase(purpose library.Purpose, welcome bool) string {
 	if welcome {
-		return "/welcome/embeddings"
+		return "/welcome/" + string(purpose)
 	}
-	return "/settings/embeddings"
+	return "/settings/" + string(purpose)
 }
 
 // isWelcome lee el campo de contexto del formulario; un valor desconocido es Ajustes.
@@ -96,12 +103,12 @@ func isWelcome(r *http.Request) bool { return r.PostFormValue("context") == "wel
 // de la validación.
 type fieldErr struct{ Field, Code, Message string }
 
-func (s *server) viewFromConfig(c library.EmbeddingsConfig) *providerView {
+func (s *server) viewFromConfig(purpose library.Purpose, c library.EmbeddingsConfig) *providerView {
 	p := library.ProviderOf(c)
 	if p.ID == "" {
 		p = library.Providers()[0]
 	}
-	v := s.newProviderView(p)
+	v := s.newProviderView(purpose, p)
 	v.Endpoint, v.Model, v.KeyEnv = c.Endpoint, c.Model, c.APIKeyEnv
 	if !p.AsksEndpoint {
 		v.Endpoint = p.DefaultEndpoint
@@ -110,14 +117,23 @@ func (s *server) viewFromConfig(c library.EmbeddingsConfig) *providerView {
 }
 
 // newProviderView prepara el formulario de un Proveedor con sus valores por defecto.
-func (s *server) newProviderView(p library.Provider) *providerView {
-	v := &providerView{Provider: p, Info: presentationOf(p), Endpoint: p.DefaultEndpoint, Model: p.DefaultModel, Suggestions: p.Suggestions}
+func (s *server) newProviderView(purpose library.Purpose, p library.Provider) *providerView {
+	p = p.For(purpose)
+	v := &providerView{Purpose: purpose, Provider: p, Info: presentationFor(purpose, p), Endpoint: p.DefaultEndpoint, Model: p.DefaultModel, Suggestions: p.Suggestions}
 	if p.Credential != "" {
-		k := s.lib.EmbeddingsKey(library.EmbeddingsConfig{APIKeyRef: p.Credential}, "")
+		k := s.keyState(purpose, library.EmbeddingsConfig{APIKeyRef: p.Credential})
 		v.HasKey, v.KeyHint = k.Saved, k.Hint
 	}
 	v.CanList = p.CanList
 	return v
+}
+
+// keyState dice qué clave hay para la configuración c de purpose.
+func (s *server) keyState(purpose library.Purpose, c library.EmbeddingsConfig) library.KeyState {
+	if purpose == library.ForLibrarian {
+		return s.lib.LibrarianKey(library.LibrarianConfig{APIKeyRef: c.APIKeyRef, APIKeyEnv: c.APIKeyEnv}, "")
+	}
+	return s.lib.EmbeddingsKey(c, "")
 }
 
 // embeddingsForm es lo que el usuario envió.
@@ -134,7 +150,7 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 	if !found {
 		p = library.Providers()[0]
 	}
-	f.view = s.newProviderView(p)
+	f.view = s.newProviderView(library.ForEmbeddings, p)
 	f.view.Errors = map[string]*fieldErr{}
 	if !found {
 		f.view.Errors["provider"] = &fieldErr{"provider", "unknown", "La opción elegida no es válida."}
@@ -217,7 +233,7 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	f, ok := s.readEmbeddings(r)
 	f.view.Welcome = welcome
 	if !ok {
-		cat := s.catalogView(r, welcome)
+		cat := s.catalogView(r, library.ForEmbeddings, welcome)
 		cat.Error = f.view.Errors["provider"]
 		s.renderProviders(w, r, http.StatusUnprocessableEntity, cat)
 		return
@@ -238,7 +254,7 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 		s.renderProvider(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
-	v := s.viewFromConfig(cfg.Embeddings)
+	v := s.viewFromConfig(library.ForEmbeddings, cfg.Embeddings)
 	v.Saved, v.Welcome = true, welcome
 	v.Progress = s.progress(r)
 	w.Header().Set("HX-Trigger", statusRefreshEvent)

@@ -42,6 +42,7 @@ type Library interface {
 	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
 	ValidateProvider(id string, c library.EmbeddingsConfig, key string) error
 	EmbeddingsKey(c library.EmbeddingsConfig, typed string) library.KeyState
+	LibrarianKey(c library.LibrarianConfig, typed string) library.KeyState
 	TestEmbeddings(ctx context.Context, c library.EmbeddingsConfig, key string) error
 	EmbeddingModels(ctx context.Context, c library.EmbeddingsConfig, key string) ([]string, error)
 }
@@ -99,6 +100,8 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/embeddings", s.embeddingsSave)
 	mux.HandleFunc("GET /settings/embeddings", s.embeddingsCatalog)
 	mux.HandleFunc("GET /settings/embeddings/{provider}", s.embeddingsDetail)
+	mux.HandleFunc("GET /settings/librarian", s.librarianCatalog)
+	mux.HandleFunc("GET /settings/librarian/{provider}", s.librarianDetail)
 	mux.HandleFunc("GET /welcome/embeddings", s.welcomeCatalog)
 	mux.HandleFunc("GET /welcome/embeddings/{provider}", s.welcomeDetail)
 	mux.HandleFunc("POST /settings/embeddings/test", s.embeddingsTest)
@@ -139,8 +142,8 @@ type pageData struct {
 	Recent    []recentView            // inicio: modificados recientemente
 	Empty     bool                    // inicio: no hay ningún documento indexado
 	Settings  *settingsView           // /settings y /welcome
-	Catalog   *catalogView            // /settings/embeddings
-	Detail    *providerView         // /settings/embeddings/<proveedor>
+	Catalog   *catalogView            // /settings/<propósito>
+	Detail    *providerView           // /settings/<propósito>/<proveedor>
 	Specs     []specView
 	Ask       *askView  // /ask
 	Backlinks []docLink // documento: quién lo enlaza

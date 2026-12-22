@@ -12,6 +12,22 @@ import (
 	"strings"
 )
 
+// Purpose es para qué se usa un Proveedor. El modelo recomendado y el nombre de
+// la Credencial dependen de ello.
+type Purpose string
+
+const (
+	Embeddings Purpose = "embeddings" // calcular vectores
+	Librarian  Purpose = "librarian"  // responder preguntas
+)
+
+// Use son los datos de un Proveedor propios de un Purpose.
+type Use struct {
+	Credential   string   `json:"credential"`
+	DefaultModel string   `json:"default_model"`
+	Suggestions  []string `json:"suggestions"`
+}
+
 // Provider es una entrada del catálogo: las reglas de un Proveedor que el
 // formulario de Ajustes, Open, Reconfigure y Apply comparten. Se leen de
 // providers.json.
@@ -31,9 +47,21 @@ type Provider struct {
 	Credential       string   `json:"credential"`
 	DefaultModel     string   `json:"default_model"`
 	Suggestions      []string `json:"suggestions"`
+	// Librarian son los datos para el Bibliotecario; Credential, DefaultModel y
+	// Suggestions de arriba son los de los embeddings.
+	Librarian Use `json:"librarian"`
 	// Help es la ayuda accionable de cada causa de fallo, en castellano. {model}
 	// se sustituye por el modelo configurado.
 	Help map[Cause]string `json:"help"`
+}
+
+// For devuelve el Proveedor con el modelo, las sugerencias y la Credencial de
+// purpose. Los del Bibliotecario nunca heredan los de los embeddings.
+func (p Provider) For(purpose Purpose) Provider {
+	if purpose == Librarian {
+		p.Credential, p.DefaultModel, p.Suggestions = p.Librarian.Credential, p.Librarian.DefaultModel, p.Librarian.Suggestions
+	}
+	return p
 }
 
 // HelpFor devuelve la ayuda de este Proveedor para cause, con model puesto; vacía
