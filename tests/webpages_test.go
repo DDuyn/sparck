@@ -43,10 +43,8 @@ func TestSettingsGroupsSourcesAndEmbeddingsInPanelsWithTheirAnchors(t *testing.T
 	body := e.do("GET", "/settings", nil).Body.String()
 
 	mustContain(t, body,
-		`<section class="panel" aria-labelledby="sources-title">`,
-		`<h2 id="sources-title">Carpetas (Fuentes)</h2>`,
-		`<section class="panel provider-summary" aria-labelledby="embeddings-title">`,
-		`<h2 id="embeddings-title">Búsqueda por significado</h2>`,
+		`<details class="card" id="sources" open><summary class="card-head"><h2>Carpetas (Fuentes)</h2></summary>`,
+		`<details class="card provider-summary" id="embeddings" open><summary class="card-head"><h2>Búsqueda por significado</h2></summary>`,
 	)
 }
 
@@ -59,7 +57,7 @@ func TestFieldErrorsAndNoticesKeepTheirMarkupInsideThePanel(t *testing.T) {
 		t.Fatalf("status = %d, want 422", rec.Code)
 	}
 	body := rec.Body.String()
-	mustContain(t, body, `<p class="field-error" role="alert">`, `<section class="panel">`)
+	mustContain(t, body, `<p class="field-error" role="alert">`, `<details class="card" open><summary class="card-head"><h2>Tu carpeta</h2></summary>`)
 	if strings.Count(body, `<fieldset class="source-row">`) != 1 {
 		t.Errorf("the source row should appear once")
 	}

@@ -9,11 +9,10 @@
 {{define "provider-card"}}<li><a class="provider-card{{if .Current}} current{{end}}" href="{{.Base}}/{{.ID}}">{{template "provider-logo" .Info.Icon}}<span class="body"><span class="name">{{.Info.Name}}</span><span class="desc">{{.Info.Description}}</span>{{template "provider-tags" .Info.Tags}}{{template "provider-mark" .}}</span>{{template "icon" "chevron"}}</a></li>{{end}}
 
 {{/* Resumen del Proveedor vigente en /settings. */ -}}
-{{define "provider-summary"}}<section class="panel provider-summary" aria-labelledby="embeddings-title">
-<h2 id="embeddings-title">Búsqueda por significado</h2>
+{{define "provider-summary"}}{{template "card-open" (card "Búsqueda por significado" true "id" "embeddings" "class" "provider-summary")}}
 <p class="muted">Con un Proveedor, la búsqueda también encuentra documentos por significado, no solo por palabras. Sin él, sigue funcionando por texto.</p>
 <div class="summary-row">{{template "provider-logo" .Info.Icon}}<span class="body"><span class="name">{{.Info.Name}}</span>{{template "provider-mark" .}}</span><a class="button" href="/settings/embeddings">Cambiar</a></div>
-</section>{{end}}
+{{template "card-close"}}{{end}}
 
 {{/* Resultado de «Probar conexión». */ -}}
 {{define "embedding-test"}}<span class="notice notice-{{.Kind}}" role="status">{{.Message}}</span>{{end}}

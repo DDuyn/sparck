@@ -3,12 +3,11 @@
 {{with .Detail}}<main id="content" class="settings provider-detail">
 <p><a href="{{.Base}}">{{template "icon" "back"}}Todos los Proveedores</a></p>
 <header class="detail-head">{{template "provider-logo" .Info.Icon}}<div><h1>{{.Info.Name}}</h1><p class="muted">{{.Info.Description}}</p>{{template "provider-tags" .Info.Tags}}</div></header>
-{{if .Saved}}<section class="panel done-card" role="status">
-<h2>{{template "icon" "check"}}Activado</h2>
+{{if .Saved}}{{template "card-open" (card "Activado" true "class" "done-card" "icon" "check" "role" "status")}}
 {{with .Progress}}<p>Sparck está calculando los vectores de tus documentos; cuando termine, la búsqueda también los encontrará por significado. Puedes seguir usándolo mientras tanto.</p>
 {{template "embedding-progress" .}}{{else}}<p>Sparck busca por palabras. Puedes activar la búsqueda por significado cuando quieras desde Ajustes.</p>{{end}}
 <p class="actions">{{if .Welcome}}<a class="button primary" href="/">Ir a la biblioteca</a>{{else}}<a class="button primary" href="/settings">Volver a Ajustes</a>{{end}}</p>
-</section>
+{{template "card-close"}}
 {{else}}
 {{with .Errors.provider}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 <form method="post" action="/settings/embeddings" class="embeddings-form">
@@ -16,12 +15,12 @@
 {{if .Welcome}}<input type="hidden" name="context" value="welcome">
 {{end}}
 <ol class="steps">
-<li class="step"><details class="step-fold"{{if .PrepareOpen}} open{{end}}><summary><h2>Prepáralo</h2></summary>
+<li class="step">{{template "card-open" (card "Prepáralo" .PrepareOpen)}}
 <p>{{.Info.Prepare}}</p>
 {{with .Info.Links}}<ul class="doc-links">{{range .}}<li><a class="ext" href="{{.URL}}" target="_blank" rel="noopener">{{.Label}}{{template "icon" "ext"}}</a></li>{{end}}</ul>{{end}}
 {{with .Command}}<p>Ábrelo en una terminal:</p>{{template "command" .}}{{end}}
-</details></li>
-{{if .HasConnection}}<li class="step"><details class="step-fold" open><summary><h2>Conexión</h2></summary>
+{{template "card-close"}}</li>
+{{if .HasConnection}}<li class="step">{{template "card-open" (card "Conexión" true)}}
 {{if .Provider.AsksEndpoint}}<details class="adv"{{if .EndpointOpen}} open{{end}}><summary>{{if .Provider.DefaultEndpoint}}Dirección del servidor: <code>{{.Provider.DefaultEndpoint}}</code>{{else}}Dirección del servidor{{end}}</summary>
 {{if .Provider.DefaultEndpoint}}<p class="muted">Es una dirección de <em>tu propio equipo</em>, no de internet: normalmente no hay que tocarla. Cámbiala solo si {{.Info.Name}} está en otra máquina.</p>{{end}}
 <label>Dirección <input name="endpoint" value="{{.Endpoint}}" placeholder="http://localhost:1234/v1" autocomplete="off" spellcheck="false"></label>
@@ -36,14 +35,14 @@
 <label>Variable de entorno que contiene la clave <span class="muted">(tiene prioridad sobre la clave guardada)</span>
 <input name="api_key_env" value="{{.KeyEnv}}" placeholder="OPENAI_API_KEY" autocomplete="off" spellcheck="false"></label></details>{{end}}
 <p class="actions"><button type="button" hx-post="/settings/embeddings/check" hx-include="closest form" hx-target="#check-result" hx-swap="outerHTML">Comprobar</button> <span id="check-result" aria-live="polite"{{if .CheckReady}} hx-target="this" hx-post="/settings/embeddings/check" hx-include="closest form" hx-trigger="load" hx-swap="outerHTML"{{end}}></span></p>
-</details></li>{{end}}
-{{if .HasModel}}<li class="step"><details class="step-fold" open><summary><h2>Modelo</h2></summary>
+{{template "card-close"}}</li>{{end}}
+{{if .HasModel}}<li class="step">{{template "card-open" (card "Modelo" true)}}
 <div id="model-choices">{{template "model-choices-body" .}}</div>
-</details></li>{{end}}
-<li class="step"><details class="step-fold" open><summary><h2>Guardar y activar</h2></summary>
+{{template "card-close"}}</li>{{end}}
+<li class="step">{{template "card-open" (card "Guardar y activar" true)}}
 {{if .HasModel}}<p class="actions"><button type="button" hx-post="/settings/embeddings/test" hx-include="closest form" hx-target="#embedding-test" hx-swap="innerHTML">Probar conexión</button> <span class="muted">Opcional.</span> <span id="embedding-test" aria-live="polite"></span></p>{{end}}
 <p class="actions"><button type="submit" class="primary">{{if .HasModel}}Guardar y activar{{else}}Usar solo texto{{end}}</button></p>
-</details></li>
+{{template "card-close"}}</li>
 </ol>
 </form>{{end}}
 </main>{{end}}

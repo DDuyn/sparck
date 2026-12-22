@@ -1,0 +1,7 @@
+{{/* La tarjeta, el único contenedor de las páginas: un <details> cuyo <summary>
+es el título, así que se pliega en todas partes, también sin JavaScript. Se usa
+en pareja: {{template "card-open" (card "Título" true "id" "x")}} … {{template "card-close"}}.
+Los atributos opcionales van por pares: id, class, icon y role. */ -}}
+{{define "card-open"}}<details class="card{{with .Class}} {{.}}{{end}}"{{with .ID}} id="{{.}}"{{end}}{{with .Role}} role="{{.}}"{{end}}{{if .Open}} open{{end}}><summary class="card-head"><h2>{{with .Icon}}{{template "icon" .}}{{end}}{{.Title}}</h2></summary>
+<div class="card-body">{{end}}
+{{define "card-close"}}</div></details>{{end}}

@@ -460,22 +460,26 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .lede { font-size: 18px; color: var(--muted); }
 
 .settings { max-width: 760px; margin: 0; padding: 24px 0 64px; }
-.panel { margin: 0 0 24px; padding: 18px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); }
-.panel h2 { margin: 0 0 12px; font-size: 22px; font-style: italic; }
-.panel > form > p.muted, .panel .help { font-size: 14px; }
-.panel .help { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
-.panel .help p { margin: 0 0 6px; }
-.panel .help ol { margin: 0 0 6px; padding-left: 1.4em; }
+/* La tarjeta (plantilla card-open/card-close): el único contenedor, plegable por su título. */
+.card { margin: 0 0 24px; padding: 18px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.card-head::-webkit-details-marker { display: none; }
+.card-head::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+.card[open] > .card-head::after { transform: rotate(-135deg); }
+.card-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 22px; font-style: italic; }
+.card-body { margin-top: 12px; }
+.card > form > p.muted, .card .help { font-size: 14px; }
+.card .help { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
+.card .help p { margin: 0 0 6px; }
+.card .help ol { margin: 0 0 6px; padding-left: 1.4em; }
 
-.panel label, .step label { display: grid; gap: 4px; margin: 0 0 10px; font-size: 14px; }
-.panel input:not([type="checkbox"]), .panel textarea, .panel select,
-.step input:not([type="checkbox"]):not([type="radio"]), .step select {
+.card label { display: grid; gap: 4px; margin: 0 0 10px; font-size: 14px; }
+.card input:not([type="checkbox"]):not([type="radio"]), .card textarea, .card select {
   width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--bg); color: var(--fg); font: inherit;
 }
-.panel textarea { font-family: var(--mono); font-size: 13px; }
-.panel input:focus, .panel textarea:focus, .panel select:focus,
-.step input:focus, .step select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.card textarea { font-family: var(--mono); font-size: 13px; }
+.card input:focus, .card textarea:focus, .card select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .source-row { background: var(--bg-soft); border-radius: 6px; box-shadow: none; }
 .source-row input, .source-row textarea { background: var(--card); }
 .patterns summary { cursor: pointer; font-size: 14px; color: var(--muted); }
@@ -547,9 +551,11 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .detail-head h1 { margin: 0; font-size: 32px; font-style: italic; }
 .detail-head p { margin: 2px 0 6px; }
 .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 16px; }
-.step { counter-increment: step; position: relative; padding: 14px 18px 14px 56px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); }
-.step::before { content: counter(step); position: absolute; left: 16px; top: 14px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-.step h2 { margin: 0 0 8px; font-size: 20px; font-style: italic; }
+.step { counter-increment: step; position: relative; }
+.step > .card { margin: 0; padding: 14px 18px 14px 56px; }
+.step::before { content: counter(step); position: absolute; z-index: 1; left: 16px; top: 14px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.step .card-head h2 { font-size: 20px; }
+.step .card-body { margin-top: 8px; }
 .doc-links { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; padding: 0; }
 .ext .icon { width: 12px; height: 12px; margin-left: 3px; }
 .cmd-row { display: flex; align-items: center; gap: 8px; }
@@ -566,13 +572,6 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .model-list details { margin: .5rem 0; }
 
 /* Tarjeta de «Activado» tras guardar el Proveedor, con el avance del cálculo. */
-.done-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--notice-ok-fg); }
+.done-card .card-head h2 { color: var(--notice-ok-fg); }
 .done-card .progress p { margin: 10px 0 6px; }
 .done-card progress { width: 100%; height: 8px; accent-color: var(--accent); }
-
-/* Cada paso del detalle se pliega con su título; sin JavaScript también. */
-.step-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
-.step-fold > summary::-webkit-details-marker { display: none; }
-.step-fold > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
-.step-fold[open] > summary::after { transform: rotate(-135deg); }
-.step-fold:not([open]) > summary h2 { margin: 0; }
