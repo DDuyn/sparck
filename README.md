@@ -126,7 +126,7 @@ En **Ajustes → Búsqueda semántica** eliges el Proveedor entre opciones prepa
 
 ### Preguntar a la biblioteca
 
-Con la sección `librarian`, la página **Preguntar** (`/ask`) responde solo con lo que dicen tus Documentos y cita la sección. Es un Proveedor aparte del de embeddings:
+La página **Preguntar** (`/ask`) responde solo con lo que dicen tus Documentos y cita la sección. Usa un Proveedor aparte del de embeddings, que se elige en **Ajustes → Bibliotecario** y se aplica sin reiniciar. En el YAML es la sección `librarian`:
 
 ```yaml
 librarian:
