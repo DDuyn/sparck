@@ -1,8 +1,11 @@
 package library
 
 import (
+	"context"
 	"errors"
 
+	"github.com/dduyn/sparck/internal/librarian"
+	"github.com/dduyn/sparck/internal/model"
 	"github.com/dduyn/sparck/internal/provider"
 )
 
@@ -23,4 +26,49 @@ func librarianSettings(c LibrarianConfig, keys provider.Keys) (provider.Settings
 		return s, errors.New(err.Error())
 	}
 	return s, nil
+}
+
+// Answer es lo que el Bibliotecario contesta a una pregunta.
+type Answer = librarian.Answer
+
+// Passage es un Fragmento consultado por el Bibliotecario.
+type Passage = model.Passage
+
+// CitationHref es la dirección de la sección exacta de un Fragmento consultado.
+func CitationHref(p Passage) string { return librarian.Href(p) }
+
+// LibrarianInfo dice quién responde las preguntas.
+type LibrarianInfo struct {
+	Provider string // id del catálogo; "none" sin Proveedor
+	Model    string
+}
+
+// Librarian devuelve el Proveedor y el modelo vigentes del Bibliotecario.
+func (l *Library) Librarian() LibrarianInfo {
+	s := l.librarianSettings()
+	p, _ := provider.ProviderOf(s.Adapter, s.Endpoint)
+	return LibrarianInfo{Provider: p.ID, Model: s.Model}
+}
+
+// ErrNoLibrarian indica que el Bibliotecario no tiene Proveedor.
+var ErrNoLibrarian = errors.New("librarian: no provider selected")
+
+// Ask pregunta al Bibliotecario sobre los Documentos que cumplen los filtros.
+// El fallo del Proveedor va en Answer.Cause, no en el error.
+func (l *Library) Ask(ctx context.Context, question string, filters ...Filter) (Answer, error) {
+	s := l.librarianSettings()
+	if s.Adapter == "none" {
+		return Answer{}, ErrNoLibrarian
+	}
+	var f model.Filters
+	for _, apply := range filters {
+		apply(&f)
+	}
+	return l.asker.Ask(ctx, s, question, f)
+}
+
+func (l *Library) librarianSettings() provider.Settings {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.librarian
 }

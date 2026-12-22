@@ -13,6 +13,7 @@ import (
 	"github.com/dduyn/sparck/internal/config"
 	"github.com/dduyn/sparck/internal/embedding"
 	"github.com/dduyn/sparck/internal/indexer"
+	"github.com/dduyn/sparck/internal/librarian"
 	"github.com/dduyn/sparck/internal/model"
 	"github.com/dduyn/sparck/internal/provider"
 	"github.com/dduyn/sparck/internal/render"
@@ -147,6 +148,7 @@ type Library struct {
 	librarian provider.Settings // ajustes resueltos del Bibliotecario vigente; protegido por mu
 
 	searcher *retrieval.Searcher
+	asker    *librarian.Librarian
 	engine   *indexer.Engine // indexado, Proveedor y vigilantes: aplica las configuraciones
 }
 
@@ -164,7 +166,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	librarian, err := librarianSettings(cfg.Librarian, provider.Keys{CredentialsPath: credsPath, Getenv: o.env()})
+	librarianCfg, err := librarianSettings(cfg.Librarian, provider.Keys{CredentialsPath: credsPath, Getenv: o.env()})
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +186,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	searcher := retrieval.New(st, func() retrieval.Embedder { return eng.Embedder() })
-	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarian, searcher: searcher, engine: eng}, nil
+	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarianCfg, searcher: searcher, asker: librarian.New(searcher), engine: eng}, nil
 }
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.

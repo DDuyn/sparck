@@ -36,6 +36,8 @@ type Library interface {
 	Specs(ctx context.Context) ([]library.SpecGroup, error)
 	Overview(ctx context.Context) (library.Overview, error)
 	Status(ctx context.Context) (library.Status, error)
+	Librarian() library.LibrarianInfo
+	Ask(ctx context.Context, question string, filters ...library.Filter) (library.Answer, error)
 	Config() library.Config
 	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
 	ValidateProvider(id string, c library.EmbeddingsConfig, key string) error
@@ -68,7 +70,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome", "providers", "provider"} {
+	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome", "providers", "provider", "ask"} {
 		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon, "card": newCard}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/card.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
@@ -86,6 +88,8 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /specs", s.specs)
 	mux.HandleFunc("GET /status", s.status)
+	mux.HandleFunc("GET /ask", s.askPage)
+	mux.HandleFunc("POST /ask", s.ask)
 	mux.HandleFunc("GET /welcome", s.welcome)
 	mux.HandleFunc("POST /welcome", s.welcomeSave)
 	mux.HandleFunc("GET /settings", s.settings)
@@ -138,6 +142,7 @@ type pageData struct {
 	Catalog   *catalogView            // /settings/embeddings
 	Detail    *embeddingsView         // /settings/embeddings/<proveedor>
 	Specs     []specView
+	Ask       *askView  // /ask
 	Backlinks []docLink // documento: quién lo enlaza
 
 	Message string // páginas de error
