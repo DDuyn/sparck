@@ -641,9 +641,9 @@ html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, .page-head) 
 html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, .page-head) .sleepy { display: inline; }
 html[data-librarian="none"] :is(.librarian-button, .ask-panel-head, .page-head) .pupils { transform: translateY(1.5px); }
 /* El saludo al elegirlo. */
-.librarian-button[data-greeting] .character { animation: character-hop .6s ease-out 2; }
-.librarian-button[data-greeting] .character .eyes-open { display: none; }
-.librarian-button[data-greeting] .character .happy { display: inline; }
+html .librarian-button[data-greeting] .character { animation: character-hop .6s ease-out 2; }
+html .librarian-button[data-greeting] .character .eyes-open { display: none; }
+html .librarian-button[data-greeting] .character .happy { display: inline; }
 @keyframes character-hover { 0%, 100% { transform: translate(-2px, 0) rotate(-4deg); } 50% { transform: translate(2px, -2px) rotate(4deg); } }
 @keyframes character-scan { 0%, 100% { transform: translateX(-1.6px); } 50% { transform: translateX(1.6px); } }
 @keyframes character-page { 0% { transform: scaleX(1); } 80%, 100% { transform: scaleX(-1); } }

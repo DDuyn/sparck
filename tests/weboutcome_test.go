@@ -113,6 +113,8 @@ func TestTheStylesheetGivesEveryCharacterTheFourStates(t *testing.T) {
 			mustContain(t, d, `class="`+piece+`"`)
 		}
 	}
+	// The greeting is as specific as a state and comes later: it wins over one.
+	mustContain(t, css, "html .librarian-button[data-greeting] .character")
 	// With reduced motion nothing moves; the face still changes.
 	mustContain(t, css, "@media (prefers-reduced-motion: reduce)", "animation: none !important")
 }
