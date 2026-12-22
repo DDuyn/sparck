@@ -27,7 +27,29 @@ type turnView struct {
 	Problem   string        // el Proveedor falló: causa y ayuda
 	Writing   bool          // la Respuesta aún no ha terminado
 	Stopped   bool
+	Outcome   string // cómo ha terminado, para el Personaje; vacío mientras se escribe
 	Fragments []fragmentView
+}
+
+// Los desenlaces de una pregunta.
+const (
+	outcomeFound       = "found"       // Respuesta con Citas
+	outcomeNone        = "none"        // no lo encuentra
+	outcomeFailed      = "failed"      // el Proveedor falló, aunque quede texto a medias
+	outcomeInterrupted = "interrupted" // no llegó a terminar
+)
+
+// outcome es el desenlace de una pregunta ya contestada.
+func (v turnView) outcome() string {
+	switch {
+	case v.Problem != "":
+		return outcomeFailed
+	case v.Stopped:
+		return outcomeInterrupted
+	case v.Answer != "":
+		return outcomeFound
+	}
+	return outcomeNone
 }
 
 // turnOf pinta un estado. html es el de su Respuesta.
@@ -44,6 +66,9 @@ func (s *server) turnOf(t turnState, html string, writing bool) turnView {
 			Number: i + 1, Title: p.Title, Breadcrumb: p.Breadcrumb, Source: p.Source, Path: p.Path,
 			Href: library.CitationHref(p),
 		})
+	}
+	if !writing {
+		v.Outcome = v.outcome()
 	}
 	// Si se corta a medias, lo que queda en la página está interrumpido.
 	t.Stopped = t.Stopped || writing
