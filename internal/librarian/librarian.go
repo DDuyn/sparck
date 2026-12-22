@@ -147,8 +147,13 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 		return Answer{}, ctx.Err()
 	}
 	if err != nil {
-		log.Print(err)
 		a.Cause = provider.Classify(err)
+		if len(thread) > 0 {
+			// La pregunta sale del Hilo y el Proveedor puede repetirla en su error.
+			log.Printf("librarian: answering failed (%s)", a.Cause)
+		} else {
+			log.Print(err)
+		}
 		return a, nil
 	}
 	if a.HTML, err = answerHTML(reply, hrefs); err != nil {
@@ -178,7 +183,8 @@ func (l *Librarian) rewrite(ctx context.Context, s provider.Settings, thread []T
 		return "", err
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(reply), "\n")
-	return strings.Trim(line, " \t\r\"'«»“”"), nil
+	// Un modelo que responde en vez de reescribir no puede llenar el contexto.
+	return truncate(strings.Trim(line, " \t\r\"'«»“”"), maxQuestionRunes), nil
 }
 
 // truncate deja en text como mucho limit caracteres.

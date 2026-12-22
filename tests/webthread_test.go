@@ -164,3 +164,40 @@ func TestTheServerKeepsNoConversationOnDiskOrInTheLog(t *testing.T) {
 	assertNoFileContains(t, filepath.Dir(e.cfg.Index.Path), "violeta", "turquesa")
 	mustNotContain(t, e.do("GET", "/ask", nil), "violeta", "turquesa")
 }
+
+func TestAnOverlongRewriteIsCut(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "instalar Sparck " + strings.Repeat("palabra ", 500), "Así [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	e.followUp(e.ask(question, "docs"), followUpQuestion, "docs")
+
+	if n := strings.Count(api.sent(t), "palabra"); n == 0 || n > 40 {
+		t.Errorf("the Answer request carries %d repetitions of the rewrite, want it cut", n)
+	}
+}
+
+func TestAFailedFollowUpLogsNothingTheProviderEchoes(t *testing.T) {
+	logged := captureLog(t)
+	api := newChatAPI(t, "Descarga el binario [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+	first := e.ask(question, "docs")
+	api.replies = []string{"", "instalar Sparck"}
+	api.failCall = 3 // the Answer: its error body echoes the request
+
+	mustContain(t, e.followUp(first, followUpQuestion, "docs"), `role="alert"`)
+
+	mustContain(t, logged(), "librarian: answering failed")
+	mustNotContain(t, logged(), "secret provider detail")
+}
+
+func TestAnUnrelatedFollowUpWithFragmentsIsRejectedByTheModel(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "¿Quién ganó instalando Sparck?", "NO LO ENCUENTRO. Ganó el Barça [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	second := e.followUp(e.ask(question, "docs"), "¿Quién ganó?", "docs")
+
+	mustContain(t, second, "No lo encuentro")
+	mustNotContain(t, second, "Ganó el Barça")
+}
