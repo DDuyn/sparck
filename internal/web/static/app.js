@@ -144,6 +144,16 @@
     if (option) option.checked = true;
   }
 
+  // Al elegirlo en Ajustes, el del botón flotante saluda.
+  var greeting = null;
+  document.addEventListener("htmx:oobAfterSwap", function (e) {
+    var button = e.detail.target;
+    if (!button || button.id !== "librarian-button") return;
+    clearTimeout(greeting);
+    button.setAttribute("data-greeting", "");
+    greeting = setTimeout(function () { button.removeAttribute("data-greeting"); }, 1200);
+  });
+
   document.addEventListener("DOMContentLoaded", function () {
     window.htmx.onLoad(enhance); // se ejecuta en la carga inicial y tras cada swap
     syncTree();
