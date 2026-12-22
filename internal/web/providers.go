@@ -214,6 +214,7 @@ func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, welcome 
 	v := s.newEmbeddingsView(p)
 	if library.ProviderOf(cfg).ID == p.ID {
 		v = s.viewFromConfig(cfg)
+		v.Configured = p.Adapter != "none"
 	}
 	v.Welcome = welcome
 	s.renderProvider(w, r, http.StatusOK, v)
@@ -226,6 +227,10 @@ func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, welcome 
 func (v *embeddingsView) Command() string {
 	return strings.ReplaceAll(v.Info.Command, "{model}", v.Provider.DefaultModel)
 }
+
+// PrepareOpen: «Prepáralo» va abierto salvo que el Proveedor ya esté
+// configurado, porque entonces ya se hizo.
+func (v *embeddingsView) PrepareOpen() bool { return !v.Configured }
 
 // HasConnection dice si existe el paso «Conexión»: solo si el Proveedor pide
 // dirección o clave.

@@ -569,3 +569,10 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .done-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--notice-ok-fg); }
 .done-card .progress p { margin: 10px 0 6px; }
 .done-card progress { width: 100%; height: 8px; accent-color: var(--accent); }
+
+/* Cada paso del detalle se pliega con su título; sin JavaScript también. */
+.step-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.step-fold > summary::-webkit-details-marker { display: none; }
+.step-fold > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+.step-fold[open] > summary::after { transform: rotate(-135deg); }
+.step-fold:not([open]) > summary h2 { margin: 0; }

@@ -39,6 +39,9 @@ type embeddingsView struct {
 	Saved      bool
 	// Welcome dice que el detalle se muestra en el paso 2 de la bienvenida.
 	Welcome bool
+	// Configured dice que este Proveedor es el de la configuración vigente
+	// (y no es «Solo texto», que es lo que hay sin elegir nada).
+	Configured bool
 	// Progress es el avance del cálculo tras guardar; nil sin Proveedor.
 	Progress *progressView
 }

@@ -16,12 +16,12 @@
 {{if .Welcome}}<input type="hidden" name="context" value="welcome">
 {{end}}
 <ol class="steps">
-<li class="step"><h2>Prepáralo</h2>
+<li class="step"><details class="step-fold"{{if .PrepareOpen}} open{{end}}><summary><h2>Prepáralo</h2></summary>
 <p>{{.Info.Prepare}}</p>
 {{with .Info.Links}}<ul class="doc-links">{{range .}}<li><a class="ext" href="{{.URL}}" target="_blank" rel="noopener">{{.Label}}{{template "icon" "ext"}}</a></li>{{end}}</ul>{{end}}
 {{with .Command}}<p>Ábrelo en una terminal:</p>{{template "command" .}}{{end}}
-</li>
-{{if .HasConnection}}<li class="step"><h2>Conexión</h2>
+</details></li>
+{{if .HasConnection}}<li class="step"><details class="step-fold" open><summary><h2>Conexión</h2></summary>
 {{if .Provider.AsksEndpoint}}<details class="adv"{{if .EndpointOpen}} open{{end}}><summary>{{if .Provider.DefaultEndpoint}}Dirección del servidor: <code>{{.Provider.DefaultEndpoint}}</code>{{else}}Dirección del servidor{{end}}</summary>
 {{if .Provider.DefaultEndpoint}}<p class="muted">Es una dirección de <em>tu propio equipo</em>, no de internet: normalmente no hay que tocarla. Cámbiala solo si {{.Info.Name}} está en otra máquina.</p>{{end}}
 <label>Dirección <input name="endpoint" value="{{.Endpoint}}" placeholder="http://localhost:1234/v1" autocomplete="off" spellcheck="false"></label>
@@ -36,14 +36,14 @@
 <label>Variable de entorno que contiene la clave <span class="muted">(tiene prioridad sobre la clave guardada)</span>
 <input name="api_key_env" value="{{.KeyEnv}}" placeholder="OPENAI_API_KEY" autocomplete="off" spellcheck="false"></label></details>{{end}}
 <p class="actions"><button type="button" hx-post="/settings/embeddings/check" hx-include="closest form" hx-target="#check-result" hx-swap="outerHTML">Comprobar</button> <span id="check-result" aria-live="polite"{{if .CheckReady}} hx-target="this" hx-post="/settings/embeddings/check" hx-include="closest form" hx-trigger="load" hx-swap="outerHTML"{{end}}></span></p>
-</li>{{end}}
-{{if .HasModel}}<li class="step"><h2>Modelo</h2>
+</details></li>{{end}}
+{{if .HasModel}}<li class="step"><details class="step-fold" open><summary><h2>Modelo</h2></summary>
 <div id="model-choices">{{template "model-choices-body" .}}</div>
-</li>{{end}}
-<li class="step"><h2>Guardar y activar</h2>
+</details></li>{{end}}
+<li class="step"><details class="step-fold" open><summary><h2>Guardar y activar</h2></summary>
 {{if .HasModel}}<p class="actions"><button type="button" hx-post="/settings/embeddings/test" hx-include="closest form" hx-target="#embedding-test" hx-swap="innerHTML">Probar conexión</button> <span class="muted">Opcional.</span> <span id="embedding-test" aria-live="polite"></span></p>{{end}}
 <p class="actions"><button type="submit" class="primary">{{if .HasModel}}Guardar y activar{{else}}Usar solo texto{{end}}</button></p>
-</li>
+</details></li>
 </ol>
 </form>{{end}}
 </main>{{end}}
