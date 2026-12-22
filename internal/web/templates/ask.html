@@ -4,7 +4,7 @@
 <main id="content" class="settings ask">
 <header class="page-head">{{template "icon" "zap"}}<h1>Preguntar</h1></header>
 {{with .Ask}}{{if not .Provider}}<p>El Bibliotecario responde preguntas solo con lo que dicen tus Documentos y cita la sección de donde sale cada cosa.</p>
-<p>Aún no tiene Proveedor: añade la sección <code>librarian</code> a tu <code>sparck.yaml</code>, con <code>provider</code> y <code>model</code>, y reinicia Sparck. El archivo que se usa aparece en <a href="/settings">Ajustes</a>.</p>
+<p>Aún no tiene Proveedor. <a href="/settings/librarian">Elígelo en Ajustes</a>.</p>
 {{else}}<p class="muted">Responde {{.Model}} ({{.Provider}}), solo con lo que dicen tus Documentos.</p>
 <div class="ask-notice">{{template "notice" $}}</div>
 <form class="ask-form" method="post" action="/ask" hx-boost="false">

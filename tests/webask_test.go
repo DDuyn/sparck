@@ -176,7 +176,7 @@ func TestMenuLeadsToAsk(t *testing.T) {
 func TestAskWithoutProviderExplainsItAndLinksToSettings(t *testing.T) {
 	e := newAskEnv(t, library.LibrarianConfig{})
 	for _, body := range []string{e.do("GET", "/ask", nil), e.ask(question, "")} {
-		mustContain(t, body, "librarian", `href="/settings"`)
+		mustContain(t, body, "Aún no tiene Proveedor", `href="/settings/librarian"`)
 		mustNotContain(t, body, `name="question"`)
 	}
 }

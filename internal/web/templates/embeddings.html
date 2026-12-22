@@ -36,7 +36,11 @@
 
 {{/* Resultado de «Comprobar»: sustituye a #check-result y rehace #model-choices (fuera de banda). */ -}}
 {{define "embedding-check"}}<span id="check-result" class="notice notice-{{.Kind}}" role="status">{{.Message}}</span>
-<div id="model-choices" hx-swap-oob="outerHTML">{{template "model-choices-body" .Detail}}</div>{{end}}
+<div id="model-choices" hx-swap-oob="outerHTML">{{template "model-choices-body" .Detail}}</div>{{if .Detail.Librarian}}
+<div id="privacy-warning" hx-swap-oob="outerHTML">{{template "privacy-warning-body" .Detail}}</div>{{end}}{{end}}
+
+{{/* El aviso de que los Documentos salen del equipo, según la dirección del Proveedor. */ -}}
+{{define "privacy-warning-body"}}{{with .Privacy}}<p class="notice notice-warn">{{.}}</p>{{end}}{{end}}
 
 {{/* El avance del cálculo en la tarjeta de «Activado»: se pide cada 2 s hasta que termina. */ -}}
 {{define "embedding-progress"}}{{if .}}<div id="embedding-progress" class="progress"{{if not .Done}} hx-get="/settings/embeddings/progress" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML"{{end}} aria-live="polite">

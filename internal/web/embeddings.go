@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -134,6 +136,38 @@ func (s *server) keyState(purpose library.Purpose, c library.EmbeddingsConfig) l
 		return s.lib.LibrarianKey(library.LibrarianConfig{APIKeyRef: c.APIKeyRef, APIKeyEnv: c.APIKeyEnv}, "")
 	}
 	return s.lib.EmbeddingsKey(c, "")
+}
+
+// Privacy es el aviso de que el Bibliotecario mandará Documentos fuera del
+// equipo; vacío si la dirección es del propio equipo o no hay Proveedor.
+func (v *providerView) Privacy() string {
+	const sent = "se le enviarán trozos de tus Documentos junto con cada pregunta."
+	if !v.Librarian() || v.Provider.Adapter == "none" {
+		return ""
+	}
+	endpoint := v.Endpoint
+	if endpoint == "" {
+		endpoint = v.Provider.DefaultEndpoint
+	}
+	switch {
+	case endpoint == "":
+		return "Si la dirección no es de tu equipo, " + sent
+	case onThisComputer(endpoint):
+		return ""
+	}
+	return "Este Proveedor no está en tu equipo: " + sent
+}
+
+// onThisComputer dice si la dirección es del propio equipo. Lo que no se sabe
+// leer no lo es.
+func onThisComputer(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
 }
 
 // embeddingsForm es lo que el usuario envió.

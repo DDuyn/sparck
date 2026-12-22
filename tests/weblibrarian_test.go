@@ -221,3 +221,43 @@ func TestTheLibrarianCheckIsProtectedAndAsksByItselfWhenItCan(t *testing.T) {
 	mustContain(t, librarianDetail(e, "ollama"), auto)
 	mustNotContain(t, librarianDetail(e, "openai"), auto)
 }
+
+const sentAway = "se le enviarán trozos de tus Documentos"
+
+func TestChoosingAProviderOutsideThisComputerWarnsThatDocumentsAreSent(t *testing.T) {
+	e := newSettingsEnv(t)
+	mustContain(t, librarianDetail(e, "openai"), sentAway)
+	mustContain(t, librarianDetail(e, "other"), "Si la dirección no es de tu equipo, "+sentAway)
+	mustNotContain(t, librarianDetail(e, "ollama"), sentAway)
+	mustNotContain(t, librarianDetail(e, "none"), sentAway)
+	mustNotContain(t, detail(e, "openai"), sentAway) // the embeddings pages are untouched
+
+	for endpoint, remote := range map[string]bool{
+		"http://192.168.1.20:11434": true,
+		"http://gpu.example:11434":  true,
+		"gpu.example:11434":         true,
+		"http://localhost:11434":    false,
+		"http://127.0.0.1:1234":     false,
+		"http://[::1]:11434":        false,
+		"http://0.0.0.0:11434":      false,
+	} {
+		rec := e.do("POST", "/settings/librarian", librarianForm("ollama", endpoint, "m"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d", endpoint, rec.Code)
+		}
+		for where, body := range map[string]string{"saved": rec.Body.String(), "detail": librarianDetail(e, "ollama")} {
+			if got := strings.Contains(body, sentAway); got != remote {
+				t.Errorf("%s, %s: warned = %v, want %v", endpoint, where, got, remote)
+			}
+		}
+	}
+}
+
+func TestCheckingAnAddressOutsideThisComputerUpdatesTheWarning(t *testing.T) {
+	e := newSettingsEnv(t)
+	body := librarianCheck(e, librarianForm("ollama", "http://gpu.invalid:11434", ""))
+	mustContain(t, body, `<div id="privacy-warning" hx-swap-oob="outerHTML">`, sentAway)
+	local := librarianCheck(e, librarianForm("ollama", ollamaWithModels(t, "m").URL, ""))
+	mustContain(t, local, `<div id="privacy-warning" hx-swap-oob="outerHTML">`)
+	mustNotContain(t, local, sentAway)
+}
