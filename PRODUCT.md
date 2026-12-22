@@ -87,7 +87,7 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 | `GET /static/...` | Recursos embebidos. |
 
 - Tras guardar, la respuesta lleva `HX-Trigger: sparck:refresh-status` para que el indicador de estado se actualice al momento; los embeddings pendientes se ven avanzar ahí.
-- Las tarjetas de Ajustes, la bienvenida y el detalle del Proveedor son un mismo componente: un `<details>` cuyo título es el `<summary>`, plegable también sin JavaScript. Salen abiertas salvo «Prepáralo» en el detalle de un Proveedor ya configurado. No se recuerda lo que se pliega a mano.
+- Las tarjetas de Inicio (una por Fuente), Ajustes, la bienvenida y el detalle del Proveedor son un mismo componente: un `<details>` cuyo título es el `<summary>`, plegable también sin JavaScript. Salen abiertas salvo «Prepáralo» en el detalle de un Proveedor ya configurado. No se recuerda lo que se pliega a mano.
 - Toda vista tiene su URL y funciona al recargar o compartir. Con la cabecera `HX-Request` se devuelve solo el fragmento de página.
 - Un Documento inexistente o una ruta desconocida dan `404` con un mensaje claro; otros métodos distintos de GET/HEAD, `405`; un fallo interno, `500` sin detalles.
 - El HTML crudo del Markdown no se sirve.

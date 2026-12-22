@@ -19,9 +19,9 @@ func TestHomeShowsHeadlineTaglineAndASourceCardWithItsIcon(t *testing.T) {
 		`<header class="home-hero">`,
 		`<h1>Biblioteca</h1>`,
 		`<p class="lede">tu biblioteca, con chispa</p>`,
-		`<section class="source-card">`,
-		`<h2>`+icon("source")+`kit</h2>`,
+		`<details class="card source-card" open><summary class="card-head"><h2>`+icon("source")+`kit</h2></summary>`,
 	)
+	mustNotContain(t, body, `<section class="source-card">`)
 }
 
 func TestHomeRecentDocumentsAreReadableRowsWithTypeBadgeAndDate(t *testing.T) {
