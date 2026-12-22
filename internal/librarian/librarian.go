@@ -28,6 +28,9 @@ const defaultSilence = 2 * time.Minute
 // notFoundMark es lo que el modelo escribe cuando la respuesta no está.
 const notFoundMark = "no lo encuentro"
 
+// foreignMark es lo que escribe cuando la pregunta no es del tema de la biblioteca.
+const foreignMark = "pregunta ajena"
+
 const instructions = `Eres el bibliotecario de una biblioteca de documentación. Respondes en el idioma de la pregunta y solo con lo que dicen los fragmentos que la acompañan.
 - Cada afirmación lleva la referencia de su fragmento entre corchetes, como [1].
 - Si la respuesta no está en los fragmentos, o la pregunta es de otra cosa, responde exactamente: NO LO ENCUENTRO
@@ -63,13 +66,15 @@ type Retriever interface {
 }
 
 // Answer es lo que el Bibliotecario contesta a una pregunta. Con Cause, el
-// Proveedor falló; sin Cause y sin HTML, no lo encuentra.
+// Proveedor falló; sin Cause y sin HTML, no lo encuentra o, con Foreign, la
+// pregunta es ajena.
 type Answer struct {
 	HTML     string          // la Respuesta, segura para pintar; vacío si no la hay
 	Reply    string          // el texto del modelo del que sale HTML
 	Passages []model.Passage // Fragmentos consultados, en el orden de sus referencias
 	TextOnly bool            // no se pudo buscar por significado
 	Cause    provider.Cause
+	Foreign  bool // la pregunta no es del tema de la biblioteca
 }
 
 // Librarian responde preguntas.
@@ -162,6 +167,7 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	if a.HTML != "" {
 		a.Reply = reply
 	}
+	a.Foreign = saysForeign(reply)
 	return a, nil
 }
 
@@ -210,9 +216,9 @@ func hrefsOf(passages []model.Passage) []string {
 }
 
 // answerHTML es la Respuesta que hay en reply: vacía si el modelo dice que no
-// lo encuentra o no lleva ninguna Cita válida.
+// lo encuentra o que la pregunta es ajena, o no lleva ninguna Cita válida.
 func answerHTML(reply string, hrefs []string) (string, error) {
-	if saysNotFound(reply) {
+	if saysNotFound(reply) || saysForeign(reply) {
 		return "", nil
 	}
 	html, cited, err := render.Answer(reply, hrefs)
@@ -285,6 +291,20 @@ func saysNotFound(reply string) bool {
 		first = first[:end]
 	}
 	return strings.Contains(strings.ToLower(first), notFoundMark)
+}
+
+// saysForeign dice si el modelo declara que la pregunta es ajena: con la marca
+// en mayúsculas en cualquier parte, o siendo ella toda su primera frase. Es más
+// estricto que saysNotFound porque dar por ajena una pregunta que no lo es es peor.
+func saysForeign(reply string) bool {
+	if strings.Contains(reply, strings.ToUpper(foreignMark)) {
+		return true
+	}
+	first := fromFirstLetter(reply)
+	if end := strings.IndexAny(first, ".!?\n"); end >= 0 {
+		first = first[:end]
+	}
+	return strings.EqualFold(strings.TrimRight(first, " *_"), foreignMark)
 }
 
 // fromFirstLetter es text sin lo que precede a su primera letra.

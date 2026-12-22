@@ -21,7 +21,7 @@ pueden coincidir en el documento; por eso los ids llevan prefijo en el panel. */
 {{if .Answer}}<div class="answer markdown">{{.Answer}}</div>{{end}}
 {{if .Problem}}<p class="notice notice-warn" role="alert">{{.Problem}}</p>
 {{else if .Stopped}}<p class="notice notice-warn ask-note">Respuesta interrumpida.</p>
-{{else if not (or .Answer .Writing)}}<p class="answer">No lo encuentro en tus Documentos.</p>{{end}}
+{{else if not (or .Answer .Writing)}}<p class="answer">{{if .Foreign}}No es un tema de este proyecto.{{else}}No lo encuentro en tus Documentos.{{end}}</p>{{end}}
 {{with .Fragments}}<h3>Fragmentos consultados</h3>
 <ol class="fragments">{{range .}}<li value="{{.Number}}"><a href="{{.Href}}">{{.Title}}</a>{{if .Breadcrumb}} <span class="breadcrumb">{{.Breadcrumb}}</span>{{end}} <span class="muted">{{.Source}} · {{.Path}}</span></li>
 {{end}}</ol>{{end}}

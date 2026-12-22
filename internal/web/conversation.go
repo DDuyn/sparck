@@ -17,6 +17,7 @@ type turnState struct {
 	Fragments []library.Passage `json:"f,omitempty"` // sin su contenido
 	Cause     library.Cause     `json:"cause,omitempty"`
 	Stopped   bool              `json:"stopped,omitempty"` // no llegó a terminar
+	Foreign   bool              `json:"foreign,omitempty"` // la pregunta es ajena
 }
 
 // turnView es una pregunta del Hilo y lo contestado.
@@ -24,6 +25,7 @@ type turnView struct {
 	Question  string
 	State     string        // turnState codificado
 	Answer    template.HTML // vacío sin Problem, Writing ni Stopped: no lo encuentra
+	Foreign   bool          // sin Answer porque la pregunta es ajena
 	Problem   string        // el Proveedor falló: causa y ayuda
 	Writing   bool          // la Respuesta aún no ha terminado
 	Stopped   bool
@@ -55,7 +57,7 @@ func (v turnView) outcome() string {
 // turnOf pinta un estado. html es el de su Respuesta.
 func (s *server) turnOf(t turnState, html string, writing bool) turnView {
 	// html sale de render.Answer, que no deja HTML, imágenes ni enlaces del modelo.
-	v := turnView{Question: t.Question, Answer: template.HTML(html), Writing: writing, Stopped: t.Stopped && !writing}
+	v := turnView{Question: t.Question, Answer: template.HTML(html), Writing: writing, Stopped: t.Stopped && !writing, Foreign: t.Foreign}
 	if t.Cause != "" {
 		info := s.lib.Librarian()
 		p, _ := library.Lookup(info.Provider)
@@ -83,7 +85,7 @@ func (s *server) turnOf(t turnState, html string, writing bool) turnView {
 
 // answered es el estado de la pregunta con lo que el Bibliotecario ha contestado.
 func answered(question string, a library.Answer) turnState {
-	t := turnState{Question: question, Reply: a.Reply, Cause: a.Cause}
+	t := turnState{Question: question, Reply: a.Reply, Cause: a.Cause, Foreign: a.Foreign}
 	for _, p := range a.Passages {
 		p.Content = ""
 		t.Fragments = append(t.Fragments, p)
