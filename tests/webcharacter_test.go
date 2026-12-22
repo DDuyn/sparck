@@ -116,3 +116,25 @@ func TestSettingsOffersTheFiveCharactersAsRadiosEvenWithoutProvider(t *testing.T
 	mustBeChecked(t, p, "raven")
 	mustBeChecked(t, picker(t, e.do("GET", "/settings", nil, "Cookie", "sparck_character=fox").Body.String()), "fox")
 }
+
+func TestChoosingWithHtmxUpdatesThePickerTheButtonAndThePanelHeader(t *testing.T) {
+	e := newSettingsEnv(t)
+	page := e.do("GET", "/settings", nil).Body.String()
+	// The picker sends itself on every choice, and the targets of the swaps exist.
+	mustContain(t, page, `hx-post="`+characterRoute+`"`, `hx-trigger="change, submit"`, `hx-target="this"`,
+		`id="librarian-button"`, `id="ask-panel-character"`)
+
+	rec := chooseCharacter(e, "turtle", "HX-Request", "true")
+
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || len(rec.Result().Cookies()) != 1 {
+		t.Fatalf("status %d, cookies %v; want 200 and the cookie", rec.Code, rec.Result().Cookies())
+	}
+	mustBeChecked(t, picker(t, body), "turtle")
+	mustContain(t, body, `hx-swap-oob="innerHTML:#librarian-button"`, `hx-swap-oob="innerHTML:#ask-panel-character"`)
+	// The button, the panel header and the five options; nothing of the panel body.
+	if n := strings.Count(body, drawing("turtle")); n != 3 {
+		t.Errorf("%d drawings of the turtle, want 3\n%s", n, body)
+	}
+	mustNotContain(t, body, "<html", `id="page"`, "ask-panel-body")
+}

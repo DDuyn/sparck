@@ -627,6 +627,7 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .character-picker .character { width: 64px; height: 64px; }
 .character-save { margin-top: 12px; }
 html.js .character-save { display: none; }
+#ask-panel-character { display: contents; }
 @keyframes character-blink { 0%, 95%, 100% { opacity: 0; } 96%, 98% { opacity: 1; } }
 .librarian-button {
   position: fixed; right: 24px; bottom: 24px; z-index: 20; display: grid; place-items: center; width: 68px; height: 68px;

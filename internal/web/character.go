@@ -41,5 +41,9 @@ func (s *server) chooseCharacter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: characterCookie, Value: id, Path: "/", MaxAge: 365 * 24 * 60 * 60, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	if isPartial(r) {
+		s.renderPartial(w, "character-chosen", id)
+		return
+	}
 	http.Redirect(w, r, "/settings", http.StatusSeeOther)
 }
