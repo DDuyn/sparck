@@ -32,7 +32,7 @@
 </fieldset>
 {{else}}<p>Un modelo de embeddings convierte texto en números que se pueden comparar.{{with .Provider.DefaultModel}} Recomendado: <strong>{{.}}</strong>.{{end}}{{with .OtherModels}} También sirven: {{range $i, $m := .}}{{if $i}}, {{end}}<code>{{$m}}</code>{{end}}.{{end}} Puedes escribir otro.</p>
 <label>Modelo <input name="model" value="{{.Model}}" autocomplete="off" spellcheck="false"></label>
-{{end}}{{with .Errors.model}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}{{end}}
+{{end}}{{end}}
 
 {{/* Resultado de «Comprobar»: sustituye a #check-result y rehace #model-choices (fuera de banda). */ -}}
 {{define "embedding-check"}}<span id="check-result" class="notice notice-{{.Kind}}" role="status">{{.Message}}</span>

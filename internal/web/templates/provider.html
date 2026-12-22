@@ -38,6 +38,8 @@
 {{template "card-close"}}</li>{{end}}
 {{if .HasModel}}<li class="step">{{template "card-open" (card "Modelo" true)}}
 <div id="model-choices">{{template "model-choices-body" .}}</div>
+{{/* Fuera de #model-choices: la comprobación automática lo rehace y se llevaría el error. */ -}}
+{{with .Errors.model}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 {{template "card-close"}}</li>{{end}}
 <li class="step">{{template "card-open" (card "Guardar y activar" true)}}
 {{if .HasModel}}<p class="actions"><button type="button" hx-post="/settings/embeddings/test" hx-include="closest form" hx-target="#embedding-test" hx-swap="innerHTML">Probar conexión</button> <span class="muted">Opcional.</span> <span id="embedding-test" aria-live="polite"></span></p>{{end}}

@@ -208,3 +208,23 @@ func TestCheckDoesNotConfuseOtherTagsOrProvidersWithTheLatestTag(t *testing.T) {
 	body = e.do("POST", checkPath, url.Values{"provider": {"other"}, "endpoint": {oa.URL}, "model": {"my-embed"}}).Body.String()
 	mustContain(t, body, `value="my-embed:latest"`, `name="model_other" value="my-embed"`)
 }
+
+// After a 422 the detail checks the Provider by itself, and the answer replaces
+// #model-choices: the error of the field must live outside it to survive.
+func TestTheModelErrorSurvivesTheAutomaticCheck(t *testing.T) {
+	api := ollamaWithModels(t, "nomic-embed-text:latest")
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {"__other"}, "model_other": {""}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	body := rec.Body.String()
+	mustContain(t, body, `hx-trigger="load"`, "Indica el modelo.")
+	_, rest, ok := strings.Cut(body, `<div id="model-choices">`)
+	if !ok {
+		t.Fatal("no #model-choices")
+	}
+	replaced, kept, _ := strings.Cut(rest, "</div>")
+	mustNotContain(t, replaced, "Indica el modelo.")
+	mustContain(t, kept, `data-field="model"`)
+}
