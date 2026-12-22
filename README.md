@@ -124,6 +124,18 @@ La clave se lee de la variable que indica `api_key_env` y nunca se guarda en el 
 
 En **Ajustes → Búsqueda semántica** eliges el Proveedor entre opciones preparadas (Ninguno, OpenAI, Ollama y Otro compatible con OpenAI), que rellenan el endpoint y piden solo lo necesario. «Probar conexión» embebe un texto corto y te dice si funciona o por qué no (sin conexión, clave rechazada, modelo inexistente), y «Listar modelos» ofrece los que publica el Proveedor (Ollama y los compatibles que tengan `/models`). Al guardar se aplica sin reiniciar y los vectores se recalculan en segundo plano.
 
+### Preguntar a la biblioteca
+
+Con la sección `librarian`, la página **Preguntar** (`/ask`) responde solo con lo que dicen tus Documentos y cita la sección. Es un Proveedor aparte del de embeddings:
+
+```yaml
+librarian:
+  provider: ollama          # o openai, también para servidores compatibles
+  model: granite4.2:3b      # ollama pull granite4.2:3b
+```
+
+Admite `endpoint`, `api_key_env` y `api_key_ref` como `embeddings`. Con un Proveedor que no esté en tu equipo, la pregunta y hasta 4 fragmentos de tus Documentos salen hacia él.
+
 ## Uso
 
 ```sh

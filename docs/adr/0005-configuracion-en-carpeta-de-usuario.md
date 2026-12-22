@@ -18,5 +18,7 @@ Para usar Sparck había que copiar `sparck.example.yaml` a `sparck.yaml`, editar
 
 ## Consecuencias
 
+- La sección `librarian` (#44) sigue las mismas reglas de claves y de aplicación en caliente que `embeddings`, con Credenciales de nombres propios ([ADR 0006](0006-bibliotecario-modelo-datos-y-citas.md)).
+
 - Al guardar desde la interfaz se perderán los comentarios de un YAML escrito a mano (se avisará).
 - Las rutas relativas y el índice siguen resolviéndose respecto al archivo de configuración.

@@ -12,6 +12,7 @@ Equipos que trabajan con flujos spec-driven (speckit y similares) y agentes, y q
 - **Reindexa** de forma incremental (por hash) y, con `serve`, en caliente cuando cambian archivos.
 - **Lee**: árbol de navegación, Markdown renderizado (tablas, listas de tareas, código resaltado, mermaid), índice de contenidos, backlinks, metadatos y frontmatter, página de specs e inicio con contadores por Tipo y recientes.
 - **Busca** en vivo, con resultados agrupados por Documento, snippet resaltado y salto a la sección. Se puede filtrar por Fuente, Tipo e id de spec.
+- **Responde preguntas** (el Bibliotecario), si tiene Proveedor: solo con lo que dicen los Documentos y citando la sección.
 - **Muestra el estado**: Documentos, Fragmentos, embeddings embebidos y pendientes, y el último error del Proveedor como causa clasificada (sin conexión, clave rechazada, modelo inexistente u otro error) con la ayuda de ese Proveedor para resolverla, nunca su texto: el detalle va solo al registro.
 
 ## Contratos
@@ -51,6 +52,10 @@ Lo que otros (personas, scripts, enlaces guardados) pueden dar por fijo. Cambiar
 | `embeddings.api_key_env` | — | **Nombre** de la variable de entorno con la clave; la clave nunca va en el YAML. Si la variable tiene valor, gana sobre `api_key_ref`. |
 | `embeddings.api_key_ref` | — | **Nombre** de una clave guardada en `credentials.json` (misma carpeta de usuario que el YAML: `~/.config/sparck/` en Linux, `~/Library/Application Support/sparck/` en macOS, `%AppData%\sparck` en Windows). Es lo que escribe la interfaz al pegar una clave. Si la clave no existe en el archivo, la configuración es inválida. |
 | `embeddings.batch_size` | `32` | Fragmentos por petición al Proveedor. |
+| `librarian.provider` | `none` | `none`, `ollama` u `openai`. El Proveedor del Bibliotecario, aparte del de embeddings. |
+| `librarian.model` | — | Obligatorio si hay Proveedor. Recomendado en Ollama: `granite4.2:3b`. |
+| `librarian.endpoint` | según el Proveedor | Como `embeddings.endpoint`. |
+| `librarian.api_key_env`, `librarian.api_key_ref` | — | Como los de `embeddings`, con la misma prioridad y Credenciales con nombres propios. |
 
 Una configuración inválida hace fallar el arranque con un mensaje que nombra el campo.
 
@@ -80,6 +85,7 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 | `POST /settings/embeddings/check` | «Comprobar»: lista los modelos del Proveedor (`EmbeddingModels`) y devuelve el aviso (`#check-result`) y el paso «Modelo» rehecho (fuera de banda, `#model-choices`). Si responde, la lista pone arriba los modelos cuyo nombre contiene `embed` (sin distinguir mayúsculas) con «recomendado» en el modelo por defecto del catálogo (en Ollama, un nombre sin etiqueta y con `:latest` son el mismo modelo, y el ya elegido conserva su nombre), el resto plegado en «Otros modelos» y siempre «Otro…» para escribir el nombre (`model=__other` + `model_other`); el modelo marcado es el que se envía al guardar. Si responde sin ningún modelo de embeddings, dice cómo conseguir uno: el comando de la fila de presentación con el modelo recomendado (con botón de copiar; sin JavaScript sigue visible) o, sin comando, su enlace a los modelos. Si falla, muestra la causa con la ayuda del catálogo (el mismo texto que el estado, nunca el texto del error) y el paso «Modelo» ofrece las sugerencias del catálogo. Al abrir el detalle se pide sola si el Proveedor tiene dirección y, si exige clave, una guardada o una variable de entorno con valor. No guarda nada ni devuelve la clave; respeta la protección CSRF. |
 | `GET /settings/preview?row=&path=&include=&exclude=&name=` | Parcial que se pide al escribir una ruta: si existe, si es una carpeta y cuántos `.md` encontraría; si el nombre está vacío, lo propone (swap fuera de banda). |
 | `POST /settings/pick-folder` | «Elegir carpeta…»: abre el selector de carpetas del sistema (macOS y Windows; en Linux no hay selector) y devuelve el parcial de la vista previa con la carpeta elegida (campo de ruta, validación y nombre propuesto si estaba vacío, como `/settings/preview`). Recibe `row`, `path`, `name`, `include` y `exclude`; el diálogo se abre en `path` si es una carpeta existente y, si no, en la carpeta personal. `404` sin selector disponible o si la petición no viene del bucle local; `403` con `Origin` ajeno. El botón solo se pinta en esos mismos casos. Cancelar el diálogo responde `204` y no cambia nada. Si el diálogo falla, el hueco de la validación muestra «No se pudo abrir el selector; escribe la ruta» (el detalle va solo al log). Solo hay un diálogo abierto a la vez en todo el servidor: otro clic muestra «Ya hay un selector abierto». Mientras está abierto, el botón se deshabilita y dice «Esperando al selector…»; si el navegador abandona la petición (cerrar o recargar la pestaña), el diálogo se cierra. |
+| `GET /ask`, `POST /ask` | «Preguntar», en el menú. Sin Proveedor del Bibliotecario, lo explica y enlaza a Ajustes. Con él, muestra el modelo y el Proveedor que responden, la pregunta y el filtro por Fuente (`question`, `source`), y avisa si no hay búsqueda por significado («puede encontrar menos»). `POST` devuelve la Respuesta completa (o «No lo encuentro») con sus Citas y los Fragmentos consultados; si el Proveedor falla, la Causa del fallo con su ayuda. Funciona sin JavaScript. |
 | `GET /doc/<Fuente>/<ruta>` | El Documento renderizado (`DocRoute`); `#<ancla>` salta a un Fragmento. |
 | `GET /search?q=&source=&type=&spec=` | Resultados de búsqueda (como mucho 50 pintados, más el total). |
 | `GET /specs` | Las specs por id con sus artefactos. |
@@ -101,6 +107,13 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 - **Sustituto**: si no hay Proveedor, no hay vectores, o el Proveedor falla o tarda más de 3 s, la búsqueda es solo de texto, **sin error**.
 - Cada Documento aparece una vez, con su mejor Fragmento.
 
+### Bibliotecario
+
+- Recupera hasta 4 Fragmentos que contengan **alguna** de las palabras relevantes de la pregunta (y, con embeddings, los más parecidos), sin agrupar por Documento. La búsqueda normal sigue exigiendo todas.
+- Envía al Proveedor la pregunta y esos Fragmentos, marcados como datos; a Ollama le pide el tamaño de contexto. Sin Fragmentos no lo llama.
+- Cada Cita enlaza al Ancla de su Fragmento. Sin ninguna válida, o si el modelo dice que no está, no hay Respuesta: «No lo encuentro». La Respuesta no lleva HTML, imágenes, diagramas ni enlaces que no sean Citas (ADR 0006).
+- La sección `librarian` se aplica con `Reconfigure`, sin tocar los vectores.
+
 ### Embeddings
 
 - Se calculan en segundo plano; ni indexar ni buscar los esperan.
@@ -111,13 +124,11 @@ Una configuración inválida hace fallar el arranque con un mensaje que nombra e
 
 Ideas aparcadas: no forman parte de ningún sistema en curso.
 
-- **Bibliotecario**: hacerle preguntas a la biblioteca y que responda citando los Documentos (la generación que le falta a la recuperación para ser un RAG; ver `docs/ARCHITECTURE.md` §5). Requiere su propio ADR. Decidido en el grilling del 22 de diciembre de 2026:
-  - **Configuración**: separada de la de embeddings, con un solo Proveedor y un solo modelo vigentes; para usar otro, se cambia. Es el paso 3 de la bienvenida, opcional como el 2.
+- **Bibliotecario, lo que falta** (preguntar con Ollama, OpenAI y compatibles ya está en «Contratos»; la feature en curso es #42). Decidido en el grilling del 22 de diciembre de 2026:
+  - **Configuración**: en Ajustes y en el paso 3 de la bienvenida, opcional como el 2.
   - **Orden**, una feature cada uno: (1) Ollama, OpenAI y compatibles con OpenAI; (2) GitHub Copilot; (3) la API de Claude, con Adaptador propio y clave de API (Anthropic no permite usar la suscripción Pro/Max desde otras aplicaciones).
-  - **Respuestas**: solo con lo que dicen los Documentos y con citas que enlazan a la sección. Si no está en ellos, o la pregunta es de otra cosa («¿cómo quedó el Barça?»), dice que no lo encuentra. Sin herramientas ni acceso a archivos, con cualquier Proveedor.
-  - **Pantalla**: página propia con la respuesta en streaming, botón de parar y filtro por Fuente. Se puede repreguntar; el hilo se pierde al cerrar la página.
-  - **Sin embeddings** recupera solo por texto y lo avisa. **Si el Proveedor falla**, muestra la causa y la ayuda.
-  - **Privacidad**: aviso al elegir un servicio externo y modelo que responde siempre visible, sin confirmar en cada pregunta.
+  - **Pantalla**: respuesta en streaming, botón de parar y repreguntas; el Hilo se pierde al cerrar la página.
+  - **Privacidad**: aviso al elegir un servicio externo, sin confirmar en cada pregunta.
   - **Modelo recomendado en Ollama**: `granite4.2:3b` (2,2 GB). Probado en un M1 de 8 GB con documentos de Sparck: rechazó las 6 preguntas ajenas y tardó unos 15 s de media por respuesta; `qwen3.5:4b` redacta mejor, pero tardó entre 34 y 127 s.
 - **Copilot para el Bibliotecario**: con el Copilot SDK oficial para Go y la suscripción de la persona. Su runtime no va en el binario: lo instala quien lo use y Sparck lo arranca como proceso aparte, con las herramientas del agente desactivadas.
 - **Copilot para embeddings**: no se ha encontrado API pública; solo un endpoint no documentado (`api.githubcopilot.com/embeddings`) con intercambio de token. Aparcado hasta que la haya.

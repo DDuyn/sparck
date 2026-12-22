@@ -36,10 +36,12 @@ internal/
   web                 HTTP + html/template + htmx; solo conoce la fachada
   indexer             orquesta la escritura: Indexer y EmbedQueue
   retrieval           orquesta la búsqueda híbrida
+  librarian           orquesta una pregunta: recuperar, preguntar y verificar las Citas
   store               único paquete con SQL (migraciones y consultas .sql embebidas)
   source              único que lee el sistema de archivos (walk + fsnotify)
   provider            lo común de los Proveedores: catálogo, claves, validación, causas, modelos y transporte HTTP
   embedding           adaptadores que calculan vectores
+  generation          adaptadores que generan texto (Ollama y compatibles con OpenAI)
   config              sparck.yaml: carga, valores por defecto, validación
   classify   (puro)   Tipo e id de spec a partir de la ruta
   mdparse    (puro)   título, frontmatter, Fragmentos, enlaces
@@ -61,6 +63,9 @@ flowchart TD
     embedding --> provider
     provider --> config
     retrieval --> search
+    lib --> librarian
+    librarian --> generation & render & provider
+    generation --> provider
     render --> mdparse
     source --> config
 ```
@@ -69,7 +74,7 @@ Reglas (ADR 0001 §2 y ADR 0002 §4):
 
 - **Una sola dirección.** Los paquetes de orquestación (`indexer`, `retrieval`) dependen de los puros y de interfaces; nunca al revés. No hay ciclos (Go no los admite entre paquetes).
 - **E/S aislada.** Cada sistema externo tiene un único paquete que lo toca: `store` (SQLite), `source` (disco), `provider` (HTTP con Proveedores). Si cambia SQLite o un Proveedor, el cambio queda en un solo sitio (**localidad**).
-- **Lo común de los Proveedores, en `provider`.** No sabe para qué se usa cada uno: quien lo usa le da su sección de la configuración (`Section`) y construye sus adaptadores sobre `provider.Client`. `embedding` pone los que calculan vectores; los que generan texto van en su propio módulo, sin depender de `embedding`.
+- **Lo común de los Proveedores, en `provider`.** No sabe para qué se usa cada uno: quien lo usa le da su sección de la configuración (`Section`) y construye sus adaptadores sobre `provider.Client`. `embedding` pone los que calculan vectores; los que generan texto están en `generation`, sin depender de `embedding`.
 - **Paquetes puros.** `classify`, `mdparse`, `search`, `tree` y `render` no tocan disco, base de datos ni red: reciben datos y devuelven datos.
 - **Todos pueden usar `model`.** `model` contiene los tipos del dominio (Documento, Fragmento, Resultado…) y no importa nada del proyecto.
 
@@ -242,7 +247,7 @@ flowchart LR
 
 ## 5. Recuperación semántica: ¿es esto un RAG?
 
-**Todavía no.** Sparck implementa la mitad de recuperación de un RAG, pero no la de generación.
+**La búsqueda no; el Bibliotecario sí.** La búsqueda es la mitad de recuperación de un RAG, y el Bibliotecario le añade la de generación (ADR 0006).
 
 **Qué es un RAG.** *Retrieval-Augmented Generation* lo definieron Lewis et al. (2020) [18]: un modelo generativo (seq2seq) que, antes de responder, **recupera** pasajes de un índice externo con un recuperador denso y **condiciona su generación** en ellos. La aportación es combinar dos memorias:
 
@@ -259,14 +264,14 @@ Las dos piezas son inseparables: sin generación es búsqueda; sin recuperación
 | Codificador denso de pasajes | El Proveedor de embeddings: un modelo externo, no entrenado aquí (§4.4). |
 | Índice no paramétrico actualizable | Los vectores en SQLite, recalculados de forma incremental al cambiar los Documentos o el modelo. |
 | Recuperador | Coseno sobre los vectores, más BM25, fusionados con RRF (§4.5). |
-| **Generador condicionado en lo recuperado** | **No existe.** El resultado se muestra a una persona, que lee los Documentos. |
+| Generador condicionado en lo recuperado | En el Bibliotecario: un modelo externo que responde con hasta 4 Fragmentos y los cita. En la búsqueda no hay: una persona lee los Documentos. |
 
 Algunas precisiones respecto al artículo:
 
 - **Recuperación densa.** Que los vectores de pasajes y consultas encuentren texto relevante sin compartir palabras es lo que mostraron Karpukhin et al. con *Dense Passage Retrieval* [19]. Sentence-BERT [20] popularizó los codificadores de frases para comparar por coseno. Library no entrena codificadores: usa los que ofrece el Proveedor configurado.
 - **Híbrido en vez de solo denso.** BM25 sigue siendo muy competitivo con términos exactos (identificadores, nombres propios, ids de spec), y el propio estudio de DPR obtiene mejoras al combinarlo con la búsqueda densa [19]. Por eso aquí la búsqueda de texto se hace siempre y la semántica es un añadido opcional.
 
-**Qué haría falta para que fuera un RAG.** Un paso de generación: tomar los N mejores Fragmentos de `Search` (ya con Título, breadcrumb y ancla, útiles para citar la fuente) y pasárselos a un modelo de lenguaje junto con la pregunta. La recuperación ya está preparada para ello. Esa decisión de producto no está tomada y requeriría su propio ADR: qué modelo usar, dónde se ejecuta, qué datos salen de la máquina.
+**La generación.** `librarian` toma de `retrieval` los mejores Fragmentos (`Passages`: con su texto completo y bastando alguna palabra de la pregunta), se los pasa al modelo y solo muestra la Respuesta si cita alguno de ellos. Qué modelo responde, dónde se ejecuta y qué datos salen de la máquina está en el [ADR 0006](adr/0006-bibliotecario-modelo-datos-y-citas.md).
 
 ## 6. Persistencia
 

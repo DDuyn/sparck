@@ -27,6 +27,8 @@ El paquete raíz `library` valida la configuración, construye los módulos inte
 - **`internal/retrieval`**: `Searcher.Search` hace la búsqueda híbrida. Pide los Fragmentos por texto y por vectores a `store`, embebe la consulta con un tiempo máximo y fusiona con el paquete puro `search`.
 - **`internal/mdparse`** extrae también los enlaces (`Meta.Links`, `ResolveLink`). `render` los usa para reescribir enlaces, pero el camino de escritura ya no depende de `render`.
 
+- **`internal/librarian`** (#44): `Librarian.Ask` recupera los Fragmentos por `retrieval`, pregunta al modelo con `generation` y verifica las Citas con `render.Answer`. `retrieval` ofrece para ello `Searcher.Passages`. Ver [ADR 0006](0006-bibliotecario-modelo-datos-y-citas.md).
+
 ### 3. Interfaces donde se consumen
 
 `indexer` declara `DocumentStore`, `Batch`, `EmbeddingStore` y `Embedder`. `retrieval` declara `Store` y `Embedder`. Ninguno importa `store` ni `embedding`. Como Go no tiene tipos de retorno covariantes, la fachada adapta `store.Begin` (que devuelve `*store.Batch`) a `indexer.Batch` con un adaptador de una línea (`indexStore`).

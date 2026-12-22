@@ -22,7 +22,7 @@ Nombre legible de un Documento: el `title` del frontmatter; si no hay, el primer
 **Frontmatter** · Código: `Frontmatter`
 Bloque YAML inicial delimitado por `---`. Se guarda con el Documento y no se renderiza.
 
-**Fragmento** · Código: `Chunk`
+**Fragmento** · Código: `Chunk`; `Passage` cuando se le da al Bibliotecario, con su texto completo y lo necesario para citarlo
 Una sección de un Documento delimitada por encabezados H1–H3, o un trozo de ella si pasa de unos 800 tokens (se parte por párrafos con solape). Es la unidad que se indexa, se embebe y se encuentra. El texto anterior al primer encabezado forma su propio Fragmento.
 _Evitar_: chunk (en textos en castellano), sección (una sección larga puede dar varios Fragmentos).
 
@@ -94,7 +94,7 @@ Restringe una búsqueda por Fuente, Tipo o id de spec. Si se pasan varios, se co
 ## Embeddings
 
 **Proveedor** · Código: `provider.Provider` (entrada del catálogo), `Embedder`
-El servicio de IA que se elige, hoy para los embeddings: Ninguno, OpenAI, Ollama u Otro compatible con OpenAI. El catálogo de Proveedores fija para cada uno su Adaptador, su endpoint por defecto, si exige clave o endpoint, si sabe listar modelos y la ayuda que se muestra cuando falla. Los tests inyectan uno falso con `WithEmbedder`.
+El servicio de IA que se elige, para los embeddings y, por separado, para el Bibliotecario: Ninguno, OpenAI, Ollama u Otro compatible con OpenAI. El catálogo de Proveedores fija para cada uno su Adaptador, su endpoint por defecto, si exige clave o endpoint, si sabe listar modelos y la ayuda que se muestra cuando falla. Los tests inyectan uno falso con `WithEmbedder`.
 _Evitar_: opción preparada, preset; modelo (el modelo es una propiedad del Proveedor).
 
 **Adaptador** · Código: `embeddings.provider` (YAML), `embedding.New`
@@ -102,7 +102,7 @@ El protocolo con el que Sparck habla con un Proveedor: `ollama`, `openai` (tambi
 _Evitar_: Proveedor (para el protocolo), driver.
 
 **Causa del fallo** · Código: `provider.Cause`, `EmbeddingsStatus.Cause`
-La clasificación cerrada de por qué falló el Proveedor: sin conexión, clave rechazada, modelo inexistente u otro error. Es lo único del error que sale de la biblioteca (el texto puede traer una clave y va solo al registro). El estado y «Probar conexión» muestran la misma causa con la ayuda que el catálogo da a ese Proveedor.
+La clasificación cerrada de por qué falló un Proveedor: sin conexión, clave rechazada, modelo inexistente u otro error. Es lo único del error que sale de la biblioteca (el texto puede traer una clave y va solo al registro). El estado y «Probar conexión» muestran la misma causa con la ayuda que el catálogo da a ese Proveedor.
 _Evitar_: mensaje de error (para lo que se muestra).
 
 **Credencial** · Código: `api_key_ref`, `SaveCredential`, `credentials.json`
@@ -123,11 +123,11 @@ Un trabajador en segundo plano que, en cada ronda, embebe por lotes (`batch_size
 ## Bibliotecario
 
 **Bibliotecario** · Código: `Librarian`
-Quien responde preguntas sobre la Biblioteca: recupera los Fragmentos que hablan de la pregunta y un modelo redacta la Respuesta solo con ellos. Tiene su propio Proveedor y su propio modelo, aparte de los de embeddings.
+Quien responde preguntas sobre la Biblioteca: recupera los Fragmentos que hablan de la pregunta y un modelo redacta la Respuesta solo con ellos. Tiene su propio Proveedor y su propio modelo (sección `librarian` del YAML), aparte de los de embeddings. Ver ADR 0006.
 _Evitar_: chat, bot, asistente.
 
 **Respuesta** · Código: `Answer`
-Lo que el Bibliotecario redacta para una pregunta, con al menos una Cita válida. Sin ninguna no hay Respuesta: el Bibliotecario dice que no lo encuentra.
+Lo que el Bibliotecario redacta para una pregunta, con al menos una Cita válida, sin HTML, imágenes ni enlaces que no sean sus Citas. Sin ninguna no hay Respuesta: el Bibliotecario dice que no lo encuentra.
 _Evitar_: resultado (es lo que devuelve la búsqueda).
 
 **Cita** · Código: `Citation`
