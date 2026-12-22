@@ -95,3 +95,17 @@ func TestSavedNoticesPointToTheStatusIndicatorOnTheLeft(t *testing.T) {
 	mustContain(t, body, "abajo a la izquierda")
 	mustNotContain(t, body, "abajo a la derecha")
 }
+
+// Boosted links swap only #page, so a welcome page without the tree would
+// leave the sidebar empty after «Ir a la biblioteca».
+func TestStepTwoPagesKeepTheDocumentTreeInTheSidebar(t *testing.T) {
+	e := newSettingsEnv(t, library.SourceConfig{Name: "docs", Path: docsDir(t, map[string]string{"a.md": "# A\n"})})
+	if _, err := e.lib.Index(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/welcome/embeddings", "/welcome/embeddings/ollama"} {
+		mustContain(t, e.do("GET", path, nil).Body.String(), `<nav class="tree">`)
+	}
+	body := e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}, "context": {"welcome"}}).Body.String()
+	mustContain(t, body, `<nav class="tree">`)
+}

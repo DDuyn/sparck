@@ -173,18 +173,14 @@ func (s *server) currentCard(r *http.Request) *cardView {
 
 func (s *server) renderProviders(w http.ResponseWriter, r *http.Request, status int, v *catalogView) {
 	data := &pageData{Catalog: v}
-	if !v.Welcome {
-		s.withTree(r, data, "", "")
-	}
+	s.withTree(r, data, "", "")
 	s.render(w, r, status, "providers", data)
 }
 
 func (s *server) renderProvider(w http.ResponseWriter, r *http.Request, status int, v *embeddingsView) {
 	s.markCheck(v)
 	data := &pageData{Detail: v}
-	if !v.Welcome {
-		s.withTree(r, data, "", "")
-	}
+	s.withTree(r, data, "", "")
 	s.render(w, r, status, "provider", data)
 }
 
