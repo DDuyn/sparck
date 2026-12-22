@@ -86,3 +86,11 @@ func TestErrorsFromStepTwoStayInStepTwo(t *testing.T) {
 func TestTheFirstWelcomeStepSaysItIsStepOneOfTwo(t *testing.T) {
 	mustContain(t, newSettingsEnv(t).do("GET", "/welcome", nil).Body.String(), "Paso 1 de 2 · Tu carpeta")
 }
+
+// The status indicator lives at the foot of the sidebar, on the left.
+func TestSavedNoticesPointToTheStatusIndicatorOnTheLeft(t *testing.T) {
+	e := newSettingsEnv(t)
+	body := e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}}).Body.String()
+	mustContain(t, body, "abajo a la izquierda")
+	mustNotContain(t, body, "abajo a la derecha")
+}

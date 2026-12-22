@@ -5,7 +5,7 @@
 <header class="page-head">{{template "icon" "gear"}}<h1>Ajustes</h1></header>
 {{with .Settings}}{{if .File}}<p class="muted">Archivo de configuración: <code>{{.File}}</code></p>{{end}}
 {{if .HasComments}}<p class="notice notice-warn">Este archivo tiene comentarios. Al guardar desde aquí se perderán; el resto de la configuración se conserva.</p>{{end}}
-{{if .Saved}}<p class="notice notice-ok" role="status">Guardado. Las carpetas se están indexando: el avance se ve en el indicador de estado, abajo a la derecha.</p>{{end}}
+{{if .Saved}}<p class="notice notice-ok" role="status">Guardado. Las carpetas se están indexando: el avance se ve en el indicador de estado, abajo a la izquierda.</p>{{end}}
 {{if .Error}}<p class="notice notice-warn" role="alert">{{.Error}}</p>{{end}}
 <section class="panel" aria-labelledby="sources-title">
 <form method="post" action="/settings" class="sources-form">
