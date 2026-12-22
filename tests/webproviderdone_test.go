@@ -17,7 +17,7 @@ func TestSavingReplacesTheFormWithADoneCardAndOneWayOut(t *testing.T) {
 	mustNotContain(t, body, embeddingsForm, "Guardar y activar")
 
 	body = e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}, "context": {"welcome"}}).Body.String()
-	mustContain(t, body, `<a class="button primary" href="/">Ir a la biblioteca</a>`)
+	mustContain(t, body, `<a class="button primary" href="/welcome/librarian">Continuar</a>`)
 	mustNotContain(t, body, embeddingsForm, "Volver a Ajustes")
 }
 

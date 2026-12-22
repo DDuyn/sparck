@@ -30,7 +30,7 @@ func TestStepTwoShowsTheCatalogWithAWayToSkip(t *testing.T) {
 		t.Fatalf("status = %d; step 2 must not redirect even with Sources", rec.Code)
 	}
 	body := rec.Body.String()
-	mustContain(t, body, "Paso 2 de 2 · Búsqueda por significado", "Saltar por ahora", `href="/"`,
+	mustContain(t, body, "Paso 2 de 3 · Búsqueda por significado", `href="/welcome/librarian">Saltar por ahora`,
 		`href="/welcome/embeddings/ollama"`, `href="/welcome/embeddings/openai"`, "Otras opciones")
 	mustNotContain(t, body, `href="/settings/embeddings/`, "Volver a Ajustes")
 }
@@ -51,15 +51,15 @@ func TestStepTwoDetailIsTheSettingsDetailAndUnknownIdsAre404(t *testing.T) {
 	}
 }
 
-func TestSavingFromStepTwoOffersTheLibrary(t *testing.T) {
+func TestSavingFromStepTwoLeadsToStepThree(t *testing.T) {
 	e := newSettingsEnv(t)
 	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}, "context": {"welcome"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	mustContain(t, body, "Activado", "Ir a la biblioteca", `href="/"`)
-	mustNotContain(t, body, "Volver a Ajustes")
+	mustContain(t, body, "Activado", `href="/welcome/librarian">Continuar`)
+	mustNotContain(t, body, "Volver a Ajustes", "Ir a la biblioteca")
 }
 
 func TestSavingFromSettingsOrWithAnUnknownContextOffersSettings(t *testing.T) {
@@ -68,7 +68,7 @@ func TestSavingFromSettingsOrWithAnUnknownContextOffersSettings(t *testing.T) {
 		rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}, "context": {ctx}})
 		body := rec.Body.String()
 		mustContain(t, body, "Activado", "Volver a Ajustes")
-		mustNotContain(t, body, "Ir a la biblioteca")
+		mustNotContain(t, body, "Ir a la biblioteca", "/welcome/")
 	}
 }
 
@@ -83,8 +83,8 @@ func TestErrorsFromStepTwoStayInStepTwo(t *testing.T) {
 	mustNotContain(t, body, `href="/settings/embeddings"`)
 }
 
-func TestTheFirstWelcomeStepSaysItIsStepOneOfTwo(t *testing.T) {
-	mustContain(t, newSettingsEnv(t).do("GET", "/welcome", nil).Body.String(), "Paso 1 de 2 · Tu carpeta")
+func TestTheFirstWelcomeStepSaysItIsStepOneOfThree(t *testing.T) {
+	mustContain(t, newSettingsEnv(t).do("GET", "/welcome", nil).Body.String(), "Paso 1 de 3 · Tu carpeta")
 }
 
 // The status indicator lives at the foot of the sidebar, on the left.
@@ -97,7 +97,7 @@ func TestSavedNoticesPointToTheStatusIndicatorOnTheLeft(t *testing.T) {
 }
 
 // Boosted links swap only #page, so a welcome page without the tree would
-// leave the sidebar empty after «Ir a la biblioteca».
+// leave the sidebar empty on the way to the library.
 func TestStepTwoPagesKeepTheDocumentTreeInTheSidebar(t *testing.T) {
 	e := newSettingsEnv(t, library.SourceConfig{Name: "docs", Path: docsDir(t, map[string]string{"a.md": "# A\n"})})
 	if _, err := e.lib.Index(t.Context()); err != nil {
