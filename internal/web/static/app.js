@@ -132,6 +132,18 @@
     }
   });
 
+  // --- Personaje: al volver atrás, la instantánea trae el que había al salir ----
+  // El botón flotante queda fuera de ella, así que lleva el vigente.
+  function syncCharacter() {
+    var current = document.querySelector("#librarian-button .character");
+    if (!current) return;
+    document.querySelectorAll(".page-head > .character").forEach(function (old) {
+      old.replaceWith(current.cloneNode(true));
+    });
+    var option = document.getElementById("character-" + current.dataset.character);
+    if (option) option.checked = true;
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     window.htmx.onLoad(enhance); // se ejecuta en la carga inicial y tras cada swap
     syncTree();
@@ -145,5 +157,6 @@
   document.addEventListener("htmx:historyRestore", function () {
     syncTree();
     syncSearchBox();
+    syncCharacter();
   });
 })();
