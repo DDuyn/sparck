@@ -467,13 +467,15 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .panel .help p { margin: 0 0 6px; }
 .panel .help ol { margin: 0 0 6px; padding-left: 1.4em; }
 
-.panel label { display: grid; gap: 4px; margin: 0 0 10px; font-size: 14px; }
-.panel input:not([type="checkbox"]), .panel textarea, .panel select {
+.panel label, .step label { display: grid; gap: 4px; margin: 0 0 10px; font-size: 14px; }
+.panel input:not([type="checkbox"]), .panel textarea, .panel select,
+.step input:not([type="checkbox"]):not([type="radio"]), .step select {
   width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--bg); color: var(--fg); font: inherit;
 }
 .panel textarea { font-family: var(--mono); font-size: 13px; }
-.panel input:focus, .panel textarea:focus, .panel select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.panel input:focus, .panel textarea:focus, .panel select:focus,
+.step input:focus, .step select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .source-row { background: var(--bg-soft); border-radius: 6px; box-shadow: none; }
 .source-row input, .source-row textarea { background: var(--card); }
 .patterns summary { cursor: pointer; font-size: 14px; color: var(--muted); }
@@ -560,4 +562,5 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 /* Lista de modelos del Proveedor comprobado */
 .model-list { border: 0; padding: 0; margin: .5rem 0; }
 .model-list .choice { display: flex; align-items: center; gap: .5rem; margin: .25rem 0; }
+.model-list .choice input[name="model_other"] { flex: 1; width: auto; max-width: 22rem; font-family: var(--mono); font-size: 14px; }
 .model-list details { margin: .5rem 0; }
