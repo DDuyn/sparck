@@ -55,9 +55,9 @@ func TestTheAddressIsFoldedWithADefaultAndOpenWhenRequired(t *testing.T) {
 func TestAFoldOpensOnlyWithANonDefaultValueOrAnError(t *testing.T) {
 	e := newSettingsEnv(t)
 	api := ollamaAPI(t)
-	// An error in the address opens it.
-	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"ollama"}, "endpoint": {""}, "model": {"m"}})
-	mustContain(t, rec.Body.String(), `<details class="adv" open><summary>Dirección`)
+	// An empty saved address (not the default one) opens it.
+	e.do("POST", "/settings/embeddings", url.Values{"provider": {"ollama"}, "endpoint": {""}, "model": {"m"}})
+	mustContain(t, detail(e, "ollama"), `<details class="adv" open><summary>Dirección`)
 	// A saved non-default address opens it on the next visit.
 	if rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {"m"}}); rec.Code != http.StatusOK {
 		t.Fatalf("save: %d", rec.Code)
@@ -66,7 +66,7 @@ func TestAFoldOpensOnlyWithANonDefaultValueOrAnError(t *testing.T) {
 	// The environment variable is folded in every Provider that asks for a key, until it has a value or an error.
 	mustContain(t, detail(e, "openai"), `<details class="adv"><summary>Prefiero una variable de entorno`)
 	mustContain(t, detail(e, "other"), `<details class="adv"><summary>Prefiero una variable de entorno`)
-	rec = e.do("POST", "/settings/embeddings", url.Values{"provider": {"openai"}, "model": {"m"}})
+	rec := e.do("POST", "/settings/embeddings", url.Values{"provider": {"openai"}, "model": {"m"}})
 	mustContain(t, rec.Body.String(), `<details class="adv" open><summary>Prefiero una variable de entorno`)
 }
 
@@ -99,7 +99,7 @@ func TestSavingPaintsTheDetailActivatedWithTheWayBackAndRefreshesTheStatus(t *te
 	if got := rec.Header().Get("HX-Trigger"); got != "sparck:refresh-status" {
 		t.Errorf("HX-Trigger = %q", got)
 	}
-	mustContain(t, rec.Body.String(), "Activado", "indicador de estado", `href="/settings">Volver a Ajustes`, "<h1>Ollama</h1>")
+	mustContain(t, rec.Body.String(), "Activado", `id="embedding-progress"`, `href="/settings">Volver a Ajustes`, "<h1>Ollama</h1>")
 }
 
 func TestAFailedSaveRepaintsTheDetailWithEachErrorNextToItsField(t *testing.T) {

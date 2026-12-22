@@ -90,7 +90,8 @@ func TestTheFirstWelcomeStepSaysItIsStepOneOfTwo(t *testing.T) {
 // The status indicator lives at the foot of the sidebar, on the left.
 func TestSavedNoticesPointToTheStatusIndicatorOnTheLeft(t *testing.T) {
 	e := newSettingsEnv(t)
-	body := e.do("POST", "/settings/embeddings", url.Values{"provider": {"none"}}).Body.String()
+	dir := docsDir(t, map[string]string{"a.md": "# A\n"})
+	body := e.do("POST", "/settings", url.Values{"path": {dir}, "name": {"docs"}}).Body.String()
 	mustContain(t, body, "abajo a la izquierda")
 	mustNotContain(t, body, "abajo a la derecha")
 }

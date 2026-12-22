@@ -39,6 +39,41 @@ type embeddingsView struct {
 	Saved      bool
 	// Welcome dice que el detalle se muestra en el paso 2 de la bienvenida.
 	Welcome bool
+	// Progress es el avance del cálculo tras guardar; nil sin Proveedor.
+	Progress *progressView
+}
+
+// progressView es el avance del cálculo de vectores en la tarjeta de «Activado».
+type progressView struct {
+	Embedded, Total int
+	Failure         string // la causa del fallo con la ayuda del catálogo
+}
+
+// Done dice que no queda ningún Fragmento sin vector.
+func (p *progressView) Done() bool { return p.Embedded >= p.Total }
+
+// progress lee el avance del estado; nil si no hay Proveedor activo.
+func (s *server) progress(r *http.Request) *progressView {
+	st, err := s.lib.Status(r.Context())
+	if err != nil {
+		log.Printf("web: status: %v", err)
+		return nil
+	}
+	es := st.Embeddings
+	if !es.Enabled {
+		return nil
+	}
+	p := &progressView{Embedded: es.Embedded, Total: es.Embedded + es.Pending}
+	if es.Cause != "" {
+		prov, _ := library.Lookup(es.Provider)
+		p.Failure = failureText(es.Cause, prov, es.Model)
+	}
+	return p
+}
+
+// embeddingsProgress es el parcial del avance, que la tarjeta pide mientras calcula.
+func (s *server) embeddingsProgress(w http.ResponseWriter, r *http.Request) {
+	s.renderPartial(w, "embedding-progress", s.progress(r))
 }
 
 // Base es la ruta del catálogo de Proveedores del contexto.
@@ -202,6 +237,7 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	}
 	v := s.viewFromConfig(cfg.Embeddings)
 	v.Saved, v.Welcome = true, welcome
+	v.Progress = s.progress(r)
 	w.Header().Set("HX-Trigger", statusRefreshEvent)
 	s.renderProvider(w, r, http.StatusOK, v)
 }

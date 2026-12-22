@@ -3,7 +3,13 @@
 {{with .Detail}}<main id="content" class="settings provider-detail">
 <p><a href="{{.Base}}">{{template "icon" "back"}}Todos los Proveedores</a></p>
 <header class="detail-head">{{template "provider-logo" .Info.Icon}}<div><h1>{{.Info.Name}}</h1><p class="muted">{{.Info.Description}}</p>{{template "provider-tags" .Info.Tags}}</div></header>
-{{if .Saved}}<p class="notice notice-ok" role="status"><strong>Activado.</strong> Los vectores se están calculando: el avance se ve en el indicador de estado, abajo a la izquierda. {{if .Welcome}}<a href="/">Ir a la biblioteca</a>{{else}}<a href="/settings">Volver a Ajustes</a>{{end}}</p>{{end}}
+{{if .Saved}}<section class="panel done-card" role="status">
+<h2>{{template "icon" "check"}}Activado</h2>
+{{with .Progress}}<p>Sparck está calculando los vectores de tus documentos; cuando termine, la búsqueda también los encontrará por significado. Puedes seguir usándolo mientras tanto.</p>
+{{template "embedding-progress" .}}{{else}}<p>Sparck busca por palabras. Puedes activar la búsqueda por significado cuando quieras desde Ajustes.</p>{{end}}
+<p class="actions">{{if .Welcome}}<a class="button primary" href="/">Ir a la biblioteca</a>{{else}}<a class="button primary" href="/settings">Volver a Ajustes</a>{{end}}</p>
+</section>
+{{else}}
 {{with .Errors.provider}}<p class="field-error" role="alert" data-field="{{.Field}}" data-code="{{.Code}}">{{.Message}}</p>{{end}}
 <form method="post" action="/settings/embeddings" class="embeddings-form">
 <input type="hidden" name="provider" value="{{.Provider.ID}}">
@@ -39,6 +45,6 @@
 <p class="actions"><button type="submit" class="primary">{{if .HasModel}}Guardar y activar{{else}}Usar solo texto{{end}}</button></p>
 </li>
 </ol>
-</form>
+</form>{{end}}
 </main>{{end}}
 </div>{{end}}

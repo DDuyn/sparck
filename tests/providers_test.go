@@ -25,6 +25,8 @@ type providerAPI struct {
 	respond func(inputs []string) any
 	// models is the body of the model listing (GET); nil answers 404.
 	models any
+	// gate, if set, holds every embedding request until it is closed.
+	gate chan struct{}
 }
 
 func newProviderAPI(t *testing.T, respond func(inputs []string) any) *providerAPI {
@@ -53,6 +55,13 @@ func newProviderAPI(t *testing.T, respond func(inputs []string) any) *providerAP
 			}
 			_ = json.NewEncoder(w).Encode(models)
 			return
+		}
+		if p.gate != nil {
+			select {
+			case <-p.gate:
+			case <-r.Context().Done():
+				return
+			}
 		}
 		var inputs []string
 		if raw, ok := body["input"].([]any); ok {
