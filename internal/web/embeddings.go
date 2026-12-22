@@ -150,7 +150,7 @@ func (v *providerView) Privacy() string {
 		endpoint = v.Provider.DefaultEndpoint
 	}
 	switch {
-	case endpoint == "":
+	case endpoint == "" && v.Provider.AsksEndpoint:
 		return "Si la dirección no es de tu equipo, " + sent
 	case onThisComputer(endpoint):
 		return ""
@@ -187,6 +187,7 @@ func (s *server) readEmbeddings(r *http.Request) (providerForm, bool) {
 // común de las dos secciones (ver librarianConfig).
 func (s *server) readProvider(r *http.Request, purpose library.Purpose) (f providerForm, ok bool) {
 	p, found := library.Lookup(r.PostFormValue("provider"))
+	found = found && p.Serves(purpose)
 	if !found {
 		p = library.Providers()[0]
 	}
@@ -437,6 +438,9 @@ func failureText(cause library.Cause, p library.Provider, model string) string {
 		head = "Sin conexión con el Proveedor."
 	case library.CauseUnauthorized:
 		head = "El Proveedor rechaza la clave."
+		if p.Program {
+			head = "No has iniciado sesión o tu cuenta no tiene acceso."
+		}
 	case library.CauseModelNotFound:
 		head = "El Proveedor no conoce el modelo «" + model + "»."
 	default:

@@ -14,6 +14,7 @@ func TestParseCatalogRejectsMalformedData(t *testing.T) {
 		"missing id":      {`[{"adapter":"openai"}]`, "id"},
 		"missing adapter": {`[{"id":"a"}]`, "adapter"},
 		"duplicate id":    {`[{"id":"a","adapter":"none"},{"id":"a","adapter":"none"}]`, "duplicate"},
+		"unknown purpose": {`[{"id":"a","adapter":"none","only":"weird"}]`, "weird"},
 		"unknown cause":   {`[{"id":"a","adapter":"none","help":{"weird":"x"}}]`, "weird"},
 	}
 	for name, c := range cases {
@@ -24,12 +25,12 @@ func TestParseCatalogRejectsMalformedData(t *testing.T) {
 	}
 }
 
-func TestTheEmbeddedCatalogHasTheFourProvidersInOrder(t *testing.T) {
+func TestTheEmbeddedCatalogHasItsProvidersInOrder(t *testing.T) {
 	var ids []string
 	for _, p := range provider.Catalog {
 		ids = append(ids, p.ID)
 	}
-	if got := strings.Join(ids, ","); got != "none,openai,ollama,other" {
+	if got := strings.Join(ids, ","); got != "none,openai,ollama,other,copilot" {
 		t.Errorf("ids = %s", got)
 	}
 	o, _ := provider.Lookup("openai")

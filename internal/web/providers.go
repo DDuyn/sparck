@@ -164,6 +164,9 @@ func (s *server) cards(r *http.Request, purpose library.Purpose) []cardView {
 	}
 	var out []cardView
 	for _, p := range library.Providers() {
+		if !p.Serves(purpose) {
+			continue
+		}
 		c := cardView{ID: p.ID, Adapter: p.Adapter, Info: presentationFor(purpose, p)}
 		if p.ID == cur.ID {
 			c.Current = true
@@ -261,7 +264,7 @@ func (s *server) librarianDetail(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, purpose library.Purpose, welcome bool) {
 	p, ok := library.Lookup(r.PathValue("provider"))
-	if !ok {
+	if !ok || !p.Serves(purpose) {
 		s.notFound(w, r)
 		return
 	}
@@ -288,8 +291,10 @@ func (v *providerView) Command() string {
 func (v *providerView) PrepareOpen() bool { return !v.Configured }
 
 // HasConnection dice si existe el paso «Conexión»: solo si el Proveedor pide
-// dirección o clave.
-func (v *providerView) HasConnection() bool { return v.Provider.AsksEndpoint || v.Provider.AsksKey }
+// dirección o clave, o es un programa que hay que comprobar.
+func (v *providerView) HasConnection() bool {
+	return v.Provider.AsksEndpoint || v.Provider.AsksKey || v.Provider.Program
+}
 
 // HasModel dice si el Proveedor tiene un modelo que elegir.
 func (v *providerView) HasModel() bool { return v.Provider.Adapter != "none" }
@@ -330,10 +335,11 @@ func (v *providerView) OtherModels() []string {
 
 // markCheck decide si la comprobación se pide sola al abrir el detalle: solo si
 // el Proveedor sabe listar y ya tiene dirección y, si exige clave, una clave
-// guardada o una variable de entorno con valor.
+// guardada o una variable de entorno con valor. Un programa no se arranca sin
+// pedirlo.
 func (s *server) markCheck(v *providerView) {
 	p := v.Provider
-	if !p.CanList || v.Endpoint == "" && p.AsksEndpoint {
+	if !p.CanList || p.Program || v.Endpoint == "" && p.AsksEndpoint {
 		return
 	}
 	if p.KeyRequired {

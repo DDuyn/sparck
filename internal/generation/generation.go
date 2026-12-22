@@ -1,5 +1,5 @@
-// Package generation habla con los Proveedores de generación (Ollama y
-// compatibles con OpenAI): envía una conversación y recibe el texto del modelo
+// Package generation habla con los Proveedores de generación (Ollama,
+// compatibles con OpenAI y GitHub Copilot): envía una conversación y recibe el texto del modelo
 // en streaming. Lo común de los Proveedores está en el paquete provider.
 package generation
 
@@ -38,6 +38,9 @@ func Generate(ctx context.Context, s provider.Settings, messages []Message, sile
 	if err != nil {
 		return "", err
 	}
+	if p.Adapter == "copilot" {
+		return askCopilot(ctx, s, messages, silence, progress)
+	}
 	body := map[string]any{"model": s.Model, "messages": messages, "stream": true}
 	client := provider.Client{Section: s.Section, Unbounded: true}
 	var url string
@@ -58,11 +61,8 @@ func Generate(ctx context.Context, s provider.Settings, messages []Message, sile
 	if err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	silent := fmt.Errorf("%w: silent for %s", provider.ErrUnreachable, silence)
-	watchdog := time.AfterFunc(silence, func() { cancel(silent) })
-	defer watchdog.Stop()
+	ctx, watchdog, silent, stop := watch(ctx, silence)
+	defer stop()
 	fail := func(err error) (string, error) {
 		if context.Cause(ctx) == silent {
 			err = silent
@@ -80,6 +80,48 @@ func Generate(ctx context.Context, s provider.Settings, messages []Message, sile
 	}, pausing(watchdog, silence, progress))
 	if err != nil {
 		return fail(err)
+	}
+	return text, nil
+}
+
+// watch cancela el contexto que devuelve, con la causa silent, si watchdog no se
+// reinicia en silence. stop libera las dos cosas.
+func watch(ctx context.Context, silence time.Duration) (_ context.Context, watchdog *time.Timer, silent error, stop func()) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	silent = fmt.Errorf("%w: silent for %s", provider.ErrUnreachable, silence)
+	watchdog = time.AfterFunc(silence, func() { cancel(silent) })
+	return ctx, watchdog, silent, func() {
+		watchdog.Stop()
+		cancel(nil)
+	}
+}
+
+// askCopilot es Generate con GitHub Copilot: un programa, no una API HTTP.
+func askCopilot(ctx context.Context, s provider.Settings, messages []Message, silence time.Duration, progress func(string)) (string, error) {
+	ctx, watchdog, silent, stop := watch(ctx, silence)
+	defer stop()
+	var system, prompt []string
+	for _, m := range messages {
+		if m.Role == "system" {
+			system = append(system, m.Content)
+		} else {
+			prompt = append(prompt, m.Content)
+		}
+	}
+	write := pausing(watchdog, silence, progress)
+	shown := ""
+	text, err := provider.AskCopilot(ctx, s.Model, strings.Join(system, "\n\n"), strings.Join(prompt, "\n\n"), func(text string) {
+		watchdog.Reset(silence)
+		if write != nil && text != shown {
+			shown = text
+			write(text)
+		}
+	})
+	if context.Cause(ctx) == silent {
+		err = silent
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s: copilot: %w", s.Section, err)
 	}
 	return text, nil
 }

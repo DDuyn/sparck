@@ -94,7 +94,7 @@ Restringe una búsqueda por Fuente, Tipo o id de spec. Si se pasan varios, se co
 ## Embeddings
 
 **Proveedor** · Código: `provider.Provider` (entrada del catálogo), `Embedder`
-El servicio de IA que se elige, para los embeddings y, por separado, para el Bibliotecario: Ninguno, OpenAI, Ollama u Otro compatible con OpenAI. El catálogo de Proveedores fija para cada uno su Adaptador, su endpoint por defecto, si exige clave o endpoint, si sabe listar modelos y la ayuda que se muestra cuando falla; y, para cada uso (`Purpose`: embeddings o Bibliotecario), su modelo recomendado y su Credencial. Los tests inyectan uno falso con `WithEmbedder`.
+El servicio de IA que se elige, para los embeddings y, por separado, para el Bibliotecario: Ninguno, OpenAI, Ollama, Otro compatible con OpenAI o, solo para el Bibliotecario, GitHub Copilot. El catálogo de Proveedores fija para cada uno su Adaptador, su endpoint por defecto, si exige clave o endpoint, si sabe listar modelos y la ayuda que se muestra cuando falla; y, para cada uso (`Purpose`: embeddings o Bibliotecario), su modelo recomendado y su Credencial. Los tests inyectan uno falso con `WithEmbedder`.
 _Evitar_: opción preparada, preset; modelo (el modelo es una propiedad del Proveedor).
 
 **Adaptador** · Código: `embeddings.provider` (YAML), `embedding.New`

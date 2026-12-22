@@ -4,7 +4,7 @@ Documento técnico de Sparck: cómo está construida, qué patrones usa y por qu
 
 ## 1. Visión general
 
-Sparck es un **único proceso Go** que cada persona ejecuta en su máquina. No hay servidor central ni servicios auxiliares: el índice es un archivo SQLite local y la interfaz es HTML servido por el propio binario. El único sistema externo, opcional, es el **Proveedor de embeddings** (Ollama local o una API compatible con OpenAI).
+Sparck es un **único proceso Go** que cada persona ejecuta en su máquina. No hay servidor central ni servicios auxiliares: el índice es un archivo SQLite local y la interfaz es HTML servido por el propio binario. El único sistema externo, opcional, es el **Proveedor de embeddings** (Ollama local o una API compatible con OpenAI). El del Bibliotecario puede ser además GitHub Copilot, un programa que instala la persona y Sparck arranca en cada pregunta (ADR 0007).
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ internal/
   source              único que lee el sistema de archivos (walk + fsnotify)
   provider            lo común de los Proveedores: catálogo, claves, validación, causas, modelos y transporte HTTP
   embedding           adaptadores que calculan vectores
-  generation          adaptadores que generan texto (Ollama y compatibles con OpenAI)
+  generation          adaptadores que generan texto (Ollama, compatibles con OpenAI y GitHub Copilot)
   config              sparck.yaml: carga, valores por defecto, validación
   classify   (puro)   Tipo e id de spec a partir de la ruta
   mdparse    (puro)   título, frontmatter, Fragmentos, enlaces
@@ -74,7 +74,7 @@ Reglas (ADR 0001 §2 y ADR 0002 §4):
 
 - **Una sola dirección.** Los paquetes de orquestación (`indexer`, `retrieval`) dependen de los puros y de interfaces; nunca al revés. No hay ciclos (Go no los admite entre paquetes).
 - **E/S aislada.** Cada sistema externo tiene un único paquete que lo toca: `store` (SQLite), `source` (disco), `provider` (HTTP con Proveedores). Si cambia SQLite o un Proveedor, el cambio queda en un solo sitio (**localidad**).
-- **Lo común de los Proveedores, en `provider`.** No sabe para qué se usa cada uno: quien lo usa le da su sección de la configuración (`Section`) y construye sus adaptadores sobre `provider.Client`. `embedding` pone los que calculan vectores; los que generan texto están en `generation`, sin depender de `embedding`.
+- **Lo común de los Proveedores, en `provider`.** No sabe para qué se usa cada uno: quien lo usa le da su sección de la configuración (`Section`) y construye sus adaptadores sobre `provider.Client`. `embedding` pone los que calculan vectores; los que generan texto están en `generation`, sin depender de `embedding`. Copilot no va por HTTP: su transporte es `provider/copilot.go`.
 - **Paquetes puros.** `classify`, `mdparse`, `search`, `tree` y `render` no tocan disco, base de datos ni red: reciben datos y devuelven datos.
 - **Todos pueden usar `model`.** `model` contiene los tipos del dominio (Documento, Fragmento, Resultado…) y no importa nada del proyecto.
 

@@ -21,7 +21,9 @@ func TestTheCatalogPageListsExactlyTheCatalogProviders(t *testing.T) {
 		got = append(got, m[1])
 	}
 	for _, p := range library.Providers() {
-		want = append(want, p.ID)
+		if p.Serves(library.ForEmbeddings) {
+			want = append(want, p.ID)
+		}
 	}
 	if strings.Join(got, ",") != "ollama,openai,other,none" || len(got) != len(want) {
 		t.Errorf("cards = %v, catalog = %v", got, want)

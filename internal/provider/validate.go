@@ -7,7 +7,7 @@ import (
 
 // Settings es lo que hace falta de la configuración para elegir un Proveedor.
 type Settings struct {
-	Section  string // sección de la configuración que los usa ("embeddings"): encabeza los errores
+	Section  string // sección de la configuración que los usa ("embeddings" o "librarian", como su Purpose): encabeza los errores
 	Adapter  string // "none" (o vacío): sin Proveedor
 	Endpoint string // URL base; vacío = la de por defecto del Adaptador
 	Model    string
@@ -71,8 +71,13 @@ func Validate(p Provider, s Settings) error {
 	fail := func(field, code, env, format string, args ...any) {
 		errs = append(errs, &FieldError{Field: field, Code: code, Env: env, msg: s.Section + ": " + fmt.Sprintf(format, args...)})
 	}
-	if p.Adapter != "ollama" && p.Adapter != "openai" {
+	switch p.Adapter {
+	case "ollama", "openai", "copilot":
+	default:
 		return UnknownProvider(s.Section, p.Adapter)
+	}
+	if !p.Serves(Purpose(s.Section)) {
+		return UnknownProvider(s.Section, p.ID)
 	}
 	if p.EndpointRequired && s.Endpoint == "" {
 		fail(FieldEndpoint, CodeRequired, "", "this provider needs an endpoint")

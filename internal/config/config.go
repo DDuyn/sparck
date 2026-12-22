@@ -29,7 +29,7 @@ type Config struct {
 
 // LibrarianConfig configura el Proveedor del Bibliotecario.
 type LibrarianConfig struct {
-	Provider  string `yaml:"provider"`              // "none" (por defecto), "ollama" u "openai" (cualquier API compatible)
+	Provider  string `yaml:"provider"`              // "none" (por defecto), "ollama", "openai" (cualquier API compatible) o "copilot"
 	Model     string `yaml:"model,omitempty"`       // modelo que responde
 	Endpoint  string `yaml:"endpoint,omitempty"`    // URL base del Proveedor; vacío = la de por defecto del adaptador
 	APIKeyEnv string `yaml:"api_key_env,omitempty"` // variable de entorno con la clave; tiene prioridad sobre api_key_ref

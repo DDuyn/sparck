@@ -33,20 +33,25 @@ type Use struct {
 // providers.json.
 type Provider struct {
 	ID              string `json:"id"`               // "none", "openai", "ollama", "other"…: el valor del campo provider del formulario
-	Adapter         string `json:"adapter"`          // protocolo con el que se habla con él ("none", "ollama" u "openai")
+	Adapter         string `json:"adapter"`          // protocolo con el que se habla con él ("none", "ollama", "openai" o "copilot")
 	DefaultEndpoint string `json:"default_endpoint"` // endpoint por defecto; vacío si no tiene
 	// Fallback hace que el Proveedor recoja los endpoints de su Adaptador que
 	// ningún otro Proveedor reclama (Ollama en otra máquina, un servidor
 	// compatible con OpenAI cualquiera).
-	Fallback         bool     `json:"fallback"`
-	AsksEndpoint     bool     `json:"asks_endpoint"`     // el formulario pide el endpoint
-	EndpointRequired bool     `json:"endpoint_required"` // sin endpoint no se puede abrir
-	AsksKey          bool     `json:"asks_key"`          // el formulario pide la clave
-	KeyRequired      bool     `json:"key_required"`      // sin clave no se puede abrir
-	CanList          bool     `json:"can_list"`          // sabe listar sus modelos
-	Credential       string   `json:"credential"`
-	DefaultModel     string   `json:"default_model"`
-	Suggestions      []string `json:"suggestions"`
+	Fallback         bool `json:"fallback"`
+	AsksEndpoint     bool `json:"asks_endpoint"`     // el formulario pide el endpoint
+	EndpointRequired bool `json:"endpoint_required"` // sin endpoint no se puede abrir
+	AsksKey          bool `json:"asks_key"`          // el formulario pide la clave
+	KeyRequired      bool `json:"key_required"`      // sin clave no se puede abrir
+	CanList          bool `json:"can_list"`          // sabe listar sus modelos
+	// Program dice que se habla con él a través de un programa que la persona
+	// instala y Sparck arranca, no por HTTP.
+	Program bool `json:"program"`
+	// Only es el único uso para el que se ofrece; vacío, para todos.
+	Only         Purpose  `json:"only"`
+	Credential   string   `json:"credential"`
+	DefaultModel string   `json:"default_model"`
+	Suggestions  []string `json:"suggestions"`
 	// Librarian son los datos para el Bibliotecario; Credential, DefaultModel y
 	// Suggestions de arriba son los de los embeddings.
 	Librarian Use `json:"librarian"`
@@ -63,6 +68,9 @@ func (p Provider) For(purpose Purpose) Provider {
 	}
 	return p
 }
+
+// Serves dice si el Proveedor se ofrece para purpose.
+func (p Provider) Serves(purpose Purpose) bool { return p.Only == "" || p.Only == purpose }
 
 // HelpFor devuelve la ayuda de este Proveedor para cause, con model puesto; vacía
 // si el catálogo no tiene ayuda para esa causa.
@@ -98,7 +106,7 @@ func mustParseCatalog(data []byte) []Provider {
 
 // ParseCatalog lee un catálogo de Proveedores en JSON. Rechaza campos
 // desconocidos, ids vacíos o repetidos, Adaptadores vacíos y causas de fallo
-// que no existen.
+// o usos que no existen.
 func ParseCatalog(data []byte) ([]Provider, error) {
 	var out []Provider
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -115,6 +123,8 @@ func ParseCatalog(data []byte) ([]Provider, error) {
 			return nil, fmt.Errorf("provider catalog: provider %q has no adapter", p.ID)
 		case seen[p.ID]:
 			return nil, fmt.Errorf("provider catalog: duplicate id %q", p.ID)
+		case p.Only != "" && p.Only != Embeddings && p.Only != Librarian:
+			return nil, fmt.Errorf("provider catalog: provider %q is only for unknown purpose %q", p.ID, p.Only)
 		}
 		seen[p.ID] = true
 		for c := range p.Help {

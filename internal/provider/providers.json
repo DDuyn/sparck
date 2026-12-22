@@ -35,5 +35,16 @@
       "model-not-found": "Revisa el nombre del modelo y, si es correcto, revisa la dirección: puede que no sea la de su API.",
       "other": "El detalle está en el registro de Sparck."
     }
+  },
+  {
+    "id": "copilot", "adapter": "copilot", "only": "librarian",
+    "fallback": true, "program": true, "can_list": true,
+    "librarian": {"default_model": "auto"},
+    "help": {
+      "unreachable": "Copilot no está instalado o no responde: instálalo, comprueba que «copilot» se abre en una terminal y reinicia Sparck.",
+      "unauthorized": "Abre «copilot» en una terminal, escribe /login y comprueba que tu cuenta tiene acceso a Copilot.",
+      "model-not-found": "Elige otro modelo o usa «auto»: los que hay dependen de tu plan de Copilot.",
+      "other": "Puede que hayas llegado al límite de tu plan de Copilot. El detalle está en el registro de Sparck."
+    }
   }
 ]

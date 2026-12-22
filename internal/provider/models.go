@@ -25,6 +25,8 @@ func Models(ctx context.Context, s Settings) ([]string, error) {
 		list = listOllama
 	case "openai":
 		list = listOpenAI
+	case "copilot":
+		list = listCopilot
 	}
 	models, err := list(ctx, s)
 	var he *httpError

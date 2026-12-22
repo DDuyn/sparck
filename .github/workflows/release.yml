@@ -32,7 +32,7 @@ jobs:
             bin=sparck
             [ "$os" = windows ] && bin=sparck.exe
             mkdir "dist/$name"
-            GOOS=$os GOARCH=$arch go build -trimpath \
+            GOOS=$os GOARCH=$arch go build -tags copilot_no_inprocess -trimpath \
               -ldflags "-s -w -X github.com/dduyn/sparck/internal/version.Version=${VERSION}" \
               -o "dist/$name/$bin" ./cmd/sparck
             cp README.md "dist/$name/"

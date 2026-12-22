@@ -122,6 +122,20 @@
       ]
     }
   },
+  "copilot": {
+    "name": "GitHub Copilot",
+    "description": "Con tu cuenta de GitHub. Cada pregunta gasta de tu plan de Copilot; también vale el gratuito.",
+    "tags": [{"label": "Con tu suscripción"}, {"label": "Se instala aparte"}],
+    "icon": "i-plug",
+    "prepare": "Copilot es un programa de GitHub que se instala aparte; Sparck lo arranca en cada pregunta y lo cierra al acabar, sin darle acceso a tus archivos. Instálalo siguiendo su guía (con Homebrew, WinGet o npm), ábrelo y escribe /login para entrar con tu cuenta.",
+    "librarian": {
+      "links": [
+        {"label": "Instalar Copilot", "url": "https://github.com/github/copilot-cli#installation"},
+        {"label": "Planes de Copilot", "url": "https://github.com/features/copilot/plans"}
+      ]
+    },
+    "command": "copilot"
+  },
   "none": {
     "name": "Solo texto",
     "description": "Sin búsqueda por significado. Sparck busca por palabras; puedes activarla luego.",

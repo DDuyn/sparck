@@ -5,4 +5,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf .sparck/fresh
-exec go run ./cmd/sparck -config .sparck/fresh/sparck.yaml serve "$@"
+exec go run -tags copilot_no_inprocess ./cmd/sparck -config .sparck/fresh/sparck.yaml serve "$@"
