@@ -99,6 +99,17 @@ type ChunkHit struct {
 	RawSnippet string
 }
 
+// Passage es un Fragmento con su texto completo y lo necesario para citarlo: lo
+// que se le da a un modelo para que responda.
+type Passage struct {
+	Source     string
+	Path       string
+	Title      string
+	Breadcrumb string
+	Anchor     string
+	Content    string
+}
+
 // ChunkVector es el embedding de un Fragmento.
 type ChunkVector struct {
 	ChunkID int64

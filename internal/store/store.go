@@ -280,7 +280,20 @@ func (b *Batch) Rollback() { _ = b.tx.Rollback() }
 // nº de Fragmentos para que un Documento con muchas secciones coincidentes no
 // deje fuera a los demás.
 func (s *Store) SearchChunks(ctx context.Context, text string, f model.Filters) ([]model.ChunkHit, error) {
-	q := matchExpr(text)
+	return s.searchChunks(ctx, matchExpr(text), f)
+}
+
+// SearchAnyWord es SearchChunks para los Fragmentos que contienen cualquiera de
+// words, no todas.
+func (s *Store) SearchAnyWord(ctx context.Context, words []string, f model.Filters) ([]model.ChunkHit, error) {
+	quoted := make([]string, len(words))
+	for i, w := range words {
+		quoted[i] = quote(w)
+	}
+	return s.searchChunks(ctx, strings.Join(quoted, " OR "), f)
+}
+
+func (s *Store) searchChunks(ctx context.Context, q string, f model.Filters) ([]model.ChunkHit, error) {
 	if q == "" {
 		return nil, nil
 	}
@@ -310,10 +323,13 @@ func (s *Store) SearchChunks(ctx context.Context, text string, f model.Filters) 
 func matchExpr(text string) string {
 	words := strings.Fields(text)
 	for i, w := range words {
-		words[i] = `"` + strings.ReplaceAll(w, `"`, `""`) + `"`
+		words[i] = quote(w)
 	}
 	return strings.Join(words, " ")
 }
+
+// quote convierte una palabra en una cadena FTS5, sin operadores.
+func quote(word string) string { return `"` + strings.ReplaceAll(word, `"`, `""`) + `"` }
 
 // unixOrZero convierte una fecha a segundos Unix; una fecha desconocida (el
 // valor cero de time.Time) se guarda como 0.

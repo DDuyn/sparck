@@ -21,9 +21,16 @@ const Candidates = 50
 // consulta: pasado ese tiempo la búsqueda sigue solo con texto.
 const queryEmbedTimeout = 3 * time.Second
 
+// questionEmbedTimeout es el de una pregunta al Bibliotecario: es mayor porque
+// Ollama puede tener que alternar entre el modelo que responde y el de
+// embeddings.
+const questionEmbedTimeout = 30 * time.Second
+
 // Store es lo que la búsqueda necesita del índice.
 type Store interface {
 	SearchChunks(ctx context.Context, text string, f model.Filters) ([]model.ChunkHit, error)
+	SearchAnyWord(ctx context.Context, words []string, f model.Filters) ([]model.ChunkHit, error)
+	ChunkContents(ctx context.Context, ids []int64) (map[int64]string, error)
 	Vectors(ctx context.Context, model string, f model.Filters) ([]model.ChunkVector, error)
 	ChunkHits(ctx context.Context, ids []int64) (map[int64]model.ChunkHit, error)
 }
@@ -67,7 +74,7 @@ func (s *Searcher) Search(ctx context.Context, query string, f model.Filters) ([
 	if embedder == nil || strings.TrimSpace(query) == "" {
 		return search.GroupByDocument(text), nil
 	}
-	semantic := s.semanticHits(ctx, embedder, query, f)
+	semantic, _ := s.semanticHits(ctx, embedder, query, f, queryEmbedTimeout)
 	if len(semantic) == 0 {
 		return search.GroupByDocument(text), nil
 	}
@@ -77,26 +84,74 @@ func (s *Searcher) Search(ctx context.Context, query string, f model.Filters) ([
 	return search.GroupByDocument(search.Fuse(text, semantic)), nil
 }
 
+// Passages devuelve los Fragmentos (como mucho limit, del más relevante al
+// menos, sin agrupar por Documento) que hablan de una pregunta en lenguaje
+// natural: por texto basta con que contengan alguna de sus palabras relevantes.
+// semantic es false si no se pudo buscar también por significado.
+func (s *Searcher) Passages(ctx context.Context, question string, f model.Filters, limit int) (passages []model.Passage, semantic bool, err error) {
+	var text []model.ChunkHit
+	if words := search.Keywords(question); len(words) > 0 {
+		if text, err = s.store.SearchAnyWord(ctx, words, f); err != nil {
+			return nil, false, err
+		}
+	}
+	if len(text) > Candidates {
+		text = text[:Candidates]
+	}
+	var near []model.ChunkHit
+	if s.embedder != nil {
+		if embedder := s.embedder(); embedder != nil {
+			near, semantic = s.semanticHits(ctx, embedder, question, f, questionEmbedTimeout)
+		}
+	}
+	hits := search.Fuse(text, near)
+	if len(hits) > limit {
+		hits = hits[:limit]
+	}
+	if len(hits) == 0 {
+		return nil, semantic, nil
+	}
+	ids := make([]int64, len(hits))
+	for i, h := range hits {
+		ids[i] = h.ChunkID
+	}
+	contents, err := s.store.ChunkContents(ctx, ids)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, h := range hits {
+		content, ok := contents[h.ChunkID]
+		if !ok { // reindexado entre la búsqueda y la lectura
+			continue
+		}
+		passages = append(passages, model.Passage{
+			Source: h.Hit.Source, Path: h.Hit.Path, Title: h.Hit.Title,
+			Breadcrumb: h.Hit.Breadcrumb, Anchor: h.Hit.Anchor, Content: content,
+		})
+	}
+	return passages, semantic, nil
+}
+
 // semanticHits devuelve los Fragmentos más parecidos a la consulta según el
-// Proveedor, o nil si no se puede (sin vectores, Proveedor caído o lento): la
-// búsqueda semántica es un añadido, nunca una causa de error.
-func (s *Searcher) semanticHits(ctx context.Context, embedder Embedder, query string, f model.Filters) []model.ChunkHit {
+// Proveedor y true, o false si no se puede (sin vectores, Proveedor caído o
+// lento): la búsqueda semántica es un añadido, nunca una causa de error.
+func (s *Searcher) semanticHits(ctx context.Context, embedder Embedder, query string, f model.Filters, timeout time.Duration) ([]model.ChunkHit, bool) {
 	// Primero los vectores: sin ninguno con el que comparar no hay que molestar
 	// al Proveedor (y un Proveedor colgado no retrasa las búsquedas mientras
 	// todavía no hay nada calculado).
 	candidates, err := s.store.Vectors(ctx, embedder.Model(), f)
 	if err != nil || len(candidates) == 0 {
-		return nil
+		return nil, false
 	}
-	qctx, cancel := context.WithTimeout(ctx, queryEmbedTimeout)
+	qctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	vecs, err := embedder.Embed(qctx, []string{query})
 	if err != nil || len(vecs) != 1 {
-		return nil
+		return nil, false
 	}
 	nearest := search.Nearest(vecs[0], candidates, Candidates)
 	if len(nearest) == 0 {
-		return nil
+		return nil, true
 	}
 	ids := make([]int64, len(nearest))
 	for i, n := range nearest {
@@ -104,7 +159,7 @@ func (s *Searcher) semanticHits(ctx context.Context, embedder Embedder, query st
 	}
 	byID, err := s.store.ChunkHits(ctx, ids)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	out := make([]model.ChunkHit, 0, len(nearest))
 	for _, n := range nearest {
@@ -113,5 +168,5 @@ func (s *Searcher) semanticHits(ctx context.Context, embedder Embedder, query st
 			out = append(out, h)
 		}
 	}
-	return out
+	return out, true
 }

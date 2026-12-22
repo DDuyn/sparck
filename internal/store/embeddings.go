@@ -131,6 +131,29 @@ func (s *Store) ChunkHits(ctx context.Context, ids []int64) (map[int64]model.Chu
 	return out, rows.Err()
 }
 
+// ChunkContents devuelve el texto completo de los Fragmentos por id.
+func (s *Store) ChunkContents(ctx context.Context, ids []int64) (map[int64]string, error) {
+	arr, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, query("chunk_contents"), string(arr))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[int64]string, len(ids))
+	for rows.Next() {
+		var id int64
+		var content string
+		if err := rows.Scan(&id, &content); err != nil {
+			return nil, err
+		}
+		out[id] = content
+	}
+	return out, rows.Err()
+}
+
 // encodeVector serializa un vector como float32 en little-endian.
 func encodeVector(v []float32) []byte {
 	b := make([]byte, 4*len(v))
