@@ -8,10 +8,10 @@ import (
 // Settings es lo que hace falta de la configuración para elegir un Proveedor.
 type Settings struct {
 	Section  string // sección de la configuración que los usa ("embeddings"): encabeza los errores
-	Adapter  string // "none" (o vacío) desactiva la búsqueda semántica
+	Adapter  string // "none" (o vacío): sin Proveedor
 	Endpoint string // URL base; vacío = la de por defecto del Adaptador
 	Model    string
-	APIKey   string // clave ya resuelta (ver library: variable, tecleada o credentials.json)
+	APIKey   string // clave ya resuelta (ver Keys.Key)
 	KeyEnv   string // nombre de api_key_env (solo para los mensajes de error)
 }
 

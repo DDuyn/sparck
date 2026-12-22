@@ -30,7 +30,7 @@ func (l *Library) ValidateEmbeddings(c EmbeddingsConfig, key string) error {
 // el formulario conoce aunque c no lo distinga (un «Otro compatible» sin
 // endpoint se parece a OpenAI).
 func (l *Library) ValidateProvider(id string, c EmbeddingsConfig, key string) error {
-	_, err := l.keys().Check(id, embeddingsRequest(c, key))
+	_, err := l.keys().Validate(id, embeddingsRequest(c, key))
 	return err
 }
 
@@ -60,7 +60,7 @@ func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (Ind
 	}
 	// La única validación: los ajustes resueltos sirven después para construir el
 	// Proveedor, sin volver a leer la clave.
-	settings, err := l.keys().Check(opts.ProviderID, embeddingsRequest(cfg.Embeddings, opts.CredentialValue))
+	settings, err := l.keys().Validate(opts.ProviderID, embeddingsRequest(cfg.Embeddings, opts.CredentialValue))
 	if err != nil {
 		return IndexReport{}, err
 	}

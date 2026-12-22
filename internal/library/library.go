@@ -311,7 +311,7 @@ func newProvider(cfg Config, o options, credsPath string, getenv func(string) st
 		return indexer.Provider{Embedder: o.embedder, BatchSize: cfg.Embeddings.BatchSize, Injected: true}, nil
 	}
 	keys := provider.Keys{CredentialsPath: credsPath, Getenv: getenv}
-	s, err := keys.Check("", embeddingsRequest(cfg.Embeddings, ""))
+	s, err := keys.Validate("", embeddingsRequest(cfg.Embeddings, ""))
 	if err != nil {
 		return indexer.Provider{}, err
 	}

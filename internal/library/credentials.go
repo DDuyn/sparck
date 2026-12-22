@@ -140,7 +140,7 @@ func CanListModels(c EmbeddingsConfig) bool {
 // corto, sin tocar la configuración vigente. key es una clave recién escrita
 // que aún no se ha guardado; vacía, se usa la de api_key_env o api_key_ref.
 func (l *Library) TestEmbeddings(ctx context.Context, c EmbeddingsConfig, key string) error {
-	s, err := l.keys().Check("", embeddingsRequest(c, key))
+	s, err := l.keys().Validate("", embeddingsRequest(c, key))
 	if err != nil {
 		return err
 	}

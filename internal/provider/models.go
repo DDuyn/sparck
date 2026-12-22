@@ -19,8 +19,11 @@ func Models(ctx context.Context, s Settings) ([]string, error) {
 	if !CanListModels(s) {
 		return nil, ErrNoModelList
 	}
-	list := listOllama
-	if s.Adapter == "openai" {
+	var list func(context.Context, Settings) ([]string, error)
+	switch s.Adapter {
+	case "ollama":
+		list = listOllama
+	case "openai":
 		list = listOpenAI
 	}
 	models, err := list(ctx, s)

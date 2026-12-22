@@ -68,10 +68,10 @@ func (k Keys) Settings(r Request) (s Settings, keyErr error) {
 	return s, keyErr
 }
 
-// Check resuelve r y la valida contra el Proveedor id del catálogo (vacío: el
+// Validate resuelve r y la valida contra el Proveedor id del catálogo (vacío: el
 // que se deduce de su Adaptador y su endpoint): la única validación completa,
 // reglas del catálogo y clave. Los fallos son *FieldError, todos a la vez.
-func (k Keys) Check(id string, r Request) (Settings, error) {
+func (k Keys) Validate(id string, r Request) (Settings, error) {
 	s, keyErr := k.Settings(r)
 	var p Provider
 	if id != "" {
