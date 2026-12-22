@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -137,4 +139,29 @@ func TestChoosingWithHtmxUpdatesThePickerTheButtonAndThePanelHeader(t *testing.T
 		t.Errorf("%d drawings of the turtle, want 3\n%s", n, body)
 	}
 	mustNotContain(t, body, "<html", `id="page"`, "ask-panel-body")
+}
+
+func TestChoosingACharacterDoesNotTouchTheConfigFile(t *testing.T) {
+	e := newSettingsEnv(t)
+	const yaml = "# Shared with the team.\nsources: []\n"
+	writeFile(t, filepath.Dir(e.cfgPath), filepath.Base(e.cfgPath), yaml)
+
+	chooseCharacter(e, "mouse")
+	chooseCharacter(e, "owl", "HX-Request", "true")
+
+	got, err := os.ReadFile(e.cfgPath)
+	if err != nil || string(got) != yaml {
+		t.Errorf("config file = %q, %v; want it untouched", got, err)
+	}
+}
+
+func TestDrawingsAreDecorativeAndTheTextsStillSayLibrarian(t *testing.T) {
+	body := newSettingsEnv(t).do("GET", "/settings", nil, "Cookie", "sparck_character=fox").Body.String()
+
+	for _, svg := range strings.Split(body, `<svg class="character"`)[1:] {
+		if tag, _, _ := strings.Cut(svg, ">"); !strings.Contains(tag, `aria-hidden="true"`) {
+			t.Errorf("a drawing is not hidden from screen readers: %s", tag)
+		}
+	}
+	mustContain(t, body, `aria-label="Preguntar al Bibliotecario"`, `<h2 id="ask-panel-title">Bibliotecario</h2>`)
 }

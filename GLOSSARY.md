@@ -126,6 +126,10 @@ Un trabajador en segundo plano que, en cada ronda, embebe por lotes (`batch_size
 Quien responde preguntas sobre la Biblioteca: recupera los Fragmentos que hablan de la pregunta y un modelo redacta la Respuesta solo con ellos. Tiene su propio Proveedor y su propio modelo (sección `librarian` del YAML), aparte de los de embeddings. Ver ADR 0006.
 _Evitar_: chat, bot, asistente.
 
+**Personaje** · Código: `character`
+El dibujo con el que se muestra el Bibliotecario: cuervo (`raven`, por defecto), ratón de biblioteca (`mouse`), búho (`owl`), zorro (`fox`) o tortuga (`turtle`). Lo elige cada persona en Ajustes y se recuerda en su navegador; no cambia cómo responde ni su nombre.
+_Evitar_: avatar, mascota.
+
 **Respuesta** · Código: `Answer`
 Lo que el Bibliotecario redacta para una pregunta, con al menos una Cita válida, sin HTML, imágenes ni enlaces que no sean sus Citas. Sin ninguna no hay Respuesta: el Bibliotecario dice que no lo encuentra. Se ve mientras se escribe, a partir de su primera Cita válida; si se para o el Proveedor falla a medias, queda lo escrito, marcado como interrumpido o con la Causa del fallo.
 _Evitar_: resultado (es lo que devuelve la búsqueda).
