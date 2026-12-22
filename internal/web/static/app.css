@@ -610,18 +610,22 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 @keyframes ask-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ask-form.asking .ask-status::before { animation: none; } }
 
-/* --- El Bibliotecario: el búho flotante y su panel --- */
-.owl { flex: none; width: 44px; height: 44px; }
-.owl-lids { opacity: 0; animation: owl-blink 6s infinite; }
-@keyframes owl-blink { 0%, 95%, 100% { opacity: 0; } 96%, 98% { opacity: 1; } }
+/* --- El Bibliotecario: su Personaje flotante y su panel --- */
+.character { flex: none; width: 44px; height: 44px; overflow: visible; }
+/* Las piezas de los demás estados van en el dibujo; en reposo no se ven. */
+.character :is(.sleepy, .happy) { display: none; }
+.character .page-leaf { opacity: 0; }
+.character .lids { opacity: 0; animation: character-blink 6s infinite; }
+@media (prefers-reduced-motion: reduce) { .character .lids { animation: none; } }
+@keyframes character-blink { 0%, 95%, 100% { opacity: 0; } 96%, 98% { opacity: 1; } }
 .librarian-button {
   position: fixed; right: 24px; bottom: 24px; z-index: 20; display: grid; place-items: center; width: 68px; height: 68px;
   border: 1px solid var(--border); border-radius: 50%; background: var(--card); box-shadow: var(--shadow);
 }
-.librarian-button .owl { width: 50px; height: 50px; transition: transform .2s; }
+.librarian-button .character { width: 50px; height: 50px; transition: transform .2s; }
 .librarian-button:hover { border-color: var(--accent); }
-.librarian-button:hover .owl { transform: rotate(-8deg) scale(1.08); }
-/* Sitio para que el búho no tape el final de la página. */
+.librarian-button:hover .character { transform: rotate(-8deg) scale(1.08); }
+/* Sitio para que el botón flotante no tape el final de la página. */
 #content { padding-bottom: 112px; }
 .ask-panel {
   position: fixed; right: 24px; bottom: 24px; z-index: 20; display: flex; flex-direction: column;

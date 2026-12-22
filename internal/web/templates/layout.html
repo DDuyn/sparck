@@ -49,10 +49,10 @@
 </aside>
 {{template "page" .}}
 </div>
-{{/* Sin JavaScript, el búho es un enlace a la página de preguntar. */ -}}
-<a id="librarian-button" class="librarian-button" href="/ask" hx-boost="false" aria-label="Preguntar al Bibliotecario" title="Preguntar al Bibliotecario">{{template "owl"}}</a>
+{{/* Sin JavaScript, el Personaje es un enlace a la página de preguntar. */ -}}
+<a id="librarian-button" class="librarian-button" href="/ask" hx-boost="false" aria-label="Preguntar al Bibliotecario" title="Preguntar al Bibliotecario">{{template "character" .Character}}</a>
 <section id="ask-panel" class="ask-panel" role="dialog" aria-labelledby="ask-panel-title" hidden>
-<header class="ask-panel-head">{{template "owl"}}<h2 id="ask-panel-title">Bibliotecario</h2><a class="ask-expand" href="/ask" hx-boost="false" aria-label="Abrir en la página" title="Abrir en la página">{{template "icon" "expand"}}</a><button type="button" class="ask-close" aria-label="Cerrar" title="Cerrar">{{template "icon" "close"}}</button></header>
+<header class="ask-panel-head">{{template "character" .Character}}<h2 id="ask-panel-title">Bibliotecario</h2><a class="ask-expand" href="/ask" hx-boost="false" aria-label="Abrir en la página" title="Abrir en la página">{{template "icon" "expand"}}</a><button type="button" class="ask-close" aria-label="Cerrar" title="Cerrar">{{template "icon" "close"}}</button></header>
 <div class="ask-panel-body"></div>
 </section>
 </body>

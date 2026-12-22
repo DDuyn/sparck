@@ -15,7 +15,7 @@ func TestTheLibrarianFloatsOnEveryPage(t *testing.T) {
 
 		// Without JavaScript it is a plain link to the full page.
 		mustContain(t, body, `id="librarian-button" class="librarian-button" href="/ask"`, `aria-label="Preguntar al Bibliotecario"`,
-			`<use href="#owl"/>`, `id="ask-panel"`, `<script src="/static/askpanel.js" defer></script>`)
+			`data-character="raven"`, `id="ask-panel"`, `<script src="/static/askpanel.js" defer></script>`)
 	}
 }
 

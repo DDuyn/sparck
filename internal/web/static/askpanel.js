@@ -1,4 +1,4 @@
-// El Bibliotecario flotante: el búho abre un panel para preguntar sin salir de la
+// El Bibliotecario flotante: su botón abre un panel para preguntar sin salir de la
 // página. El panel vive fuera de lo que htmx cambia al navegar, así que el Hilo
 // sigue abierto mientras se leen los Documentos citados. Preguntar es de ask.js.
 (function () {

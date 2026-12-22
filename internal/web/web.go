@@ -73,7 +73,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 		opt(s)
 	}
 	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome", "providers", "provider", "ask"} {
-		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon, "card": newCard, "select": newSelect}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/card.html", "templates/select.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/askform.html", "templates/"+page+".html")
+		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon, "card": newCard, "select": newSelect}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/card.html", "templates/characters.html", "templates/select.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/askform.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
 		}
@@ -131,10 +131,11 @@ func noListing(next http.Handler) http.Handler {
 
 // pageData son los datos que reciben las plantillas.
 type pageData struct {
-	ShowTree bool
-	Tree     []*treeView
-	Sources  []string // Fuentes y Tipos disponibles, para los filtros de la barra de búsqueda
-	Types    []string
+	Character string // id del Personaje elegido
+	ShowTree  bool
+	Tree      []*treeView
+	Sources   []string // Fuentes y Tipos disponibles, para los filtros de la barra de búsqueda
+	Types     []string
 
 	Query   searchQuery
 	Results []resultView
@@ -228,6 +229,7 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, status int, page
 	if isPartial(r) {
 		name = "fragment"
 	}
+	data.Character = characterOf(r)
 	var buf bytes.Buffer
 	if err := s.pages[page].ExecuteTemplate(&buf, name, data); err != nil {
 		log.Printf("web: template %s: %v", page, err)
