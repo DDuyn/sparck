@@ -8,7 +8,7 @@ import (
 
 	"github.com/dduyn/sparck/internal/classify"
 	"github.com/dduyn/sparck/internal/config"
-	"github.com/dduyn/sparck/internal/embedding"
+	"github.com/dduyn/sparck/internal/provider"
 )
 
 // watchDebounce es lo que se espera sin nuevos cambios antes de reindexar, para
@@ -76,7 +76,7 @@ func (e *Engine) Wait(ctx context.Context) error { return e.embeddings.Wait(ctx)
 func (e *Engine) Embedder() Embedder { return e.embeddings.Embedder() }
 
 // Resolved devuelve los ajustes del Proveedor vigente (ver Embeddings.Resolved).
-func (e *Engine) Resolved() (embedding.Settings, bool) { return e.embeddings.Resolved() }
+func (e *Engine) Resolved() (provider.Settings, bool) { return e.embeddings.Resolved() }
 
 // Reconfigure aplica s sin reiniciar: cambia las Fuentes y las reglas de
 // Clasificación y reindexa; el Proveedor se cambia solo si cambió su

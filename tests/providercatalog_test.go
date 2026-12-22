@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dduyn/sparck/internal/embedding"
 	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/provider"
 )
 
 func TestTheCatalogPageListsExactlyTheCatalogProviders(t *testing.T) {
@@ -166,9 +166,9 @@ func TestTheKeyPriorityIsTheSameWhenSavingTestingAndOpening(t *testing.T) {
 }
 
 func TestAProviderAddedToTheCatalogNeedsNoOtherChange(t *testing.T) {
-	saved := embedding.Catalog
-	t.Cleanup(func() { embedding.Catalog = saved })
-	embedding.Catalog = append(append([]embedding.Provider(nil), saved...), embedding.Provider{
+	saved := provider.Catalog
+	t.Cleanup(func() { provider.Catalog = saved })
+	provider.Catalog = append(append([]provider.Provider(nil), saved...), provider.Provider{
 		ID: "acme", Adapter: "openai", DefaultEndpoint: "https://acme.example/v1",
 		AsksKey: true, KeyRequired: true, Credential: "acme", DefaultModel: "acme-embed",
 	})

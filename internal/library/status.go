@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/dduyn/sparck/internal/embedding"
+	"github.com/dduyn/sparck/internal/provider"
 )
 
 // Status es el estado del índice.
@@ -76,7 +76,7 @@ func (l *Library) WaitEmbeddings(ctx context.Context) error {
 
 // providerID es el identificador del catálogo del Proveedor vigente, deducido de
 // sus ajustes resueltos y no de la configuración, que puede ir por delante.
-func providerID(s embedding.Settings) string {
-	p, _ := embedding.ProviderOf(s.Adapter, s.Endpoint)
+func providerID(s provider.Settings) string {
+	p, _ := provider.ProviderOf(s.Adapter, s.Endpoint)
 	return p.ID
 }

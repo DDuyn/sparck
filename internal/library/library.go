@@ -14,6 +14,7 @@ import (
 	"github.com/dduyn/sparck/internal/embedding"
 	"github.com/dduyn/sparck/internal/indexer"
 	"github.com/dduyn/sparck/internal/model"
+	"github.com/dduyn/sparck/internal/provider"
 	"github.com/dduyn/sparck/internal/render"
 	"github.com/dduyn/sparck/internal/retrieval"
 	"github.com/dduyn/sparck/internal/store"
@@ -317,7 +318,7 @@ func newProvider(cfg Config, o options, credsPath string, getenv func(string) st
 }
 
 // providerFrom construye el Proveedor de unos ajustes ya resueltos y validados.
-func providerFrom(cfg Config, s embedding.Settings) (indexer.Provider, error) {
+func providerFrom(cfg Config, s provider.Settings) (indexer.Provider, error) {
 	e, err := embedding.New(s)
 	if err != nil {
 		return indexer.Provider{}, err

@@ -5,18 +5,18 @@ import (
 	"errors"
 
 	"github.com/dduyn/sparck/internal/config"
-	"github.com/dduyn/sparck/internal/embedding"
+	"github.com/dduyn/sparck/internal/provider"
 )
 
 // EmbeddingsError es una configuración de embeddings inutilizable, asociada al
 // campo del formulario que la causa (Field: "provider", "endpoint", "model" o
 // "key"; Code: "required", "unknown", "env-empty" o "not-saved") para que la
 // interfaz lo muestre junto a él.
-type EmbeddingsError = embedding.FieldError
+type EmbeddingsError = provider.FieldError
 
 // EmbeddingsErrors devuelve los *EmbeddingsError que contiene err, en el orden
 // del formulario.
-func EmbeddingsErrors(err error) []*EmbeddingsError { return embedding.FieldErrors(err) }
+func EmbeddingsErrors(err error) []*EmbeddingsError { return provider.FieldErrors(err) }
 
 // ValidateEmbeddings comprueba, sin tocar nada, que c se puede abrir con el
 // Proveedor que se deduce de ella: las reglas de su entrada del catálogo y que

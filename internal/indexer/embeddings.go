@@ -5,15 +5,15 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/dduyn/sparck/internal/embedding"
+	"github.com/dduyn/sparck/internal/provider"
 )
 
 // Provider es un Proveedor listo para usar: el Embedder y los ajustes
 // resueltos (Adaptador, endpoint, modelo y clave efectiva) con los que se
 // construyó. Los ajustes deciden si un Proveedor es el mismo que el vigente.
 type Provider struct {
-	Embedder  Embedder           // nil: sin Proveedor
-	Resolved  embedding.Settings // ajustes resueltos de los que sale Embedder
+	Embedder  Embedder          // nil: sin Proveedor
+	Resolved  provider.Settings // ajustes resueltos de los que sale Embedder
 	BatchSize int
 	Injected  bool // lo inyecta quien abre la biblioteca: no sale de Resolved y siempre sustituye al vigente
 }
@@ -98,7 +98,7 @@ func (m *Embeddings) Embedder() Embedder {
 }
 
 // Resolved devuelve los ajustes resueltos del Proveedor vigente y si hay uno.
-func (m *Embeddings) Resolved() (embedding.Settings, bool) {
+func (m *Embeddings) Resolved() (provider.Settings, bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.cur.Resolved, m.queue != nil

@@ -7,6 +7,7 @@ import (
 
 	"github.com/dduyn/sparck/internal/config"
 	"github.com/dduyn/sparck/internal/embedding"
+	"github.com/dduyn/sparck/internal/provider"
 )
 
 // credentialsPath es el archivo de secretos: el de WithCredentialsFile o
@@ -18,6 +19,9 @@ func credentialsPath(o options) string {
 	p, _ := config.DefaultCredentialsPath()
 	return p
 }
+
+// embeddingsSection encabeza los errores de la configuración de embeddings.
+const embeddingsSection = "embeddings"
 
 // Fuentes de la clave de un Proveedor (KeyState.Source).
 const (
@@ -47,7 +51,7 @@ func resolveKey(c EmbeddingsConfig, typed, credsPath string, getenv func(string)
 		}
 		key, ok := creds[c.APIKeyRef]
 		if !ok || key == "" {
-			return KeyNone, "", embedding.NewKeyNotSaved(c.APIKeyRef, " in "+credsPath)
+			return KeyNone, "", provider.NewKeyNotSaved(embeddingsSection, c.APIKeyRef, " in "+credsPath)
 		}
 		return KeyFromSaved, key, nil
 	}
@@ -58,8 +62,8 @@ func resolveKey(c EmbeddingsConfig, typed, credsPath string, getenv func(string)
 // un adaptador, resolviendo la clave con resolveKey: la única resolución. keyErr
 // es el fallo de la clave (una Credencial no guardada o credentials.json
 // ilegible), aparte de las reglas del Proveedor.
-func resolveSettings(c EmbeddingsConfig, typed, credsPath string, getenv func(string) string) (s embedding.Settings, keyErr error) {
-	s = embedding.Settings{Adapter: c.Provider, Endpoint: c.Endpoint, Model: c.Model, KeyEnv: c.APIKeyEnv}
+func resolveSettings(c EmbeddingsConfig, typed, credsPath string, getenv func(string) string) (s provider.Settings, keyErr error) {
+	s = provider.Settings{Section: embeddingsSection, Adapter: c.Provider, Endpoint: c.Endpoint, Model: c.Model, KeyEnv: c.APIKeyEnv}
 	_, s.APIKey, keyErr = resolveKey(c, typed, credsPath, getenv)
 	return s, keyErr
 }
@@ -68,17 +72,17 @@ func resolveSettings(c EmbeddingsConfig, typed, credsPath string, getenv func(st
 // (vacío: el que se deduce de su Adaptador y su endpoint): la única validación,
 // la misma para el formulario, Open, Reconfigure y Apply. Los fallos son
 // *EmbeddingsError, todos a la vez.
-func resolveEmbeddings(id string, c EmbeddingsConfig, typed, credsPath string, getenv func(string) string) (embedding.Settings, error) {
+func resolveEmbeddings(id string, c EmbeddingsConfig, typed, credsPath string, getenv func(string) string) (provider.Settings, error) {
 	s, keyErr := resolveSettings(c, typed, credsPath, getenv)
-	var p embedding.Provider
+	var p provider.Provider
 	if id != "" {
 		var ok bool
-		if p, ok = embedding.Lookup(id); !ok {
-			return s, embedding.UnknownProvider(id)
+		if p, ok = provider.Lookup(id); !ok {
+			return s, provider.UnknownProvider(embeddingsSection, id)
 		}
 	} else {
 		var err error
-		if p, err = embedding.Resolve(s); err != nil {
+		if p, err = provider.Resolve(s); err != nil {
 			return s, err
 		}
 	}
@@ -86,18 +90,18 @@ func resolveEmbeddings(id string, c EmbeddingsConfig, typed, credsPath string, g
 		return s, nil
 	}
 	if keyErr != nil {
-		if _, ok := keyErr.(*embedding.FieldError); !ok {
+		if _, ok := keyErr.(*provider.FieldError); !ok {
 			return s, keyErr
 		}
 	}
-	err := embedding.Validate(p, s)
+	err := provider.Validate(p, s)
 	if keyErr == nil {
 		return s, err
 	}
 	// Una Credencial que no está guardada sustituye al fallo genérico de la clave.
 	errs := []error{}
-	for _, fe := range embedding.FieldErrors(err) {
-		if fe.Field != embedding.FieldKey {
+	for _, fe := range provider.FieldErrors(err) {
+		if fe.Field != provider.FieldKey {
 			errs = append(errs, fe)
 		}
 	}
@@ -153,50 +157,50 @@ func (l *Library) CredentialHint(name string) string {
 // Causas de un fallo de TestEmbeddings o EmbeddingModels; se reconocen con
 // errors.Is.
 var (
-	ErrUnreachable   = embedding.ErrUnreachable
-	ErrUnauthorized  = embedding.ErrUnauthorized
-	ErrModelNotFound = embedding.ErrModelNotFound
-	ErrNoModelList   = embedding.ErrNoModelList
+	ErrUnreachable   = provider.ErrUnreachable
+	ErrUnauthorized  = provider.ErrUnauthorized
+	ErrModelNotFound = provider.ErrModelNotFound
+	ErrNoModelList   = provider.ErrNoModelList
 )
 
-// Cause es la causa clasificada de un fallo del Proveedor (ver embedding.Cause).
-type Cause = embedding.Cause
+// Cause es la causa clasificada de un fallo del Proveedor (ver provider.Cause).
+type Cause = provider.Cause
 
 const (
-	CauseUnreachable   = embedding.CauseUnreachable
-	CauseUnauthorized  = embedding.CauseUnauthorized
-	CauseModelNotFound = embedding.CauseModelNotFound
-	CauseOther         = embedding.CauseOther
+	CauseUnreachable   = provider.CauseUnreachable
+	CauseUnauthorized  = provider.CauseUnauthorized
+	CauseModelNotFound = provider.CauseModelNotFound
+	CauseOther         = provider.CauseOther
 )
 
 // ClassifyError clasifica el error de TestEmbeddings o EmbeddingsModels.
-func ClassifyError(err error) Cause { return embedding.Classify(err) }
+func ClassifyError(err error) Cause { return provider.Classify(err) }
 
 // Endpoints por defecto de los Proveedores; viven en el adaptador.
 const (
-	OllamaEndpoint = embedding.OllamaEndpoint
+	OllamaEndpoint = provider.OllamaEndpoint
 )
 
-// Provider es una entrada del catálogo de Proveedores (ver embedding.Catalog).
-type Provider = embedding.Provider
+// Provider es una entrada del catálogo de Proveedores (ver provider.Catalog).
+type Provider = provider.Provider
 
 // Lookup devuelve el Proveedor del catálogo con ese id.
-func Lookup(id string) (Provider, bool) { return embedding.Lookup(id) }
+func Lookup(id string) (Provider, bool) { return provider.Lookup(id) }
 
 // Providers devuelve el catálogo de Proveedores, en el orden en que se ofrecen.
-func Providers() []Provider { return append([]Provider(nil), embedding.Catalog...) }
+func Providers() []Provider { return append([]Provider(nil), provider.Catalog...) }
 
 // ProviderOf deduce el Proveedor de c a partir de su Adaptador y su endpoint.
 // Con un Adaptador desconocido devuelve el Proveedor vacío.
 func ProviderOf(c EmbeddingsConfig) Provider {
-	p, _ := embedding.ProviderOf(c.Provider, c.Endpoint)
+	p, _ := provider.ProviderOf(c.Provider, c.Endpoint)
 	return p
 }
 
 // CanListModels indica si el Proveedor de c sabe listar sus modelos; si no, la
 // interfaz no debe ofrecer el control.
 func CanListModels(c EmbeddingsConfig) bool {
-	return embedding.CanListModels(embedding.Settings{Adapter: c.Provider, Endpoint: c.Endpoint})
+	return provider.CanListModels(provider.Settings{Adapter: c.Provider, Endpoint: c.Endpoint})
 }
 
 // TestEmbeddings comprueba la conexión con el Proveedor de c embebiendo un texto
@@ -217,7 +221,7 @@ func (l *Library) EmbeddingModels(ctx context.Context, c EmbeddingsConfig, key s
 	if keyErr != nil {
 		return nil, keyErr
 	}
-	return embedding.Models(ctx, s)
+	return provider.Models(ctx, s)
 }
 
 // HasCredential indica si hay una clave guardada con ese nombre.
