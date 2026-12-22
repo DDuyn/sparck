@@ -1,0 +1,138 @@
+// Package generation habla con los Proveedores de generación (Ollama y
+// compatibles con OpenAI): envía una conversación y recibe el texto del modelo
+// en streaming. Lo común de los Proveedores está en el paquete provider.
+package generation
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/dduyn/sparck/internal/provider"
+)
+
+// Message es un turno de la conversación con el modelo.
+type Message struct {
+	Role    string `json:"role"` // "system" o "user"
+	Content string `json:"content"`
+}
+
+// ollamaContextSize es el contexto que se pide a Ollama: sin él usa uno corto y
+// recorta los Fragmentos en silencio.
+const ollamaContextSize = 8192
+
+// Generate devuelve el texto completo con el que el modelo de s contesta a
+// messages. Una respuesta que se corta o que trae un error a medias es un fallo.
+// Los errores se clasifican con provider.Classify.
+func Generate(ctx context.Context, s provider.Settings, messages []Message) (string, error) {
+	p, err := provider.Resolve(s)
+	if err != nil {
+		return "", err
+	}
+	body := map[string]any{"model": s.Model, "messages": messages, "stream": true}
+	client := provider.Client{Section: s.Section}
+	var url string
+	var read func(line []byte) (delta string, done bool, err error)
+	switch p.Adapter {
+	case "ollama":
+		url = provider.BaseURL(s.Endpoint, provider.OllamaEndpoint) + "/api/chat"
+		body["options"] = map[string]any{"num_ctx": ollamaContextSize}
+		read = readOllama
+	case "openai":
+		url = provider.BaseURL(s.Endpoint, provider.OpenAIEndpoint) + "/chat/completions"
+		client.APIKey = s.APIKey
+		read = readOpenAI
+	default:
+		return "", fmt.Errorf("%s: no provider selected", s.Section)
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return "", err
+	}
+	resp, err := client.Send(ctx, http.MethodPost, url, bytes.NewReader(raw))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	text, err := collect(resp.Body, read)
+	if err != nil {
+		return "", fmt.Errorf("%s: %s: %w", s.Section, url, err)
+	}
+	return text, nil
+}
+
+// collect junta los tramos de una respuesta en streaming, línea a línea, hasta
+// la que la da por terminada.
+func collect(r io.Reader, read func([]byte) (string, bool, error)) (string, error) {
+	var out strings.Builder
+	lines := bufio.NewScanner(r)
+	lines.Buffer(nil, 1<<20)
+	for lines.Scan() {
+		delta, done, err := read(bytes.TrimSpace(lines.Bytes()))
+		if err != nil {
+			return "", err
+		}
+		out.WriteString(delta)
+		if done {
+			return out.String(), nil
+		}
+	}
+	if err := lines.Err(); err != nil {
+		return "", err
+	}
+	return "", errors.New("the response ended before it was complete")
+}
+
+// readOllama lee una línea de /api/chat: un objeto JSON por línea.
+func readOllama(line []byte) (string, bool, error) {
+	if len(line) == 0 {
+		return "", false, nil
+	}
+	var chunk struct {
+		Message Message `json:"message"`
+		Done    bool    `json:"done"`
+		Error   string  `json:"error"`
+	}
+	if err := json.Unmarshal(line, &chunk); err != nil {
+		return "", false, err
+	}
+	if chunk.Error != "" {
+		return "", false, errors.New(chunk.Error)
+	}
+	return chunk.Message.Content, chunk.Done, nil
+}
+
+// readOpenAI lee una línea de /chat/completions: eventos «data:» que terminan en
+// [DONE]; las demás líneas se ignoran.
+func readOpenAI(line []byte) (string, bool, error) {
+	data, ok := bytes.CutPrefix(line, []byte("data:"))
+	if !ok {
+		return "", false, nil
+	}
+	data = bytes.TrimSpace(data)
+	if string(data) == "[DONE]" {
+		return "", true, nil
+	}
+	var chunk struct {
+		Choices []struct {
+			Delta Message `json:"delta"`
+		} `json:"choices"`
+		Error any `json:"error"`
+	}
+	if err := json.Unmarshal(data, &chunk); err != nil {
+		return "", false, err
+	}
+	if chunk.Error != nil {
+		return "", false, fmt.Errorf("%v", chunk.Error)
+	}
+	if len(chunk.Choices) == 0 {
+		return "", false, nil
+	}
+	return chunk.Choices[0].Delta.Content, false, nil
+}
