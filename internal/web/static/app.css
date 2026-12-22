@@ -94,12 +94,12 @@ a:hover { text-decoration: underline; }
   font-size: 14px;
 }
 .filters-panel label { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; }
-.filters-panel select, .filters-panel input {
+.filters-panel input {
   min-width: 0;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: 8px;
+  background: var(--card);
   color: var(--fg);
   font: inherit;
 }
@@ -232,6 +232,26 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2p
 .frontmatter dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; margin: 8px 0 0; }
 .frontmatter dt { font-family: var(--mono); }
 .frontmatter dd { margin: 0; color: var(--fg); }
+
+/* --- Desplegable (plantilla select): el único estilo de <select> --- */
+.select { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.select select {
+  appearance: none; width: 100%; min-width: 0; padding: 5px 32px 5px 10px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg);
+  font: inherit; font-size: 14px; line-height: 1.5; text-overflow: ellipsis; cursor: pointer;
+}
+.select select:hover { border-color: var(--accent); }
+.select .icon { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; color: var(--muted); transform: translateY(-50%) rotate(90deg); pointer-events: none; }
+/* Donde el navegador lo permite, la lista abierta también va con el tema; en el resto es la del sistema. */
+@supports (appearance: base-select) {
+  .select select, .select ::picker(select) { appearance: base-select; }
+  .select select::picker-icon { display: none; }
+  .select ::picker(select) { margin: 4px 0; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); box-shadow: var(--shadow); }
+  .select option { padding: 5px 10px; border-radius: 6px; }
+  .select option:hover, .select option:focus-visible { background: var(--accent-soft); outline: none; }
+  .select option:checked { color: var(--accent); font-weight: 600; }
+  .select option::checkmark { display: none; }
+}
 
 /* --- TOC --- */
 #toc h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -473,12 +493,12 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .card .help ol { margin: 0 0 6px; padding-left: 1.4em; }
 
 .card label { display: grid; gap: 4px; margin: 0 0 10px; font-size: 14px; }
-.card input:not([type="checkbox"]):not([type="radio"]), .card textarea, .card select {
+.card input:not([type="checkbox"]):not([type="radio"]), .card textarea {
   width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--bg); color: var(--fg); font: inherit;
 }
 .card textarea { font-family: var(--mono); font-size: 13px; }
-.card input:focus, .card textarea:focus, .card select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.card input:focus, .card textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .source-row { background: var(--bg-soft); border-radius: 6px; box-shadow: none; }
 .source-row input, .source-row textarea { background: var(--card); }
 .patterns summary { cursor: pointer; font-size: 14px; color: var(--muted); }

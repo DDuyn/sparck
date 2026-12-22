@@ -11,7 +11,7 @@
 <form id="ask-form" class="ask-form" method="post" action="/ask" hx-boost="false">
 <label for="question">Tu pregunta</label>
 <textarea id="question" name="question" rows="3" required>{{.Question}}</textarea>
-<p class="actions">{{if .Sources}}<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Ask.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label> {{end}}<button type="submit" class="primary">Preguntar</button> <button type="button" class="ask-stop" hidden>Parar</button> <a class="ask-new" href="/ask"{{if not .Turns}} hidden{{end}}>Nueva conversación</a></p>
+<p class="actions">{{if .Sources}}{{template "select" (select "Fuente" "source" "Todas" .Sources .Source)}} {{end}}<button type="submit" class="primary">Preguntar</button> <button type="button" class="ask-stop" hidden>Parar</button> <a class="ask-new" href="/ask"{{if not .Turns}} hidden{{end}}>Nueva conversación</a></p>
 <p class="ask-status" role="status"></p>
 </form>{{end}}{{end}}
 </main>

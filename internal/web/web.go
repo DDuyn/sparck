@@ -73,7 +73,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 		opt(s)
 	}
 	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome", "providers", "provider", "ask"} {
-		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon, "card": newCard}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/card.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
+		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon, "card": newCard, "select": newSelect}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/card.html", "templates/select.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
 		}

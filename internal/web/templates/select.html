@@ -1,0 +1,4 @@
+{{/* El desplegable, el único de las páginas: un <select> nativo con su etiqueta
+y la flecha de los iconos. Se usa con
+{{template "select" (select "Fuente" "source" "Todas" .Sources .Query.Source)}}. */ -}}
+{{define "select"}}<label>{{.Label}} <span class="select"><select name="{{.Name}}"><option value="">{{.Any}}</option>{{range .Options}}<option value="{{.}}"{{if eq . $.Selected}} selected{{end}}>{{.}}</option>{{end}}</select>{{template "icon" "chevron"}}</span></label>{{end}}

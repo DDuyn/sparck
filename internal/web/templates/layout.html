@@ -31,8 +31,8 @@
 {{template "icon" "search"}}<input id="q" type="search" name="q" value="{{.Query.Q}}" placeholder="Buscar en la biblioteca  ( / )" autocomplete="off" aria-label="Buscar">
 {{if .Sources}}<details class="filters"{{if .Query.HasFilters}} open{{end}}><summary>{{template "icon" "filter"}}Filtros</summary>
 <div class="filters-panel">
-<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Query.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-<label>Tipo <select name="type"><option value="">Todos</option>{{range .Types}}<option value="{{.}}"{{if eq . $.Query.Type}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+{{template "select" (select "Fuente" "source" "Todas" .Sources .Query.Source)}}
+{{template "select" (select "Tipo" "type" "Todos" .Types .Query.Type)}}
 <label>Spec <input name="spec" value="{{.Query.Spec}}" placeholder="001" autocomplete="off"></label>
 </div>
 </details>{{end}}
