@@ -23,6 +23,17 @@ type Config struct {
 	Classify []ClassifyRule `yaml:"classify,omitempty"`
 	// Embeddings configura la búsqueda semántica (opcional).
 	Embeddings EmbeddingsConfig `yaml:"embeddings"`
+	// Librarian configura el Proveedor y el modelo que responden preguntas.
+	Librarian LibrarianConfig `yaml:"librarian"`
+}
+
+// LibrarianConfig configura el Proveedor del Bibliotecario.
+type LibrarianConfig struct {
+	Provider  string `yaml:"provider"`              // "none" (por defecto), "ollama" u "openai" (cualquier API compatible)
+	Model     string `yaml:"model,omitempty"`       // modelo que responde
+	Endpoint  string `yaml:"endpoint,omitempty"`    // URL base del Proveedor; vacío = la de por defecto del adaptador
+	APIKeyEnv string `yaml:"api_key_env,omitempty"` // variable de entorno con la clave; tiene prioridad sobre api_key_ref
+	APIKeyRef string `yaml:"api_key_ref,omitempty"` // nombre de la clave en credentials.json
 }
 
 // EmbeddingsConfig configura el Proveedor de embeddings.
@@ -63,8 +74,8 @@ const (
 	defaultAddr      = "127.0.0.1:7777"
 	defaultIndexPath = ".sparck/index.db"
 
-	defaultEmbeddingsProvider = "none"
-	defaultBatchSize          = 32
+	defaultProvider  = "none"
+	defaultBatchSize = 32
 )
 
 var (
@@ -175,7 +186,10 @@ func (c Config) WithDefaults() Config {
 		c.Index.Path = defaultIndexPath
 	}
 	if c.Embeddings.Provider == "" {
-		c.Embeddings.Provider = defaultEmbeddingsProvider
+		c.Embeddings.Provider = defaultProvider
+	}
+	if c.Librarian.Provider == "" {
+		c.Librarian.Provider = defaultProvider
 	}
 	if c.Embeddings.BatchSize == 0 {
 		c.Embeddings.BatchSize = defaultBatchSize

@@ -64,11 +64,15 @@ func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (Ind
 	if err != nil {
 		return IndexReport{}, err
 	}
+	librarian, err := librarianSettings(cfg.Librarian, l.keys())
+	if err != nil {
+		return IndexReport{}, err
+	}
 	cls, err := newClassifier(cfg)
 	if err != nil {
 		return IndexReport{}, err
 	}
-	provider, err := providerFrom(cfg, settings)
+	embeddings, err := providerFrom(cfg, settings)
 	if err != nil {
 		return IndexReport{}, err
 	}
@@ -77,7 +81,7 @@ func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (Ind
 			return IndexReport{}, err
 		}
 	}
-	report, err := l.reconfigure(ctx, cfg, cls, provider)
+	report, err := l.reconfigure(ctx, cfg, cls, embeddings, librarian)
 	if err != nil {
 		return report, err
 	}

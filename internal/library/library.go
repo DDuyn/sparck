@@ -31,7 +31,9 @@ type (
 	ClassifyRule = config.ClassifyRule
 	// EmbeddingsConfig configura el Proveedor de embeddings.
 	EmbeddingsConfig = config.EmbeddingsConfig
-	Result           = model.Hit
+	// LibrarianConfig configura el Proveedor del Bibliotecario.
+	LibrarianConfig = config.LibrarianConfig
+	Result          = model.Hit
 	// Span es un tramo de un snippet: contexto o término coincidente.
 	Span = model.Span
 	// TreeNode es un nodo del árbol de navegación (ver Tree).
@@ -142,6 +144,8 @@ type Library struct {
 	credsPath  string
 	getenv     func(string) string
 
+	librarian provider.Settings // ajustes resueltos del Bibliotecario vigente; protegido por mu
+
 	searcher *retrieval.Searcher
 	engine   *indexer.Engine // indexado, Proveedor y vigilantes: aplica las configuraciones
 }
@@ -156,7 +160,11 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 	}
 	o := collect(opts)
 	credsPath := credentialsPath(o)
-	provider, err := newProvider(cfg, o, credsPath, o.env())
+	embeddings, err := newProvider(cfg, o, credsPath, o.env())
+	if err != nil {
+		return nil, err
+	}
+	librarian, err := librarianSettings(cfg.Librarian, provider.Keys{CredentialsPath: credsPath, Getenv: o.env()})
 	if err != nil {
 		return nil, err
 	}
@@ -169,14 +177,14 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	eng, err := indexer.NewEngine(context.Background(), engineStore{st}, indexer.Settings{
-		Sources: cfg.Sources, Classifier: cls, Provider: provider,
+		Sources: cfg.Sources, Classifier: cls, Provider: embeddings,
 	})
 	if err != nil {
 		st.Close()
 		return nil, err
 	}
 	searcher := retrieval.New(st, func() retrieval.Embedder { return eng.Embedder() })
-	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), searcher: searcher, engine: eng}, nil
+	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarian, searcher: searcher, engine: eng}, nil
 }
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
@@ -359,21 +367,25 @@ func (l *Library) Reconfigure(ctx context.Context, cfg Config, opts ...Option) (
 		return IndexReport{}, err
 	}
 	o := collect(opts)
-	provider, err := newProvider(cfg, o, l.credsPath, l.getenv)
+	embeddings, err := newProvider(cfg, o, l.credsPath, l.getenv)
 	if err != nil {
 		return IndexReport{}, err
 	}
-	return l.reconfigure(ctx, cfg, cls, provider)
+	librarian, err := librarianSettings(cfg.Librarian, l.keys())
+	if err != nil {
+		return IndexReport{}, err
+	}
+	return l.reconfigure(ctx, cfg, cls, embeddings, librarian)
 }
 
 // reconfigure aplica una configuración ya validada con su clasificador y su
 // Proveedor ya construidos.
-func (l *Library) reconfigure(ctx context.Context, cfg Config, cls classify.Classifier, provider indexer.Provider) (IndexReport, error) {
+func (l *Library) reconfigure(ctx context.Context, cfg Config, cls classify.Classifier, embeddings indexer.Provider, librarian provider.Settings) (IndexReport, error) {
 	return l.engine.Reconfigure(ctx, indexer.Settings{
-		Sources: cfg.Sources, Classifier: cls, Provider: provider,
+		Sources: cfg.Sources, Classifier: cls, Provider: embeddings,
 		Applied: func() {
 			l.mu.Lock()
-			l.cfg, l.classifier = cfg, cls
+			l.cfg, l.classifier, l.librarian = cfg, cls, librarian
 			l.mu.Unlock()
 		},
 	})
