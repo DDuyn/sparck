@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -87,4 +88,31 @@ func TestNoOutcomeIsSentWhileTheAnswerIsBeingWritten(t *testing.T) {
 	close(api.parts)
 	last, _ := s.rest()
 	mustHaveOutcome(t, last.Result, "found")
+}
+
+func TestTheStylesheetGivesEveryCharacterTheFourStates(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	css := e.do("GET", "/static/app.css", nil)
+
+	// Idle is the drawing as it is; the others are set on the root element, which
+	// htmx does not replace.
+	for _, state := range []string{"searching", "found", "none"} {
+		mustContain(t, css, `[data-librarian="`+state+`"]`)
+	}
+	// The rules act on pieces that all five drawings must have.
+	picker := e.do("GET", "/settings", nil)
+	_, picker, _ = strings.Cut(picker, `id="character-picker"`)
+	picker, _, _ = strings.Cut(picker, `</form>`)
+	drawings := strings.Split(picker, `data-character="`)[1:]
+	if len(drawings) != 5 {
+		t.Fatalf("%d drawings in the picker, want 5", len(drawings))
+	}
+	for _, piece := range []string{"eyes-open", "pupils", "sleepy", "happy", "page-leaf"} {
+		mustContain(t, css, "."+piece)
+		for _, d := range drawings {
+			mustContain(t, d, `class="`+piece+`"`)
+		}
+	}
+	// With reduced motion nothing moves; the face still changes.
+	mustContain(t, css, "@media (prefers-reduced-motion: reduce)", "animation: none !important")
 }
