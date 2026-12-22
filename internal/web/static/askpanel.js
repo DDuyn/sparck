@@ -5,7 +5,7 @@
   "use strict";
   if (!window.fetch) return;
 
-  function button() { return document.getElementById("owl-button"); }
+  function button() { return document.getElementById("librarian-button"); }
   function panel() { return document.getElementById("ask-panel"); }
   function find(selector) { return panel().querySelector(selector); }
 
@@ -71,7 +71,7 @@
     var t = e.target;
     if (!t.closest || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     var action = null;
-    if (t.closest("#owl-button")) action = open;
+    if (t.closest("#librarian-button")) action = open;
     else if (t.closest("#ask-panel .ask-close")) action = close;
     else if (t.closest("#ask-panel .ask-expand") && find(".ask-result")) action = expand;
     else if (t.closest("#ask-panel .ask-new")) action = function () { stopAnswer(); load().then(focusQuestion); };
@@ -86,7 +86,7 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !e.defaultPrevented && e.target.closest && e.target.closest("#ask-panel")) close();
-    if (e.key === " " && e.target.id === "owl-button") {
+    if (e.key === " " && e.target.id === "librarian-button") {
       e.preventDefault();
       open();
     }

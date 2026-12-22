@@ -14,7 +14,7 @@ func TestTheLibrarianFloatsOnEveryPage(t *testing.T) {
 		body := get("GET", path).Body.String()
 
 		// Without JavaScript it is a plain link to the full page.
-		mustContain(t, body, `id="owl-button" class="owl-button" href="/ask"`, `aria-label="Preguntar al Bibliotecario"`,
+		mustContain(t, body, `id="librarian-button" class="librarian-button" href="/ask"`, `aria-label="Preguntar al Bibliotecario"`,
 			`<use href="#owl"/>`, `id="ask-panel"`, `<script src="/static/askpanel.js" defer></script>`)
 	}
 }
@@ -25,9 +25,9 @@ func TestThePanelIsOutsideWhatHistoryRestores(t *testing.T) {
 	body := kitServer(t)("GET", "/").Body.String()
 
 	_, after, ok := strings.Cut(body, `<div class="layout" hx-history-elt>`)
-	inside, _, found := strings.Cut(after, `id="owl-button"`)
+	inside, _, found := strings.Cut(after, `id="librarian-button"`)
 	if !ok || !found {
-		t.Fatal("the page has no history element followed by the owl button")
+		t.Fatal("the page has no history element followed by the floating button")
 	}
 	if open, closed := strings.Count(inside, "<div"), strings.Count(inside, "</div>"); closed != open+1 {
 		t.Errorf("%d <div> opened and %d closed before the panel: it is inside the history element", open, closed)
