@@ -493,7 +493,7 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .notice { margin: 0 0 14px; border-radius: 6px; box-shadow: var(--shadow); }
 .notice-warn { background: var(--notice-warn-bg); border-color: var(--notice-warn-border); color: var(--notice-warn-fg); }
 .notice-ok { background: var(--notice-ok-bg); border-color: var(--notice-ok-border); color: var(--notice-ok-fg); }
-#embedding-test .notice { display: inline-block; margin: 0; box-shadow: none; }
+.actions .notice { display: inline-block; margin: 0; box-shadow: none; }
 .preview-ok { color: var(--ok); }
 .preview-warn { color: var(--warn); }
 
