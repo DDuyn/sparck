@@ -63,7 +63,7 @@ type askUpdate struct {
 func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	v := s.askView(r.PostFormValue("source"))
 	question := strings.TrimSpace(r.PostFormValue("question"))
-	thread, turns := s.conversation(r.PostForm["turn"])
+	conversation, turns := s.readConversation(r.PostForm["turn"])
 	v.Turns = turns
 	if v.Provider == "" || question == "" {
 		s.renderAsk(w, r, v)
@@ -89,7 +89,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 			s.sendUpdate(w, r, v)
 		}
 	}
-	a, err := s.lib.Ask(r.Context(), question, thread, progress, filters...)
+	a, err := s.lib.Ask(r.Context(), question, conversation, progress, filters...)
 	if r.Context().Err() != nil {
 		return // quien preguntaba ha parado o se ha ido
 	}

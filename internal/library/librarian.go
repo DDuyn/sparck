@@ -66,9 +66,9 @@ var ErrNoLibrarian = errors.New("librarian: no provider selected")
 
 // Ask pregunta al Bibliotecario sobre los Documentos que cumplen los filtros.
 // El fallo del Proveedor va en Answer.Cause, no en el error. progress, si no es
-// nil, recibe la Respuesta mientras se escribe. thread son las preguntas
+// nil, recibe la Respuesta mientras se escribe. conversation son las preguntas
 // anteriores del Hilo, que no se guardan.
-func (l *Library) Ask(ctx context.Context, question string, thread []Turn, progress Progress, filters ...Filter) (Answer, error) {
+func (l *Library) Ask(ctx context.Context, question string, conversation []Turn, progress Progress, filters ...Filter) (Answer, error) {
 	s := l.librarianSettings()
 	if s.Adapter == "none" {
 		return Answer{}, ErrNoLibrarian
@@ -77,7 +77,7 @@ func (l *Library) Ask(ctx context.Context, question string, thread []Turn, progr
 	for _, apply := range filters {
 		apply(&f)
 	}
-	return l.asker.Ask(ctx, s, question, thread, f, progress)
+	return l.asker.Ask(ctx, s, question, conversation, f, progress)
 }
 
 func (l *Library) librarianSettings() provider.Settings {

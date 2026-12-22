@@ -107,16 +107,7 @@ func (c *chatAPI) message(t *testing.T, i int) string {
 // sent returns the text of every message of the last request.
 func (c *chatAPI) sent(t *testing.T) string {
 	t.Helper()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.calls) == 0 {
-		t.Fatal("the Provider was not called")
-	}
-	var b strings.Builder
-	for _, m := range c.calls[len(c.calls)-1]["messages"].([]any) {
-		b.WriteString(m.(map[string]any)["content"].(string) + "\n")
-	}
-	return b.String()
+	return c.message(t, c.count()-1)
 }
 
 type askEnv struct {

@@ -66,9 +66,9 @@ func answered(question string, a library.Answer) turnState {
 	return t
 }
 
-// conversation lee el Hilo que trae la página: sus estados, para preguntar, y
+// readConversation lee el Hilo que trae la página: sus estados, para preguntar, y
 // sus vistas, para volver a pintarlo. Lo que no se entiende se descarta.
-func (s *server) conversation(fields []string) (thread []library.Turn, turns []turnView) {
+func (s *server) readConversation(fields []string) (conversation []library.Turn, views []turnView) {
 	for _, field := range fields {
 		var t turnState
 		raw, err := base64.StdEncoding.DecodeString(field)
@@ -79,8 +79,8 @@ func (s *server) conversation(fields []string) (thread []library.Turn, turns []t
 		if err != nil {
 			log.Printf("web: turn: %v", err)
 		}
-		thread = append(thread, library.Turn{Question: t.Question, Reply: t.Reply})
-		turns = append(turns, s.turnOf(t, html, false))
+		conversation = append(conversation, library.Turn{Question: t.Question, Reply: t.Reply})
+		views = append(views, s.turnOf(t, html, false))
 	}
-	return thread, turns
+	return conversation, views
 }

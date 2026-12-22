@@ -93,13 +93,13 @@ func New(r Retriever, silence time.Duration) *Librarian {
 type Progress func(Answer)
 
 // Ask contesta question con el Proveedor y el modelo de s, mirando solo los
-// Fragmentos que cumplen f. Con un Hilo en thread, el modelo reescribe antes la
+// Fragmentos que cumplen f. Con un Hilo en conversation, el modelo reescribe antes la
 // pregunta para que se entienda sola. El fallo del Proveedor no es un error: va en
 // Answer.Cause y su texto, solo al registro. progress puede ser nil. Cancelar
 // ctx cancela la petición al Proveedor y devuelve su error.
-func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, thread []Turn, f model.Filters, progress Progress) (Answer, error) {
-	if len(thread) > 0 {
-		rewritten, err := l.rewrite(ctx, s, thread, question)
+func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, conversation []Turn, f model.Filters, progress Progress) (Answer, error) {
+	if len(conversation) > 0 {
+		rewritten, err := l.rewrite(ctx, s, conversation, question)
 		if ctx.Err() != nil {
 			return Answer{}, ctx.Err()
 		}
@@ -148,7 +148,7 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	}
 	if err != nil {
 		a.Cause = provider.Classify(err)
-		if len(thread) > 0 {
+		if len(conversation) > 0 {
 			// La pregunta sale del Hilo y el Proveedor puede repetirla en su error.
 			log.Printf("librarian: answering failed (%s)", a.Cause)
 		} else {
@@ -165,11 +165,11 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	return a, nil
 }
 
-// rewrite devuelve question reescrita con thread; vacía si el modelo no da nada.
-func (l *Librarian) rewrite(ctx context.Context, s provider.Settings, thread []Turn, question string) (string, error) {
+// rewrite devuelve question reescrita con conversation; vacía si el modelo no da nada.
+func (l *Librarian) rewrite(ctx context.Context, s provider.Settings, conversation []Turn, question string) (string, error) {
 	var b strings.Builder
 	b.WriteString("Conversación:\n")
-	for _, t := range thread[max(0, len(thread)-maxTurns):] {
+	for _, t := range conversation[max(0, len(conversation)-maxTurns):] {
 		fmt.Fprintf(&b, "Usuario: %s\n", truncate(t.Question, maxQuestionRunes))
 		// Las referencias eran a los Fragmentos de entonces.
 		if reply := reference.ReplaceAllString(t.Reply, ""); reply != "" {
