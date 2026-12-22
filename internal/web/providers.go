@@ -27,7 +27,7 @@ type extLink struct {
 }
 
 // providerInfo es la presentación de un Proveedor: lo único del catálogo de la
-// web que no sale del catálogo de `internal/embedding`. Se lee de
+// web que no sale del catálogo de `internal/provider`. Se lee de
 // providers.json, donde la clave es el id del Proveedor; añadir uno es añadir
 // su entrada allí. Sin entrada se muestra con su id y el icono genérico.
 type providerInfo struct {

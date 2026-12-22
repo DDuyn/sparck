@@ -16,7 +16,8 @@ El primer tramo (ticket 01) dejó en un solo archivo el recorrido de disco, el e
 ### 2. Reglas de dependencia
 
 - Todo puede depender de `internal/model`; `model` no depende de ningún otro paquete del proyecto.
-- `source` y la fachada pueden usar los tipos de `internal/config` (`SourceConfig`); `config` no depende de nadie más.
+- `source` y la fachada pueden usar los tipos de `internal/config` (`SourceConfig`), y `provider` lee con él las Credenciales; `config` no depende de nadie más.
+- `embedding` e `indexer` pueden usar `provider`.
 - `classify`, `mdparse`, `search`, `tree` y `render` son **puros**: sin disco, sin base de datos, sin red. `render` usa `mdparse` (generador de anclas, frontmatter) para que los ids del HTML coincidan con las anclas de los Fragmentos.
 - Solo `store` conoce SQLite; solo `provider` conoce HTTP de proveedores; solo `source` recorre el sistema de archivos; solo `folderpicker` lanza diálogos del sistema (selector de carpetas).
 - Las interfaces se definen donde se consumen (p. ej. `indexer` declara el `Store` y el `Embedder` que necesita), no donde se implementan.
