@@ -2,6 +2,7 @@ package library
 
 import (
 	"os"
+	"time"
 
 	"github.com/dduyn/sparck/internal/embedding"
 )
@@ -17,6 +18,7 @@ type options struct {
 	embedder  Embedder
 	credsPath string
 	getenv    func(string) string
+	silence   time.Duration
 }
 
 // WithCredentialsFile indica dónde se guardan los secretos (credentials.json).
@@ -35,6 +37,13 @@ func WithEnv(getenv func(string) string) Option {
 // configuración.
 func WithEmbedder(e Embedder) Option {
 	return func(o *options) { o.embedder = e }
+}
+
+// WithAnswerSilence fija cuánto puede callar el Proveedor del Bibliotecario,
+// antes de empezar o a media Respuesta, sin que se dé por caído. Sin ella, dos
+// minutos.
+func WithAnswerSilence(d time.Duration) Option {
+	return func(o *options) { o.silence = d }
 }
 
 // env devuelve la lectura de variables de entorno de las opciones.

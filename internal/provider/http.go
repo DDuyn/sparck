@@ -18,13 +18,19 @@ const (
 	OpenAIEndpoint = "https://api.openai.com/v1"
 )
 
-var httpClient = &http.Client{Timeout: 2 * time.Minute}
+var (
+	httpClient = &http.Client{Timeout: 2 * time.Minute}
+	// unboundedClient no limita cuánto dura la petición: lo decide su contexto.
+	unboundedClient = &http.Client{}
+)
 
 // Client habla HTTP con un Proveedor. Sus errores se reconocen con errors.Is
 // como las causas de este paquete.
 type Client struct {
 	Section string // encabeza los errores (ver Settings.Section)
 	APIKey  string // vacía: sin cabecera Authorization
+	// Unbounded quita el tiempo máximo: quien llama vigila con el contexto.
+	Unbounded bool
 }
 
 // httpError es una respuesta que no es 2xx. Se reconoce como ErrUnauthorized o
@@ -86,7 +92,7 @@ func (c Client) doJSON(ctx context.Context, method, url string, body io.Reader, 
 
 // Send hace la petición (body, si lo hay, es JSON) y devuelve la respuesta 2xx
 // con el cuerpo abierto, que cierra quien llama. Toda la petición, lectura del
-// cuerpo incluida, tiene un tiempo máximo de 2 minutos.
+// cuerpo incluida, tiene un tiempo máximo de 2 minutos, salvo con Unbounded.
 func (c Client) Send(ctx context.Context, method, url string, body io.Reader) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
@@ -98,7 +104,11 @@ func (c Client) Send(ctx context.Context, method, url string, body io.Reader) (*
 	if c.APIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.APIKey)
 	}
-	resp, err := httpClient.Do(req)
+	hc := httpClient
+	if c.Unbounded {
+		hc = unboundedClient
+	}
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, &unreachableError{c.Section, err}
 	}

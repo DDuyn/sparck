@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/url"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/dduyn/sparck/internal/generation"
@@ -19,6 +20,9 @@ import (
 
 // maxPassages es el nº máximo de Fragmentos que se envían al modelo.
 const maxPassages = 4
+
+// defaultSilence es cuánto puede callar el Proveedor sin darlo por caído.
+const defaultSilence = 2 * time.Minute
 
 // notFoundMark es lo que el modelo escribe cuando la respuesta no está.
 const notFoundMark = "no lo encuentro"
@@ -49,10 +53,17 @@ type Answer struct {
 // Librarian responde preguntas.
 type Librarian struct {
 	retriever Retriever
+	silence   time.Duration
 }
 
-// New crea un Librarian sobre r.
-func New(r Retriever) *Librarian { return &Librarian{retriever: r} }
+// New crea un Librarian sobre r. silence es cuánto puede callar el Proveedor;
+// cero, el valor por defecto.
+func New(r Retriever, silence time.Duration) *Librarian {
+	if silence == 0 {
+		silence = defaultSilence
+	}
+	return &Librarian{retriever: r, silence: silence}
+}
 
 // Ask contesta question con el Proveedor y el modelo de s, mirando solo los
 // Fragmentos que cumplen f. El fallo del Proveedor no es un error: va en
@@ -66,7 +77,7 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	if len(passages) == 0 {
 		return a, nil
 	}
-	reply, err := generation.Generate(ctx, s, messages(question, passages))
+	reply, err := generation.Generate(ctx, s, messages(question, passages), l.silence)
 	if err != nil {
 		log.Print(err)
 		a.Cause = provider.Classify(err)

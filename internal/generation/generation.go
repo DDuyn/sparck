@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/dduyn/sparck/internal/provider"
 )
@@ -28,15 +29,16 @@ type Message struct {
 const ollamaContextSize = 8192
 
 // Generate devuelve el texto completo con el que el modelo de s contesta a
-// messages. Una respuesta que se corta o que trae un error a medias es un fallo.
+// messages. Una respuesta que se corta o que trae un error a medias es un fallo,
+// y también que el Proveedor calle más de silence; no hay máximo para el total.
 // Los errores se clasifican con provider.Classify.
-func Generate(ctx context.Context, s provider.Settings, messages []Message) (string, error) {
+func Generate(ctx context.Context, s provider.Settings, messages []Message, silence time.Duration) (string, error) {
 	p, err := provider.Resolve(s)
 	if err != nil {
 		return "", err
 	}
 	body := map[string]any{"model": s.Model, "messages": messages, "stream": true}
-	client := provider.Client{Section: s.Section}
+	client := provider.Client{Section: s.Section, Unbounded: true}
 	var url string
 	var read func(line []byte) (delta string, done bool, err error)
 	switch p.Adapter {
@@ -55,14 +57,28 @@ func Generate(ctx context.Context, s provider.Settings, messages []Message) (str
 	if err != nil {
 		return "", err
 	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	silent := fmt.Errorf("%w: silent for %s", provider.ErrUnreachable, silence)
+	watchdog := time.AfterFunc(silence, func() { cancel(silent) })
+	defer watchdog.Stop()
+	fail := func(err error) (string, error) {
+		if context.Cause(ctx) == silent {
+			err = silent
+		}
+		return "", fmt.Errorf("%s: %s: %w", s.Section, url, err)
+	}
 	resp, err := client.Send(ctx, http.MethodPost, url, bytes.NewReader(raw))
 	if err != nil {
-		return "", err
+		return fail(err)
 	}
 	defer resp.Body.Close()
-	text, err := collect(resp.Body, read)
+	text, err := collect(resp.Body, func(line []byte) (string, bool, error) {
+		watchdog.Reset(silence)
+		return read(line)
+	})
 	if err != nil {
-		return "", fmt.Errorf("%s: %s: %w", s.Section, url, err)
+		return fail(err)
 	}
 	return text, nil
 }

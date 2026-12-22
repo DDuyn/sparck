@@ -186,7 +186,7 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	searcher := retrieval.New(st, func() retrieval.Embedder { return eng.Embedder() })
-	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarianCfg, searcher: searcher, asker: librarian.New(searcher), engine: eng}, nil
+	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarianCfg, searcher: searcher, asker: librarian.New(searcher, o.silence), engine: eng}, nil
 }
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
