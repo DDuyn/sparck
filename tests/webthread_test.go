@@ -177,6 +177,14 @@ func TestAnOverlongRewriteIsCut(t *testing.T) {
 	}
 }
 
+func TestAFailedQuestionStaysInTheBoxToBeAskedAgain(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	api.failCall = 1
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	mustContain(t, e.ask(question, "docs"), "required>"+question+"</textarea>")
+}
+
 func TestAFailedFollowUpLogsNothingTheProviderEchoes(t *testing.T) {
 	logged := captureLog(t)
 	api := newChatAPI(t, "Descarga el binario [1].")

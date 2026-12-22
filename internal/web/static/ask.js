@@ -48,6 +48,9 @@
     if (document.activeElement === ask.stop) ask.button.focus();
     ask.stop.hidden = true;
     ask.status.textContent = message;
+    // Parada o fallida, la pregunta vuelve a la caja para corregirla, salvo que
+    // ya se esté escribiendo otra.
+    if ((note || ask.section.querySelector("[role=alert]")) && !ask.field.value) ask.field.value = ask.question;
     if (note) {
       var p = document.createElement("p");
       p.className = "notice notice-warn ask-note";
@@ -93,6 +96,7 @@
         for (var i = 0; i < lines.length; i++) {
           var update = JSON.parse(lines[i]);
           paint(ask, update);
+          ask.painted = true;
           if (update.done) {
             var failed = ask.section.querySelector("[role=alert]");
             return finish(ask, failed ? "La respuesta ha fallado." : "Respuesta terminada.");
@@ -122,6 +126,8 @@
     var body = new URLSearchParams(new FormData(form));
     var field = form.elements.question;
     var question = field.value;
+    ask.field = field;
+    ask.question = question;
     ask.section = turnSection(ask.output, question.trim());
     field.value = "";
     form.querySelector(".ask-new").hidden = false;
@@ -147,6 +153,8 @@
         if (current !== ask) return; // parada a propósito
         console.error("ask:", err);
         ask.abort.abort();
+        // Si no llegó nada del servidor, la pregunta no entra en el Hilo.
+        if (!ask.painted) ask.section.querySelector("[name=turn]").remove();
         finish(ask, "La respuesta ha fallado.", "No se pudo completar la respuesta. Comprueba que Sparck sigue en marcha y vuelve a preguntar.");
       });
   });

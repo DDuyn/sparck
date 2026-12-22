@@ -100,6 +100,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	// Un fallo a media Respuesta conserva lo escrito.
 	if a.Cause != "" {
 		a.HTML, a.Reply = written.HTML, written.Reply
+		v.Question = question // para volver a preguntarla
 	}
 	show(a, false)
 	if stream {
