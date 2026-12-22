@@ -2,19 +2,28 @@
 // modelo la escribe. Sin JavaScript el formulario se envía entero, como siempre.
 (function () {
   "use strict";
-  if (!window.fetch || !window.AbortController || !window.TextDecoder) return;
+  if (!window.fetch || !window.AbortController || !window.TextDecoder || !window.TextEncoder) return;
 
   var STREAM = "application/x-ndjson";
   var current = null; // la pregunta en curso
 
-  function section(output) {
-    var el = output.querySelector(".ask-result");
-    if (!el) {
-      el = document.createElement("section");
-      el.className = "ask-result";
-      el.setAttribute("aria-label", "Respuesta");
-      output.appendChild(el);
-    }
+  // turnSection abre el sitio de una pregunta al final del Hilo. Hasta que el
+  // servidor contesta, ya la muestra y la lleva como interrumpida.
+  function turnSection(output, question) {
+    var el = document.createElement("section");
+    el.className = "ask-result";
+    el.setAttribute("aria-label", "Respuesta");
+    var heading = document.createElement("h2");
+    heading.className = "ask-question";
+    heading.textContent = question;
+    var turn = document.createElement("input");
+    turn.type = "hidden";
+    turn.name = "turn";
+    turn.setAttribute("form", "ask-form");
+    var bytes = new TextEncoder().encode(JSON.stringify({ q: question, stopped: true }));
+    turn.setAttribute("value", btoa(Array.from(bytes, function (b) { return String.fromCharCode(b); }).join("")));
+    el.append(heading, turn);
+    output.appendChild(el);
     return el;
   }
 
@@ -22,7 +31,7 @@
   // que enterarse de que ha llegado.
   function paint(ask, update) {
     ask.notice.innerHTML = update.notice;
-    var el = section(ask.output);
+    var el = ask.section;
     el.innerHTML = update.result;
     if (window.htmx) window.htmx.process(el);
     el.dispatchEvent(new CustomEvent("sparck:content", { bubbles: true }));
@@ -43,7 +52,7 @@
       var p = document.createElement("p");
       p.className = "notice notice-warn ask-note";
       p.textContent = note;
-      section(ask.output).appendChild(p);
+      ask.section.appendChild(p);
     }
   }
 
@@ -85,7 +94,7 @@
           var update = JSON.parse(lines[i]);
           paint(ask, update);
           if (update.done) {
-            var failed = ask.output.querySelector("[role=alert]");
+            var failed = ask.section.querySelector("[role=alert]");
             return finish(ask, failed ? "La respuesta ha fallado." : "Respuesta terminada.");
           }
         }
@@ -111,7 +120,11 @@
       abort: new AbortController(),
     };
     var body = new URLSearchParams(new FormData(form));
-    ask.output.textContent = "";
+    var field = form.elements.question;
+    var question = field.value;
+    ask.section = turnSection(ask.output, question.trim());
+    field.value = "";
+    form.querySelector(".ask-new").hidden = false;
     form.classList.add("asking");
     ask.button.disabled = true;
     ask.stop.hidden = false;
@@ -122,7 +135,11 @@
         if (current !== ask) return;
         // Sin flujo (ya no hay Proveedor, o la pregunta está en blanco): que la
         // pinte el servidor entera.
-        if (response.ok && response.headers.get("Content-Type") !== STREAM) return form.submit();
+        if (response.ok && response.headers.get("Content-Type") !== STREAM) {
+          ask.section.remove();
+          field.value = question;
+          return form.submit();
+        }
         if (!response.ok) throw new Error("HTTP " + response.status);
         return read(ask, response);
       })

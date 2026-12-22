@@ -1,0 +1,166 @@
+package tests
+
+import (
+	"html"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+var turnField = regexp.MustCompile(`name="turn" value="([^"]*)"`)
+
+// turns returns the Conversation a page carries in its form.
+func turns(page string) []string {
+	var out []string
+	for _, m := range turnField.FindAllStringSubmatch(page, -1) {
+		out = append(out, html.UnescapeString(m[1]))
+	}
+	return out
+}
+
+// followUp asks again from a page, sending its Conversation as the browser does.
+func (e *askEnv) followUp(page, question, source string) string {
+	e.t.Helper()
+	return e.do("POST", "/ask", url.Values{"question": {question}, "source": {source}, "turn": turns(page)})
+}
+
+const followUpQuestion = "¿Y eso cómo se configura?"
+
+func TestEarlierQuestionsAndAnswersStayOnThePageWithTheirCitations(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "Instalar otra cosa", "Usa el paquete zafiro [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	first := e.ask(question, "docs")
+	second := e.followUp(first, followUpQuestion, "other")
+
+	mustContain(t, second, question, "Descarga el binario", `href="/doc/docs/guia.md#instalaci%C3%B3n-de-sparck"`,
+		followUpQuestion, "Usa el paquete zafiro", `href="/doc/other/nota.md#instalar-otra-cosa"`, "Nueva conversación")
+	if n := len(turns(second)); n != 2 {
+		t.Errorf("the page carries %d turns, want 2", n)
+	}
+	if strings.Index(second, "Descarga el binario") > strings.Index(second, "Usa el paquete zafiro") {
+		t.Error("the Answers are not in the order they were asked")
+	}
+}
+
+func TestFromTheSecondQuestionTheModelRewritesItAndTheResultIsSearched(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "«¿Qué paquete zafiro instala otra herramienta?»", "El zafiro [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	first := e.ask(question, "")
+	if n := api.count(); n != 1 {
+		t.Fatalf("calls for the first question = %d, want 1", n)
+	}
+	second := e.followUp(first, followUpQuestion, "")
+
+	if n := api.count(); n != 3 {
+		t.Fatalf("calls after the follow-up = %d, want 3", n)
+	}
+	mustContain(t, api.message(t, 1), question, "Descarga el binario", followUpQuestion)
+	mustContain(t, api.message(t, 2), "Para instalar otra herramienta usa el paquete zafiro.",
+		"Pregunta: ¿Qué paquete zafiro instala otra herramienta?\n")
+	mustContain(t, second, followUpQuestion, "El zafiro")
+}
+
+func TestAFailedOrEmptyRewriteSearchesWithTheQuestionAsTyped(t *testing.T) {
+	cases := map[string]func(*chatAPI){
+		"the Provider fails": func(c *chatAPI) { c.failCall = 2 },
+		"empty rewrite":      func(c *chatAPI) { c.replies[1] = "  \n " },
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			api := newChatAPI(t, "")
+			api.replies = []string{"Descarga el binario [1].", "x", "Con zafiro [1]."}
+			setup(api)
+			e := newAskEnv(t, ollamaLibrarian(api))
+
+			second := e.followUp(e.ask(question, "docs"), "¿Qué es zafiro?", "")
+
+			mustContain(t, api.sent(t), "Pregunta: ¿Qué es zafiro?\n")
+			mustContain(t, second, "Con zafiro", "/doc/other/nota.md")
+			mustNotContain(t, second, `role="alert"`)
+		})
+	}
+}
+
+func TestALongConversationIsSentBounded(t *testing.T) {
+	long := strings.Repeat("palabra ", 2000) + "[1]."
+	api := newChatAPI(t, long)
+	api.replies = []string{long}
+	for range 8 { // each follow-up: the rewrite and the Answer
+		api.replies = append(api.replies, "instalar Sparck", long)
+	}
+	e := newAskEnv(t, ollamaLibrarian(api))
+	page := e.ask("primerapregunta instalar Sparck", "docs")
+	for range 8 {
+		page = e.followUp(page, followUpQuestion, "docs")
+	}
+
+	rewrite := api.message(t, api.count()-2)
+	if n := len([]rune(rewrite)); n > 5000 {
+		t.Errorf("the rewrite request has %d characters, want a bounded one", n)
+	}
+	mustContain(t, rewrite, "Usuario: "+followUpQuestion, "Bibliotecario: palabra palabra")
+	mustNotContain(t, rewrite, "primerapregunta")
+	mustContain(t, api.sent(t), "Descarga el binario y ejecútalo para instalar Sparck.")
+}
+
+func TestAnUnrelatedQuestionHalfWayIsAlsoRejected(t *testing.T) {
+	const unrelated = "¿Cómo quedó el Barça?"
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", unrelated}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	second := e.followUp(e.ask(question, ""), unrelated, "")
+
+	mustContain(t, second, "No lo encuentro")
+	if n := api.count(); n != 2 {
+		t.Errorf("calls = %d, want the first Answer and the rewrite", n)
+	}
+}
+
+func TestCitationsOnlyHoldForTheFragmentsOfTheirOwnQuestion(t *testing.T) {
+	api := newChatAPI(t, "")
+	// The first question consults one Fragment of each Source; the second, one.
+	api.replies = []string{"Uno [1]. Dos [2].", "zafiro", "Antes era [2]. Ahora [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	second := e.followUp(e.ask(question, ""), followUpQuestion, "")
+
+	_, latest, ok := strings.Cut(second, followUpQuestion)
+	if !ok {
+		t.Fatalf("the page has no follow-up\n%s", second)
+	}
+	mustContain(t, latest, "Antes era .", "Ahora <a class=")
+	mustNotContain(t, latest, "[2]", "/doc/docs/guia.md")
+}
+
+func TestNewConversationAndReloadingEmptyTheConversation(t *testing.T) {
+	api := newChatAPI(t, "Descarga el binario [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+	mustContain(t, e.do("GET", "/ask", nil), `class="ask-new" href="/ask" hidden`)
+
+	mustContain(t, e.ask(question, ""), `class="ask-new" href="/ask">Nueva conversación`)
+
+	reloaded := e.do("GET", "/ask", nil) // what both lead to
+	mustNotContain(t, reloaded, "Descarga el binario", question, `name="turn"`)
+}
+
+func TestTheServerKeepsNoConversationOnDiskOrInTheLog(t *testing.T) {
+	const secretQuestion, secretReply = "¿Cómo instalar Sparck, violeta?", "Respuesta turquesa [1]."
+	logged := captureLog(t)
+	api := newChatAPI(t, "")
+	api.replies = []string{secretReply, "x", "Otra [1]."}
+	api.failCall = 2
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	e.followUp(e.ask(secretQuestion, "docs"), question, "docs")
+
+	mustNotContain(t, logged(), "violeta", "turquesa")
+	assertNoFileContains(t, filepath.Dir(e.cfg.Index.Path), "violeta", "turquesa")
+	mustNotContain(t, e.do("GET", "/ask", nil), "violeta", "turquesa")
+}

@@ -1,0 +1,86 @@
+package web
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"html/template"
+	"log"
+
+	"github.com/dduyn/sparck/internal/library"
+)
+
+// turnState es una pregunta del Hilo tal como viaja en la página: el navegador
+// la devuelve con la siguiente y el servidor no la guarda.
+type turnState struct {
+	Question  string            `json:"q"`
+	Reply     string            `json:"a,omitempty"` // texto del modelo, sin pintar
+	Fragments []library.Passage `json:"f,omitempty"` // sin su contenido
+	Cause     library.Cause     `json:"cause,omitempty"`
+	Stopped   bool              `json:"stopped,omitempty"` // no llegó a terminar
+}
+
+// turnView es una pregunta del Hilo y lo contestado.
+type turnView struct {
+	Question  string
+	State     string        // turnState codificado
+	Answer    template.HTML // vacío sin Problem, Writing ni Stopped: no lo encuentra
+	Problem   string        // el Proveedor falló: causa y ayuda
+	Writing   bool          // la Respuesta aún no ha terminado
+	Stopped   bool
+	Fragments []fragmentView
+}
+
+// turnOf pinta un estado. html es el de su Respuesta.
+func (s *server) turnOf(t turnState, html string, writing bool) turnView {
+	// html sale de render.Answer, que no deja HTML, imágenes ni enlaces del modelo.
+	v := turnView{Question: t.Question, Answer: template.HTML(html), Writing: writing, Stopped: t.Stopped && !writing}
+	if t.Cause != "" {
+		info := s.lib.Librarian()
+		p, _ := library.Lookup(info.Provider)
+		v.Problem = failureText(t.Cause, p, info.Model)
+	}
+	for i, p := range t.Fragments {
+		v.Fragments = append(v.Fragments, fragmentView{
+			Number: i + 1, Title: p.Title, Breadcrumb: p.Breadcrumb, Source: p.Source, Path: p.Path,
+			Href: library.CitationHref(p),
+		})
+	}
+	// Si se corta a medias, lo que queda en la página está interrumpido.
+	t.Stopped = t.Stopped || writing
+	raw, err := json.Marshal(t)
+	if err != nil {
+		log.Printf("web: turn: %v", err)
+	}
+	// En base64: la página no lleva a la vista el texto crudo del modelo.
+	v.State = base64.StdEncoding.EncodeToString(raw)
+	return v
+}
+
+// answered es el estado de la pregunta con lo que el Bibliotecario ha contestado.
+func answered(question string, a library.Answer) turnState {
+	t := turnState{Question: question, Reply: a.Reply, Cause: a.Cause}
+	for _, p := range a.Passages {
+		p.Content = ""
+		t.Fragments = append(t.Fragments, p)
+	}
+	return t
+}
+
+// conversation lee el Hilo que trae la página: sus estados, para preguntar, y
+// sus vistas, para volver a pintarlo. Lo que no se entiende se descarta.
+func (s *server) conversation(fields []string) (thread []library.Turn, turns []turnView) {
+	for _, field := range fields {
+		var t turnState
+		raw, err := base64.StdEncoding.DecodeString(field)
+		if err != nil || json.Unmarshal(raw, &t) != nil || t.Question == "" {
+			continue
+		}
+		html, err := library.RenderAnswer(t.Reply, t.Fragments)
+		if err != nil {
+			log.Printf("web: turn: %v", err)
+		}
+		thread = append(thread, library.Turn{Question: t.Question, Reply: t.Reply})
+		turns = append(turns, s.turnOf(t, html, false))
+	}
+	return thread, turns
+}

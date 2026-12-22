@@ -37,6 +37,14 @@ type Passage = model.Passage
 // Progress recibe la Respuesta mientras se escribe.
 type Progress = librarian.Progress
 
+// Turn es una pregunta anterior del Hilo y lo que el modelo contestó.
+type Turn = librarian.Turn
+
+// RenderAnswer es el HTML de una Respuesta ya escrita, con las Citas a passages.
+func RenderAnswer(reply string, passages []Passage) (string, error) {
+	return librarian.Render(reply, passages)
+}
+
 // CitationHref es la dirección de la sección exacta de un Fragmento consultado.
 func CitationHref(p Passage) string { return librarian.Href(p) }
 
@@ -58,8 +66,9 @@ var ErrNoLibrarian = errors.New("librarian: no provider selected")
 
 // Ask pregunta al Bibliotecario sobre los Documentos que cumplen los filtros.
 // El fallo del Proveedor va en Answer.Cause, no en el error. progress, si no es
-// nil, recibe la Respuesta mientras se escribe.
-func (l *Library) Ask(ctx context.Context, question string, progress Progress, filters ...Filter) (Answer, error) {
+// nil, recibe la Respuesta mientras se escribe. thread son las preguntas
+// anteriores del Hilo, que no se guardan.
+func (l *Library) Ask(ctx context.Context, question string, thread []Turn, progress Progress, filters ...Filter) (Answer, error) {
 	s := l.librarianSettings()
 	if s.Adapter == "none" {
 		return Answer{}, ErrNoLibrarian
@@ -68,7 +77,7 @@ func (l *Library) Ask(ctx context.Context, question string, progress Progress, f
 	for _, apply := range filters {
 		apply(&f)
 	}
-	return l.asker.Ask(ctx, s, question, f, progress)
+	return l.asker.Ask(ctx, s, question, thread, f, progress)
 }
 
 func (l *Library) librarianSettings() provider.Settings {

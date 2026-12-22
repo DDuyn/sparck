@@ -25,6 +25,9 @@ type chatAPI struct {
 	body   string // raw response body, overrides reply
 	calls  []map[string]any
 	auths  []string
+
+	replies  []string // if set, the reply to each call, in order
+	failCall int      // if set, that call (from 1) fails
 }
 
 func newChatAPI(t *testing.T, reply string) *chatAPI {
@@ -43,9 +46,16 @@ func (c *chatAPI) serve(w http.ResponseWriter, r *http.Request) {
 	defer c.mu.Unlock()
 	c.calls = append(c.calls, req)
 	c.auths = append(c.auths, r.Header.Get("Authorization"))
-	if c.status != 0 {
-		w.WriteHeader(c.status)
-		_, _ = io.WriteString(w, "secret provider detail "+r.Header.Get("Authorization"))
+	status, reply := c.status, c.reply
+	if n := len(c.calls); n <= len(c.replies) {
+		reply = c.replies[n-1]
+	}
+	if c.failCall == len(c.calls) {
+		status = http.StatusInternalServerError
+	}
+	if status != 0 {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, "secret provider detail "+r.Header.Get("Authorization")+string(raw))
 		return
 	}
 	if c.body != "" {
@@ -53,16 +63,16 @@ func (c *chatAPI) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The reply travels in two chunks: clients must join them.
-	half := len(c.reply) / 2
+	half := len(reply) / 2
 	enc := json.NewEncoder(w)
 	switch r.URL.Path {
 	case "/api/chat":
-		for _, part := range []string{c.reply[:half], c.reply[half:]} {
+		for _, part := range []string{reply[:half], reply[half:]} {
 			_ = enc.Encode(map[string]any{"message": map[string]any{"content": part}, "done": false})
 		}
 		_ = enc.Encode(map[string]any{"message": map[string]any{"content": ""}, "done": true})
 	case "/chat/completions":
-		for _, part := range []string{c.reply[:half], c.reply[half:]} {
+		for _, part := range []string{reply[:half], reply[half:]} {
 			_, _ = io.WriteString(w, "data: ")
 			_ = enc.Encode(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"content": part}}}})
 			_, _ = io.WriteString(w, "\n")
@@ -77,6 +87,21 @@ func (c *chatAPI) count() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.calls)
+}
+
+// message returns the text of every message of the i-th request (from 0).
+func (c *chatAPI) message(t *testing.T, i int) string {
+	t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if i < 0 || i >= len(c.calls) {
+		t.Fatalf("the Provider was called %d times", len(c.calls))
+	}
+	var b strings.Builder
+	for _, m := range c.calls[i]["messages"].([]any) {
+		b.WriteString(m.(map[string]any)["content"].(string) + "\n")
+	}
+	return b.String()
 }
 
 // sent returns the text of every message of the last request.

@@ -3,7 +3,6 @@ package web
 import (
 	"bytes"
 	"encoding/json"
-	"html/template"
 	"log"
 	"net/http"
 	"strings"
@@ -17,14 +16,9 @@ type askView struct {
 	Model    string
 	Sources  []string
 	Source   string // Fuente a la que se limita la pregunta
-	Question string
-	TextOnly bool // sin búsqueda por significado
-
-	Asked     bool
-	Answer    template.HTML // vacío con Asked y sin Problem: no lo encuentra
-	Fragments []fragmentView
-	Problem   string // el Proveedor falló: causa y ayuda
-	Writing   bool   // la Respuesta aún no ha terminado
+	Question string // la que queda por preguntar
+	TextOnly bool   // sin búsqueda por significado
+	Turns    []turnView
 }
 
 // fragmentView es un Fragmento consultado.
@@ -68,8 +62,10 @@ type askUpdate struct {
 
 func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	v := s.askView(r.PostFormValue("source"))
-	v.Question = strings.TrimSpace(r.PostFormValue("question"))
-	if v.Provider == "" || v.Question == "" {
+	question := strings.TrimSpace(r.PostFormValue("question"))
+	thread, turns := s.conversation(r.PostForm["turn"])
+	v.Turns = turns
+	if v.Provider == "" || question == "" {
 		s.renderAsk(w, r, v)
 		return
 	}
@@ -77,18 +73,23 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	if v.Source != "" {
 		filters = append(filters, library.Source(v.Source))
 	}
+	// show pone la pregunta en curso al final del Hilo.
+	n := len(v.Turns)
+	show := func(a library.Answer, writing bool) {
+		v.TextOnly = a.TextOnly
+		v.Turns = append(v.Turns[:n], s.turnOf(answered(question, a), a.HTML, writing))
+	}
 	stream := r.Header.Get("Accept") == streamType
 	var progress library.Progress
-	var written string // lo que ya se ha enviado de la Respuesta
+	var written library.Answer // lo que ya se ha enviado de la Respuesta
 	if stream {
 		progress = func(a library.Answer) {
-			written = a.HTML
-			s.fill(v, a)
-			v.Writing = true
+			written = a
+			show(a, true)
 			s.sendUpdate(w, r, v)
 		}
 	}
-	a, err := s.lib.Ask(r.Context(), v.Question, progress, filters...)
+	a, err := s.lib.Ask(r.Context(), question, thread, progress, filters...)
 	if r.Context().Err() != nil {
 		return // quien preguntaba ha parado o se ha ido
 	}
@@ -98,42 +99,28 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	}
 	// Un fallo a media Respuesta conserva lo escrito.
 	if a.Cause != "" {
-		a.HTML = written
+		a.HTML, a.Reply = written.HTML, written.Reply
 	}
-	s.fill(v, a)
+	show(a, false)
 	if stream {
-		v.Writing = false
 		s.sendUpdate(w, r, v)
 		return
 	}
 	s.renderAsk(w, r, v)
 }
 
-// fill pone en v lo que el Bibliotecario ha contestado.
-func (s *server) fill(v *askView, a library.Answer) {
-	v.Asked, v.TextOnly = true, a.TextOnly
-	// a.HTML sale de render.Answer, que no deja HTML, imágenes ni enlaces del modelo.
-	v.Answer = template.HTML(a.HTML)
-	if a.Cause != "" {
-		info := s.lib.Librarian()
-		p, _ := library.Lookup(info.Provider)
-		v.Problem = failureText(a.Cause, p, info.Model)
-	}
-	v.Fragments = nil
-	for i, p := range a.Passages {
-		v.Fragments = append(v.Fragments, fragmentView{
-			Number: i + 1, Title: p.Title, Breadcrumb: p.Breadcrumb, Source: p.Source, Path: p.Path,
-			Href: library.CitationHref(p),
-		})
-	}
-}
-
 // sendUpdate envía el estado de v como una línea y no la deja en el búfer.
 func (s *server) sendUpdate(w http.ResponseWriter, r *http.Request, v *askView) {
-	u := askUpdate{Done: !v.Writing}
-	for name, out := range map[string]*string{"result": &u.Result, "notice": &u.Notice} {
+	turn := v.Turns[len(v.Turns)-1]
+	u := askUpdate{Done: !turn.Writing}
+	for _, part := range []struct {
+		name string
+		data any
+		out  *string
+	}{{"result", turn, &u.Result}, {"notice", &pageData{Ask: v}, &u.Notice}} {
+		name, out := part.name, part.out
 		var buf bytes.Buffer
-		if err := s.pages["ask"].ExecuteTemplate(&buf, name, &pageData{Ask: v}); err != nil {
+		if err := s.pages["ask"].ExecuteTemplate(&buf, name, part.data); err != nil {
 			log.Printf("web: template %s: %v", name, err)
 			return // el flujo acaba sin Done: la página lo da por fallido
 		}

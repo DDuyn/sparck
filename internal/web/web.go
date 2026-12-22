@@ -37,7 +37,7 @@ type Library interface {
 	Overview(ctx context.Context) (library.Overview, error)
 	Status(ctx context.Context) (library.Status, error)
 	Librarian() library.LibrarianInfo
-	Ask(ctx context.Context, question string, progress library.Progress, filters ...library.Filter) (library.Answer, error)
+	Ask(ctx context.Context, question string, thread []library.Turn, progress library.Progress, filters ...library.Filter) (library.Answer, error)
 	Config() library.Config
 	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
 	ValidateProvider(id string, c library.EmbeddingsConfig, key string) error

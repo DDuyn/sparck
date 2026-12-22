@@ -7,24 +7,27 @@
 <p>Aún no tiene Proveedor. <a href="/settings/librarian">Elígelo en Ajustes</a>.</p>
 {{else}}<p class="muted">Responde {{.Model}} ({{.Provider}}), solo con lo que dicen tus Documentos.</p>
 <div class="ask-notice">{{template "notice" $}}</div>
-<form class="ask-form" method="post" action="/ask" hx-boost="false">
+<div class="ask-output">{{range .Turns}}<section class="ask-result" aria-label="Respuesta">{{template "result" .}}</section>{{end}}</div>
+<form id="ask-form" class="ask-form" method="post" action="/ask" hx-boost="false">
 <label for="question">Tu pregunta</label>
 <textarea id="question" name="question" rows="3" required>{{.Question}}</textarea>
-<p class="actions">{{if .Sources}}<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Ask.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label> {{end}}<button type="submit" class="primary">Preguntar</button> <button type="button" class="ask-stop" hidden>Parar</button></p>
+<p class="actions">{{if .Sources}}<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Ask.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label> {{end}}<button type="submit" class="primary">Preguntar</button> <button type="button" class="ask-stop" hidden>Parar</button> <a class="ask-new" href="/ask"{{if not .Turns}} hidden{{end}}>Nueva conversación</a></p>
 <p class="ask-status" role="status"></p>
-</form>
-<div class="ask-output">{{if .Asked}}<section class="ask-result" aria-label="Respuesta">{{template "result" $}}</section>{{end}}</div>{{end}}{{end}}
+</form>{{end}}{{end}}
 </main>
 </div>{{end}}
 
 {{/* Los trozos que también se envían uno a uno mientras se escribe la Respuesta. */ -}}
 {{define "notice"}}{{if .Ask.TextOnly}}<p class="notice notice-warn">Sin búsqueda por significado, la respuesta puede encontrar menos: solo se buscan las palabras de la pregunta.</p>{{end}}{{end}}
 
-{{define "result"}}{{with .Ask}}
+{{define "result"}}
+<h2 class="ask-question">{{.Question}}</h2>
+<input type="hidden" form="ask-form" name="turn" value="{{.State}}">
 {{if .Answer}}<div class="answer markdown">{{.Answer}}</div>{{end}}
 {{if .Problem}}<p class="notice notice-warn" role="alert">{{.Problem}}</p>
+{{else if .Stopped}}<p class="notice notice-warn ask-note">Respuesta interrumpida.</p>
 {{else if not (or .Answer .Writing)}}<p class="answer">No lo encuentro en tus Documentos.</p>{{end}}
-{{with .Fragments}}<h2>Fragmentos consultados</h2>
+{{with .Fragments}}<h3>Fragmentos consultados</h3>
 <ol class="fragments">{{range .}}<li value="{{.Number}}"><a href="{{.Href}}">{{.Title}}</a>{{if .Breadcrumb}} <span class="breadcrumb">{{.Breadcrumb}}</span>{{end}} <span class="muted">{{.Source}} · {{.Path}}</span></li>
 {{end}}</ol>{{end}}
-{{end}}{{end}}
+{{end}}

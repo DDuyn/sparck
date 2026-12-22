@@ -3,6 +3,8 @@ package tests
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"log"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -359,4 +361,53 @@ func tempLibrarySemantic(t *testing.T, fake *fakeEmbedder, batchSize int) (*sema
 	}
 	t.Cleanup(func() { lib.Close() })
 	return &semanticLib{Library: lib, fake: fake}, dir
+}
+
+type syncBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// captureLog collects what the application logs during the test.
+func captureLog(t *testing.T) (logged func() string) {
+	t.Helper()
+	buf, previous := &syncBuffer{}, log.Writer()
+	log.SetOutput(buf)
+	t.Cleanup(func() { log.SetOutput(previous) })
+	return buf.String
+}
+
+// assertNoFileContains checks that no file under dir holds any of the texts.
+func assertNoFileContains(t *testing.T, dir string, nots ...string) {
+	t.Helper()
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, not := range nots {
+			if strings.Contains(string(raw), not) {
+				t.Errorf("%s contains %q", path, not)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }

@@ -579,6 +579,7 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .ask-form textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; resize: vertical; }
 .ask-form label[for="question"] { display: block; margin-bottom: 4px; }
 .ask-result { margin-top: 24px; }
+.ask-output:not(:empty) + .ask-form { margin-top: 32px; }
 .answer .citation { font-size: .85em; vertical-align: super; line-height: 0; }
 .fragments .breadcrumb { color: var(--muted); }
 .fragments li { margin-bottom: 4px; }
