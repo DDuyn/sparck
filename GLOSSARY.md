@@ -120,6 +120,22 @@ Un Fragmento que aún no tiene vector del modelo actual. Los pendientes son la c
 **Cola de embeddings** y **ronda** · Código: `indexer.EmbedQueue`, `Kick`, `Wait`
 Un trabajador en segundo plano que, en cada ronda, embebe por lotes (`batch_size`) los pendientes hasta que no queda ninguno o el Proveedor falla. Tras cada indexado se pide una ronda. La causa del fallo de la última ronda se muestra en el estado (ver Causa del fallo).
 
+## Bibliotecario
+
+**Bibliotecario** · Código: `Librarian`
+Quien responde preguntas sobre la Biblioteca: recupera los Fragmentos que hablan de la pregunta y un modelo redacta la Respuesta solo con ellos. Tiene su propio Proveedor y su propio modelo, aparte de los de embeddings.
+_Evitar_: chat, bot, asistente.
+
+**Respuesta** · Código: `Answer`
+Lo que el Bibliotecario redacta para una pregunta, con al menos una Cita válida. Sin ninguna no hay Respuesta: el Bibliotecario dice que no lo encuentra.
+_Evitar_: resultado (es lo que devuelve la búsqueda).
+
+**Cita** · Código: `Citation`
+La referencia de una Respuesta a uno de los Fragmentos que se enviaron al modelo; enlaza a su Ancla. Una referencia a un Fragmento que no se envió no es una Cita y se descarta.
+
+**Hilo** · Código: `Conversation`
+Las preguntas y Respuestas seguidas de una página abierta, que permiten repreguntar. No se guarda.
+
 ## Lectura
 
 **Árbol de navegación** · Código: `Tree`, `TreeNode`
