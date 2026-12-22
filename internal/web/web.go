@@ -100,6 +100,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("POST /settings/embeddings", s.embeddingsSave)
 	mux.HandleFunc("GET /settings/embeddings", s.embeddingsCatalog)
 	mux.HandleFunc("GET /settings/embeddings/{provider}", s.embeddingsDetail)
+	mux.HandleFunc("POST /settings/librarian", s.librarianSave)
 	mux.HandleFunc("GET /settings/librarian", s.librarianCatalog)
 	mux.HandleFunc("GET /settings/librarian/{provider}", s.librarianDetail)
 	mux.HandleFunc("GET /welcome/embeddings", s.welcomeCatalog)

@@ -4,8 +4,8 @@
 <p><a href="{{.Base}}">{{template "icon" "back"}}Todos los Proveedores</a></p>
 <header class="detail-head">{{template "provider-logo" .Info.Icon}}<div><h1>{{.Info.Name}}</h1><p class="muted">{{.Info.Description}}</p>{{template "provider-tags" .Info.Tags}}</div></header>
 {{if .Saved}}{{template "card-open" (card "Activado" true "class" "done-card" "icon" "check" "role" "status")}}
-{{with .Progress}}<p>Sparck está calculando los vectores de tus documentos; cuando termine, la búsqueda también los encontrará por significado. Puedes seguir usándolo mientras tanto.</p>
-{{template "embedding-progress" .}}{{else}}<p>Sparck busca por palabras. Puedes activar la búsqueda por significado cuando quieras desde Ajustes.</p>{{end}}
+{{if .Librarian}}{{if .HasModel}}<p>El Bibliotecario responde ya con <code>{{.Model}}</code>.</p>{{else}}<p>El Bibliotecario queda desactivado. Puedes activarlo cuando quieras desde Ajustes.</p>{{end}}{{else}}{{with .Progress}}<p>Sparck está calculando los vectores de tus documentos; cuando termine, la búsqueda también los encontrará por significado. Puedes seguir usándolo mientras tanto.</p>
+{{template "embedding-progress" .}}{{else}}<p>Sparck busca por palabras. Puedes activar la búsqueda por significado cuando quieras desde Ajustes.</p>{{end}}{{end}}
 <p class="actions">{{if .Welcome}}<a class="button primary" href="/">Ir a la biblioteca</a>{{else}}<a class="button primary" href="/settings">Volver a Ajustes</a>{{end}}</p>
 {{template "card-close"}}
 {{else}}

@@ -23,7 +23,7 @@ func librarianRequest(c LibrarianConfig, typed string) provider.Request {
 func librarianSettings(c LibrarianConfig, keys provider.Keys) (provider.Settings, error) {
 	s, err := keys.Validate("", librarianRequest(c, ""))
 	if err != nil {
-		return s, errors.New(err.Error())
+		return s, notAField(err)
 	}
 	return s, nil
 }

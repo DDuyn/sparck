@@ -145,12 +145,18 @@ type embeddingsForm struct {
 
 // readEmbeddings lee el formulario y construye la configuración. Si el
 // Proveedor no está en el catálogo, devuelve ok = false con el error en la vista.
-func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
+func (s *server) readEmbeddings(r *http.Request) (embeddingsForm, bool) {
+	return s.readProvider(r, library.ForEmbeddings)
+}
+
+// readProvider lee el formulario de Proveedor de purpose. f.cfg tiene la forma
+// común de las dos secciones (ver librarianConfig).
+func (s *server) readProvider(r *http.Request, purpose library.Purpose) (f embeddingsForm, ok bool) {
 	p, found := library.Lookup(r.PostFormValue("provider"))
 	if !found {
 		p = library.Providers()[0]
 	}
-	f.view = s.newProviderView(library.ForEmbeddings, p)
+	f.view = s.newProviderView(purpose, p)
 	f.view.Errors = map[string]*fieldErr{}
 	if !found {
 		f.view.Errors["provider"] = &fieldErr{"provider", "unknown", "La opción elegida no es válida."}
@@ -175,7 +181,7 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 	if p.AsksKey {
 		f.cfg.APIKeyEnv = f.view.KeyEnv
 		if f.key != "" || f.view.HasKey {
-			f.cfg.APIKeyRef = p.Credential
+			f.cfg.APIKeyRef = f.view.Provider.Credential
 		}
 	}
 	return f, true
@@ -222,6 +228,21 @@ func setFieldErrors(v *providerView, err error, withKey bool) bool {
 }
 
 func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
+	s.saveProvider(w, r, library.ForEmbeddings)
+}
+
+func (s *server) librarianSave(w http.ResponseWriter, r *http.Request) {
+	s.saveProvider(w, r, library.ForLibrarian)
+}
+
+// librarianConfig es la sección librarian con los campos comunes de c.
+func librarianConfig(c library.EmbeddingsConfig) library.LibrarianConfig {
+	return library.LibrarianConfig{Provider: c.Provider, Model: c.Model, Endpoint: c.Endpoint, APIKeyEnv: c.APIKeyEnv, APIKeyRef: c.APIKeyRef}
+}
+
+// saveProvider guarda el formulario de Proveedor de purpose, sin tocar la otra
+// sección.
+func (s *server) saveProvider(w http.ResponseWriter, r *http.Request, purpose library.Purpose) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "formulario no válido", http.StatusBadRequest)
 		return
@@ -229,19 +250,24 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	welcome := isWelcome(r)
-	f, ok := s.readEmbeddings(r)
+	welcome := purpose == library.ForEmbeddings && isWelcome(r)
+	f, ok := s.readProvider(r, purpose)
 	f.view.Welcome = welcome
 	if !ok {
-		cat := s.catalogView(r, library.ForEmbeddings, welcome)
+		cat := s.catalogView(r, purpose, welcome)
 		cat.Error = f.view.Errors["provider"]
 		s.renderProviders(w, r, http.StatusUnprocessableEntity, cat)
 		return
 	}
 	cfg := s.lib.Config()
-	cfg.Embeddings = f.cfg
+	if purpose == library.ForLibrarian {
+		cfg.Librarian = librarianConfig(f.cfg)
+	} else {
+		cfg.Embeddings = f.cfg
+	}
 	_, err := s.lib.Apply(context.WithoutCancel(r.Context()), cfg, library.ApplyOptions{
-		ConfigPath: s.configFile.Path, ProviderID: f.view.Provider.ID, CredentialName: f.view.Provider.Credential, CredentialValue: f.key,
+		ConfigPath: s.configFile.Path, Purpose: purpose, ProviderID: f.view.Provider.ID,
+		CredentialName: f.view.Provider.Credential, CredentialValue: f.key,
 	})
 	if len(library.EmbeddingsErrors(err)) > 0 {
 		setFieldErrors(f.view, err, true) // la validación de Apply, la única
@@ -249,14 +275,16 @@ func (s *server) embeddingsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("web: apply embeddings: %v", err)
+		log.Printf("web: apply %s: %v", purpose, err)
 		f.view.Errors["provider"] = &fieldErr{"provider", "apply", applyFailure(err)}
 		s.renderProvider(w, r, http.StatusUnprocessableEntity, f.view)
 		return
 	}
-	v := s.viewFromConfig(library.ForEmbeddings, cfg.Embeddings)
+	v := s.viewFromConfig(purpose, f.cfg)
 	v.Saved, v.Welcome = true, welcome
-	v.Progress = s.progress(r)
+	if purpose == library.ForEmbeddings {
+		v.Progress = s.progress(r)
+	}
 	w.Header().Set("HX-Trigger", statusRefreshEvent)
 	s.renderProvider(w, r, http.StatusOK, v)
 }

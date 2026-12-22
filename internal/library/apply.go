@@ -41,7 +41,11 @@ var ErrConfigNotSaved = errors.New("config: applied but not saved")
 // ApplyOptions son los efectos secundarios de Apply, que solo se ejecutan si la
 // configuración es válida y se ha aplicado.
 type ApplyOptions struct {
-	ConfigPath      string // si no está vacío, el YAML donde se escribe cfg
+	ConfigPath string // si no está vacío, el YAML donde se escribe cfg
+	// Purpose es la sección del formulario que se guarda: ProviderID y
+	// CredentialValue son suyos, y solo sus fallos son *EmbeddingsError. Vacío:
+	// los embeddings.
+	Purpose         Purpose
 	ProviderID      string // Proveedor del catálogo contra el que validar; vacío: el que se deduce de cfg
 	CredentialName  string // clave nueva de credentials.json; vacía: no se guarda
 	CredentialValue string
@@ -60,11 +64,7 @@ func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (Ind
 	}
 	// La única validación: los ajustes resueltos sirven después para construir el
 	// Proveedor, sin volver a leer la clave.
-	settings, err := l.keys().Validate(opts.ProviderID, embeddingsRequest(cfg.Embeddings, opts.CredentialValue))
-	if err != nil {
-		return IndexReport{}, err
-	}
-	librarian, err := librarianSettings(cfg.Librarian, l.keys())
+	settings, librarian, err := l.validateProviders(cfg, opts)
 	if err != nil {
 		return IndexReport{}, err
 	}
@@ -92,3 +92,26 @@ func (l *Library) Apply(ctx context.Context, cfg Config, opts ApplyOptions) (Ind
 	}
 	return report, nil
 }
+
+// validateProviders resuelve y valida las dos secciones de Proveedor de cfg. Los
+// fallos de la sección de opts.Purpose son *EmbeddingsError, para mostrarlos
+// junto a su campo; los de la otra no corresponden a ningún campo del formulario.
+func (l *Library) validateProviders(cfg Config, opts ApplyOptions) (embeddings, librarian provider.Settings, err error) {
+	if opts.Purpose == ForLibrarian {
+		embeddings, err = l.keys().Validate("", embeddingsRequest(cfg.Embeddings, ""))
+		if err != nil {
+			return embeddings, librarian, notAField(err)
+		}
+		librarian, err = l.keys().Validate(opts.ProviderID, librarianRequest(cfg.Librarian, opts.CredentialValue))
+		return embeddings, librarian, err
+	}
+	embeddings, err = l.keys().Validate(opts.ProviderID, embeddingsRequest(cfg.Embeddings, opts.CredentialValue))
+	if err != nil {
+		return embeddings, librarian, err
+	}
+	librarian, err = librarianSettings(cfg.Librarian, l.keys())
+	return embeddings, librarian, err
+}
+
+// notAField quita a err su condición de *EmbeddingsError.
+func notAField(err error) error { return errors.New(err.Error()) }
