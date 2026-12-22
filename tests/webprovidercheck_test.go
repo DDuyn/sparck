@@ -159,3 +159,13 @@ func TestProvidersThatCannotListOfferTheCatalogSuggestionsInTheModelStep(t *test
 	mustContain(t, detail(e, "ollama"), "Recomendado: <strong>nomic-embed-text</strong>")
 	mustNotContain(t, detail(e, "ollama"), `type="radio"`)
 }
+
+// The page's <body> targets #page for boosted navigation; the automatic check
+// must name its own target or its answer replaces the whole page.
+func TestTheAutomaticCheckSwapsOnlyItsResultNotThePage(t *testing.T) {
+	e := newSettingsEnv(t)
+	for _, path := range []string{"/settings/embeddings/ollama", "/welcome/embeddings/ollama"} {
+		body := e.do("GET", path, nil).Body.String()
+		mustContain(t, body, `<span id="check-result" aria-live="polite" hx-target="this" hx-post="/settings/embeddings/check" hx-include="closest form" hx-trigger="load"`)
+	}
+}

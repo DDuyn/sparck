@@ -29,7 +29,7 @@
 <details class="adv"{{if .EnvOpen}} open{{end}}><summary>Prefiero una variable de entorno</summary>
 <label>Variable de entorno que contiene la clave <span class="muted">(tiene prioridad sobre la clave guardada)</span>
 <input name="api_key_env" value="{{.KeyEnv}}" placeholder="OPENAI_API_KEY" autocomplete="off" spellcheck="false"></label></details>{{end}}
-<p class="actions"><button type="button" hx-post="/settings/embeddings/check" hx-include="closest form" hx-target="#check-result" hx-swap="outerHTML">Comprobar</button> <span id="check-result" aria-live="polite"{{if .CheckReady}} hx-post="/settings/embeddings/check" hx-include="closest form" hx-trigger="load" hx-swap="outerHTML"{{end}}></span></p>
+<p class="actions"><button type="button" hx-post="/settings/embeddings/check" hx-include="closest form" hx-target="#check-result" hx-swap="outerHTML">Comprobar</button> <span id="check-result" aria-live="polite"{{if .CheckReady}} hx-target="this" hx-post="/settings/embeddings/check" hx-include="closest form" hx-trigger="load" hx-swap="outerHTML"{{end}}></span></p>
 </li>{{end}}
 {{if .HasModel}}<li class="step"><h2>Modelo</h2>
 <div id="model-choices">{{template "model-choices-body" .}}</div>
