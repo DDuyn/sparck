@@ -72,7 +72,8 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	v.Answer = template.HTML(a.HTML)
 	if a.Cause != "" {
 		info := s.lib.Librarian()
-		v.Problem = failureText(a.Cause, providerByID(info.Provider), info.Model)
+		p, _ := library.Lookup(info.Provider)
+		v.Problem = failureText(a.Cause, p, info.Model)
 	}
 	for i, p := range a.Passages {
 		v.Fragments = append(v.Fragments, fragmentView{
@@ -87,14 +88,4 @@ func (s *server) renderAsk(w http.ResponseWriter, r *http.Request, v *askView) {
 	data := &pageData{Ask: v}
 	s.withTree(r, data, "", "")
 	s.render(w, r, http.StatusOK, "ask", data)
-}
-
-// providerByID es la entrada del catálogo con ese id.
-func providerByID(id string) library.Provider {
-	for _, p := range library.Providers() {
-		if p.ID == id {
-			return p
-		}
-	}
-	return library.Provider{ID: id}
 }
