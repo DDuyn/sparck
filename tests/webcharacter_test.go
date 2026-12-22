@@ -82,3 +82,37 @@ func TestAnInvalidCharacterOrAForeignOriginChangesNothing(t *testing.T) {
 		}
 	}
 }
+
+// picker returns the character picker of a settings page.
+func picker(t *testing.T, body string) string {
+	t.Helper()
+	_, after, ok := strings.Cut(body, `id="character-picker"`)
+	inside, _, closed := strings.Cut(after, "</form>")
+	if !ok || !closed {
+		t.Fatalf("there is no character picker\n%s", body)
+	}
+	return inside
+}
+
+func mustBeChecked(t *testing.T, picker, id string) {
+	t.Helper()
+	mustContain(t, picker, `value="`+id+`" checked`)
+	if n := strings.Count(picker, " checked"); n != 1 {
+		t.Errorf("%d options checked, want 1\n%s", n, picker)
+	}
+}
+
+func TestSettingsOffersTheFiveCharactersAsRadiosEvenWithoutProvider(t *testing.T) {
+	e := newSettingsEnv(t)
+
+	p := picker(t, e.do("GET", "/settings", nil).Body.String())
+
+	mustContain(t, p, `action="`+characterRoute+`"`, `method="post"`, "<fieldset", "<legend>",
+		"Cuervo", "Ratón de biblioteca", "Búho", "Zorro", "Tortuga",
+		`<button type="submit" class="primary character-save">Guardar</button>`)
+	for _, id := range []string{"raven", "mouse", "owl", "fox", "turtle"} {
+		mustContain(t, p, `type="radio" id="character-`+id+`" name="character" value="`+id+`"`, drawing(id))
+	}
+	mustBeChecked(t, p, "raven")
+	mustBeChecked(t, picker(t, e.do("GET", "/settings", nil, "Cookie", "sparck_character=fox").Body.String()), "fox")
+}

@@ -617,6 +617,16 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .character .page-leaf { opacity: 0; }
 .character .lids { opacity: 0; animation: character-blink 6s infinite; }
 @media (prefers-reduced-motion: reduce) { .character .lids { animation: none; } }
+.character-picker { margin: 18px 0 0; }
+.character-picker fieldset { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; }
+.character-picker legend { margin-bottom: 8px; font-weight: 600; }
+.card .character-picker label { display: grid; justify-items: center; align-content: start; gap: 6px; width: 112px; margin: 0; padding: 12px 6px 9px; border: 1px solid var(--border); border-radius: 10px; line-height: 1.2; text-align: center; cursor: pointer; }
+.character-picker label:hover { border-color: var(--accent); }
+.character-picker label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.character-picker label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.character-picker .character { width: 64px; height: 64px; }
+.character-save { margin-top: 12px; }
+html.js .character-save { display: none; }
 @keyframes character-blink { 0%, 95%, 100% { opacity: 0; } 96%, 98% { opacity: 1; } }
 .librarian-button {
   position: fixed; right: 24px; bottom: 24px; z-index: 20; display: grid; place-items: center; width: 68px; height: 68px;

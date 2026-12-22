@@ -20,6 +20,7 @@
 {{with .Librarian}}{{template "card-open" (card "Bibliotecario" true "id" "librarian" "class" "provider-summary")}}
 <p class="muted">Responde preguntas solo con lo que dicen tus Documentos, citando la sección.</p>
 <div class="summary-row">{{template "provider-logo" .Info.Icon}}<span class="body"><span class="name">{{.Info.Name}}</span>{{if $.Settings.LibrarianModel}}<span class="desc">Modelo <code>{{$.Settings.LibrarianModel}}</code></span>{{end}}</span><a class="button" href="/settings/librarian">Cambiar</a></div>
+{{template "character-picker" $.Character}}
 {{template "card-close"}}{{end}}{{end}}
 </main>
 </div>{{end}}
