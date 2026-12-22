@@ -296,6 +296,12 @@ func (s *server) embeddingsCheck(w http.ResponseWriter, r *http.Request) {
 		s.renderPartial(w, "embedding-check", checkView{Kind: "warn", Message: describeProbeError(err, f), Detail: v})
 		return
 	}
+	for i, m := range models {
+		if v.Provider.SameModel(m, v.Model) {
+			// El elegido conserva su nombre: guardar otro recalcularía los vectores.
+			models[i] = v.Model
+		}
+	}
 	v.Listed, v.Models = true, models
 	s.renderPartial(w, "embedding-check", checkView{Kind: "ok", Message: "El Proveedor responde.", Detail: v})
 }

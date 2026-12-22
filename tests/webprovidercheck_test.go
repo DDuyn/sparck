@@ -169,3 +169,42 @@ func TestTheAutomaticCheckSwapsOnlyItsResultNotThePage(t *testing.T) {
 		mustContain(t, body, `<span id="check-result" aria-live="polite" hx-target="this" hx-post="/settings/embeddings/check" hx-include="closest form" hx-trigger="load"`)
 	}
 }
+
+// Ollama lists its models with their tag («nomic-embed-text:latest»), and a
+// name without a tag means the same model.
+func TestCheckRecognizesOllamaModelsListedWithTheLatestTag(t *testing.T) {
+	api := ollamaWithModels(t, "mxbai-embed-large:latest", "nomic-embed-text:latest")
+	cases := map[string]struct{ model, checked string }{
+		"nothing chosen yet":        {"", "nomic-embed-text"},
+		"chosen without the tag":    {"nomic-embed-text", "nomic-embed-text"},
+		"chosen with the tag":       {"nomic-embed-text:latest", "nomic-embed-text:latest"},
+		"another one, without tag":  {"mxbai-embed-large", "mxbai-embed-large"},
+		"another one, with its tag": {"mxbai-embed-large:latest", "mxbai-embed-large:latest"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			e := newSettingsEnv(t)
+			body := e.do("POST", checkPath, url.Values{"provider": {"ollama"}, "endpoint": {api.URL}, "model": {c.model}}).Body.String()
+			// The chosen model keeps its spelling: saving another one would recalculate every vector.
+			mustContain(t, body, `value="`+c.checked+`" checked`)
+			if n := strings.Count(body, "recomendado"); n != 1 {
+				t.Errorf("recommended marks = %d, want 1", n)
+			}
+			if n := strings.Count(body, `type="radio"`); n != 3 {
+				t.Errorf("choices = %d, want the two models and «Otro…»", n)
+			}
+		})
+	}
+}
+
+func TestCheckDoesNotConfuseOtherTagsOrProvidersWithTheLatestTag(t *testing.T) {
+	e := newSettingsEnv(t)
+	api := ollamaWithModels(t, "nomic-embed-text:v1.5")
+	body := e.do("POST", checkPath, url.Values{"provider": {"ollama"}, "endpoint": {api.URL}}).Body.String()
+	mustNotContain(t, body, "recomendado")
+
+	oa := openaiAPI(t)
+	oa.models = map[string]any{"data": []map[string]any{{"id": "my-embed:latest"}}}
+	body = e.do("POST", checkPath, url.Values{"provider": {"other"}, "endpoint": {oa.URL}, "model": {"my-embed"}}).Body.String()
+	mustContain(t, body, `value="my-embed:latest"`, `name="model_other" value="my-embed"`)
+}

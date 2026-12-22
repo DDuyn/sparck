@@ -24,7 +24,7 @@
 {{define "model-choices-body"}}{{if .Listed}}{{if .NoEmbedModels}}<div class="notice notice-warn"><p>El Proveedor responde, pero no tiene ningún modelo de embeddings.{{if .Command}} Consíguelo con este comando:{{end}}</p>
 {{with .Command}}{{template "command" .}}{{else}}{{with .Info.Models.URL}}<p><a class="ext" href="{{.}}" target="_blank" rel="noopener">{{$.Info.Models.Label}}{{template "icon" "ext"}}</a></p>{{end}}{{end}}</div>{{end}}
 <fieldset class="model-list"><legend class="muted">Modelo</legend>
-{{range .EmbedModels}}<label class="choice"><input type="radio" name="model" value="{{.}}"{{if eq . $.Chosen}} checked{{end}}> <code>{{.}}</code>{{if eq . $.Provider.DefaultModel}} <span class="tag rec">recomendado</span>{{end}}</label>
+{{range .EmbedModels}}<label class="choice"><input type="radio" name="model" value="{{.}}"{{if eq . $.Chosen}} checked{{end}}> <code>{{.}}</code>{{if $.Provider.SameModel . $.Provider.DefaultModel}} <span class="tag rec">recomendado</span>{{end}}</label>
 {{end}}{{with .RestModels}}<details class="adv"{{if $.RestOpen}} open{{end}}><summary>Otros modelos</summary>
 {{range .}}<label class="choice"><input type="radio" name="model" value="{{.}}"{{if eq . $.Chosen}} checked{{end}}> <code>{{.}}</code></label>
 {{end}}</details>{{end}}

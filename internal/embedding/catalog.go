@@ -67,6 +67,15 @@ func (p Provider) HelpFor(cause Cause, model string) string {
 	return strings.ReplaceAll(p.Help[cause], "{model}", model)
 }
 
+// SameModel dice si a y b nombran el mismo modelo en este Proveedor. En Ollama un
+// nombre sin etiqueta equivale a «:latest», que es como los lista.
+func (p Provider) SameModel(a, b string) bool {
+	if p.Adapter == "ollama" {
+		a, b = strings.TrimSuffix(a, ":latest"), strings.TrimSuffix(b, ":latest")
+	}
+	return a == b
+}
+
 //go:embed providers.json
 var catalogJSON []byte
 
