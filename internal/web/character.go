@@ -32,3 +32,14 @@ func characterOf(r *http.Request) string {
 	}
 	return characters[0].ID
 }
+
+// chooseCharacter recuerda en el navegador el Personaje elegido durante un año.
+func (s *server) chooseCharacter(w http.ResponseWriter, r *http.Request) {
+	id := r.PostFormValue("character")
+	if !isCharacter(id) {
+		http.Error(w, "personaje desconocido", http.StatusUnprocessableEntity)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: characterCookie, Value: id, Path: "/", MaxAge: 365 * 24 * 60 * 60, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.Redirect(w, r, "/settings", http.StatusSeeOther)
+}

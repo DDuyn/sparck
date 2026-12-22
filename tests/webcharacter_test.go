@@ -1,8 +1,13 @@
 package tests
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/dduyn/sparck/internal/library"
 )
 
 // drawing is how a page marks the drawing of a character.
@@ -27,5 +32,53 @@ func TestWithoutAChoiceEveryPageShowsTheRaven(t *testing.T) {
 		}
 		// Plus the header of the page itself.
 		mustDraw(t, get("GET", "/ask", "Cookie", cookie).Body.String(), "raven", 3)
+	}
+}
+
+const characterRoute = "/settings/librarian/character"
+
+func chooseCharacter(e *settingsEnv, id string, headers ...string) *httptest.ResponseRecorder {
+	return e.do("POST", characterRoute, url.Values{"character": {id}}, headers...)
+}
+
+func TestChoosingACharacterIsRememberedByTheBrowserForAYear(t *testing.T) {
+	e := newSettingsEnv(t, library.SourceConfig{Name: "p", Path: docsDir(t, map[string]string{"a.md": "# A\n"})})
+
+	for _, id := range []string{"raven", "mouse", "owl", "fox", "turtle"} {
+		rec := chooseCharacter(e, id)
+
+		cookies := rec.Result().Cookies()
+		if len(cookies) != 1 {
+			t.Fatalf("%s: %d cookies, want 1", id, len(cookies))
+		}
+		c := cookies[0]
+		if c.Value != id || c.Path != "/" || c.MaxAge != 365*24*60*60 || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode {
+			t.Errorf("%s: cookie %+v", id, c)
+		}
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/settings" {
+			t.Errorf("%s: status %d, Location %q; want 303 to /settings", id, rec.Code, rec.Header().Get("Location"))
+		}
+		chosen := []string{"Cookie", c.Name + "=" + c.Value}
+		mustDraw(t, e.do("GET", "/", nil, chosen...).Body.String(), id, 2)
+		mustDraw(t, e.do("GET", "/ask", nil, chosen...).Body.String(), id, 3)
+	}
+}
+
+func TestAnInvalidCharacterOrAForeignOriginChangesNothing(t *testing.T) {
+	e := newSettingsEnv(t)
+
+	for name, tc := range map[string]struct {
+		id, origin string
+		status     int
+	}{
+		"unknown":        {"dragon", "http://" + testAddr, http.StatusUnprocessableEntity},
+		"empty":          {"", "http://" + testAddr, http.StatusUnprocessableEntity},
+		"foreign origin": {"fox", "http://evil.example", http.StatusForbidden},
+	} {
+		rec := chooseCharacter(e, tc.id, "Origin", tc.origin)
+
+		if rec.Code != tc.status || len(rec.Result().Cookies()) != 0 {
+			t.Errorf("%s: status %d, cookies %v; want %d and none", name, rec.Code, rec.Result().Cookies(), tc.status)
+		}
 	}
 }
