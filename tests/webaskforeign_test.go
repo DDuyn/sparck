@@ -95,5 +95,7 @@ func TestTheModelIsToldWhenToUseEachMark(t *testing.T) {
 	mustContain(t, api.sent(t),
 		"trata de lo mismo que los fragmentos pero la respuesta no está en ellos, responde exactamente: NO LO ENCUENTRO",
 		"no tiene nada que ver con lo que tratan los fragmentos, responde exactamente: PREGUNTA AJENA",
+		"Una pregunta que nombra algo que aparece en los fragmentos nunca es ajena",
+		"También si la pregunta nombra algo que aparece en ellos junto a otra cosa que no aparece",
 		"Ante la duda, responde NO LO ENCUENTRO")
 }
