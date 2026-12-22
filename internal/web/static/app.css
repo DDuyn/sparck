@@ -597,7 +597,7 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 
 /* Preguntar al Bibliotecario. */
 .ask-form textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; resize: vertical; }
-.ask-form label[for="question"] { display: block; margin-bottom: 4px; }
+.ask-form label[for$="question"] { display: block; margin-bottom: 4px; }
 .ask-result { margin-top: 24px; }
 .ask-output:not(:empty) + .ask-form { margin-top: 32px; }
 .answer .citation { font-size: .85em; vertical-align: super; line-height: 0; }
@@ -609,3 +609,53 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .ask-form.asking .ask-status::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: 8px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: ask-spin .8s linear infinite; }
 @keyframes ask-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ask-form.asking .ask-status::before { animation: none; } }
+
+/* --- El Bibliotecario: el búho flotante y su panel --- */
+.owl { flex: none; width: 44px; height: 44px; }
+.owl-lids { opacity: 0; animation: owl-blink 6s infinite; }
+@keyframes owl-blink { 0%, 95%, 100% { opacity: 0; } 96%, 98% { opacity: 1; } }
+.owl-button {
+  position: fixed; right: 24px; bottom: 24px; z-index: 20; display: grid; place-items: center; width: 68px; height: 68px;
+  border: 1px solid var(--border); border-radius: 50%; background: var(--card); box-shadow: var(--shadow);
+}
+.owl-button .owl { width: 50px; height: 50px; transition: transform .2s; }
+.owl-button:hover { border-color: var(--accent); }
+.owl-button:hover .owl { transform: rotate(-8deg) scale(1.08); }
+/* Sitio para que el búho no tape el final de la página. */
+#content { padding-bottom: 112px; }
+.ask-panel {
+  position: fixed; right: 24px; bottom: 24px; z-index: 20; display: flex; flex-direction: column;
+  width: min(420px, calc(100vw - 48px)); height: min(640px, calc(100dvh - 48px)); overflow: hidden;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow);
+}
+.ask-panel[hidden], .owl-button[hidden] { display: none; }
+/* En la página de preguntar ya se está con él. */
+body:has(#page .ask) :is(.owl-button, .ask-panel) { display: none; }
+.ask-panel-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.ask-panel-head h2 { flex: 1; margin: 0; font-size: 20px; font-style: italic; }
+.ask-expand, .ask-close { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.ask-expand:hover, .ask-close:hover { background: var(--accent-soft); color: var(--accent); }
+.ask-panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; font-size: 15px; overflow-wrap: anywhere; }
+.ask-panel-body > p { margin: 0 0 8px; }
+.ask-panel-body > .muted { font-size: 13px; }
+.ask-panel-body .notice { margin: 0 0 8px; padding: 6px 10px; font-size: 13px; }
+.ask-panel-body .ask-output { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
+.ask-panel-body .ask-result { margin: 0 0 20px; }
+.ask-panel-body .ask-question { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 15px; }
+.ask-panel-body h3 { margin: 12px 0 4px; font-size: 14px; }
+.ask-panel-body .fragments { margin: 0; padding-left: 1.6em; font-size: 13px; }
+.ask-panel-body .ask-form { margin-top: 10px; }
+.ask-panel-body .ask-form label[for$="question"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ask-panel-body .ask-form textarea { display: block; height: 60px; padding: 7px 10px; }
+.ask-panel-body .ask-status { margin: 4px 0 0; font-size: 13px; }
+.ask-panel-body .actions label, .ask-panel-body .ask-new { font-size: 14px; }
+.ask-panel-body .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.ask-panel-body button.primary, .ask-panel-body .ask-stop {
+  padding: 5px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer;
+}
+.ask-panel-body button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.ask-panel-body button:disabled { opacity: .6; cursor: default; }
+@media (max-width: 600px) {
+  .owl-button { right: 14px; bottom: 14px; }
+  .ask-panel { right: 0; bottom: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+}

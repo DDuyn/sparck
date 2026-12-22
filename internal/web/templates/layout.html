@@ -17,11 +17,13 @@
 <script src="/static/results.js" defer></script>
 <script src="/static/drawer.js" defer></script>
 <script src="/static/ask.js" defer></script>
+<script src="/static/askpanel.js" defer></script>
 </head>
 {{/* Los enlaces del cuerpo navegan con htmx: reemplazan solo #page y actualizan la URL. Sin JavaScript son enlaces normales. */ -}}
 <body hx-boost="true" hx-target="#page" hx-swap="outerHTML">
 {{template "sprite"}}
-<div class="layout">
+{{/* Lo que htmx guarda y restaura al ir atrás. El panel del Bibliotecario va fuera para que su Hilo siga abierto al navegar. */ -}}
+<div class="layout" hx-history-elt>
 <aside id="sidebar" aria-label="Navegación">
 {{/* Solo se ve en pantallas estrechas con JavaScript: abre el árbol como cajón. */ -}}
 <button id="nav-toggle" type="button" aria-label="Abrir el menú" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">☰</span></button>
@@ -47,6 +49,12 @@
 </aside>
 {{template "page" .}}
 </div>
+{{/* Sin JavaScript, el búho es un enlace a la página de preguntar. */ -}}
+<a id="owl-button" class="owl-button" href="/ask" hx-boost="false" aria-label="Preguntar al Bibliotecario" title="Preguntar al Bibliotecario">{{template "owl"}}</a>
+<section id="ask-panel" class="ask-panel" role="dialog" aria-labelledby="ask-panel-title" hidden>
+<header class="ask-panel-head">{{template "owl"}}<h2 id="ask-panel-title">Bibliotecario</h2><a class="ask-expand" href="/ask" hx-boost="false" aria-label="Abrir en la página" title="Abrir en la página">{{template "icon" "expand"}}</a><button type="button" class="ask-close" aria-label="Cerrar" title="Cerrar">{{template "icon" "close"}}</button></header>
+<div class="ask-panel-body"></div>
+</section>
 </body>
 </html>
 {{end}}

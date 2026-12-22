@@ -19,6 +19,7 @@ type askView struct {
 	Question string // la que queda por preguntar
 	TextOnly bool   // sin búsqueda por significado
 	Turns    []turnView
+	IDPrefix string // de los ids del formulario: el panel y la página pueden coincidir
 }
 
 // fragmentView es un Fragmento consultado.
@@ -39,14 +40,29 @@ func (s *server) askView(source string) *askView {
 }
 
 func (s *server) askPage(w http.ResponseWriter, r *http.Request) {
-	v := s.askView(r.URL.Query().Get("source"))
+	if v, ok := s.newAsk(w, r, r.URL.Query().Get("source")); ok {
+		s.renderAsk(w, r, v)
+	}
+}
+
+// askPanel es el contenido del panel flotante: preguntar, sin la página.
+func (s *server) askPanel(w http.ResponseWriter, r *http.Request) {
+	if v, ok := s.newAsk(w, r, r.URL.Query().Get("source")); ok {
+		v.IDPrefix = "panel-"
+		s.renderPartial(w, "ask-body", &pageData{Ask: v})
+	}
+}
+
+// newAsk prepara la vista sin ninguna pregunta en curso. Si no puede, responde con el error.
+func (s *server) newAsk(w http.ResponseWriter, r *http.Request, source string) (*askView, bool) {
+	v := s.askView(source)
 	st, err := s.lib.Status(r.Context())
 	if err != nil {
 		s.serverError(w, r, err)
-		return
+		return nil, false
 	}
 	v.TextOnly = !st.Embeddings.Enabled || st.Embeddings.Embedded == 0
-	s.renderAsk(w, r, v)
+	return v, true
 }
 
 // streamType pide la Respuesta mientras se escribe: un askUpdate por línea.
@@ -61,7 +77,10 @@ type askUpdate struct {
 }
 
 func (s *server) ask(w http.ResponseWriter, r *http.Request) {
-	v := s.askView(r.PostFormValue("source"))
+	v, ok := s.newAsk(w, r, r.PostFormValue("source"))
+	if !ok {
+		return
+	}
 	question := strings.TrimSpace(r.PostFormValue("question"))
 	conversation, turns := s.readConversation(r.PostForm["turn"])
 	v.Turns = turns

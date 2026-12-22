@@ -9,7 +9,7 @@
 
   // turnSection abre el sitio de una pregunta al final del Hilo. Hasta que el
   // servidor contesta, ya la muestra y la lleva como interrumpida.
-  function turnSection(output, question) {
+  function turnSection(form, output, question) {
     var el = document.createElement("section");
     el.className = "ask-result";
     el.setAttribute("aria-label", "Respuesta");
@@ -19,7 +19,7 @@
     var turn = document.createElement("input");
     turn.type = "hidden";
     turn.name = "turn";
-    turn.setAttribute("form", "ask-form");
+    turn.setAttribute("form", form.id);
     var bytes = new TextEncoder().encode(JSON.stringify({ q: question, stopped: true }));
     turn.setAttribute("value", btoa(Array.from(bytes, function (b) { return String.fromCharCode(b); }).join("")));
     el.append(heading, turn);
@@ -33,6 +33,8 @@
     ask.notice.innerHTML = update.notice;
     var el = ask.section;
     el.innerHTML = update.result;
+    // El servidor lo asocia al formulario de la página; puede ser el del panel.
+    el.querySelector("[name=turn]").setAttribute("form", ask.form.id);
     if (window.htmx) window.htmx.process(el);
     el.dispatchEvent(new CustomEvent("sparck:content", { bubbles: true }));
     if (!update.done && el.querySelector(".answer")) ask.status.textContent = "Escribiendo la respuesta…";
@@ -71,7 +73,7 @@
   // La instantánea del historial de htmx es HTML: lo escrito y elegido en el
   // formulario tiene que estar en él para volver a verlo junto a su Respuesta.
   function keepFields() {
-    var form = document.querySelector(".ask-form");
+    var form = document.querySelector("#page .ask-form");
     if (!form) return;
     var question = form.elements.question;
     question.textContent = question.value;
@@ -112,7 +114,8 @@
     var form = e.target;
     if (!form.classList || !form.classList.contains("ask-form")) return;
     e.preventDefault();
-    if (current) return;
+    if (current && current.form === form) return;
+    stop(); // la del panel, si se pregunta en la página, o al revés
     var page = form.parentElement;
     var ask = current = {
       form: form,
@@ -128,7 +131,7 @@
     var question = field.value;
     ask.field = field;
     ask.question = question;
-    ask.section = turnSection(ask.output, question.trim());
+    ask.section = turnSection(form, ask.output, question.trim());
     field.value = "";
     form.querySelector(".ask-new").hidden = false;
     form.classList.add("asking");
@@ -165,11 +168,15 @@
 
   // Ir a otra página de la aplicación también abandona la pregunta (cerrar la
   // pestaña ya la aborta el navegador), antes de que htmx guarde la instantánea.
+  // La del panel sigue: no se va con la página.
+  function leavePage() {
+    if (current && current.form.closest("#page")) stop();
+  }
   document.addEventListener("htmx:beforeHistorySave", function () {
-    stop();
+    leavePage();
     keepFields();
   });
   document.addEventListener("htmx:beforeSwap", function (e) {
-    if (e.detail.target && e.detail.target.id === "page") stop();
+    if (e.detail.target && e.detail.target.id === "page") leavePage();
   });
 })();
