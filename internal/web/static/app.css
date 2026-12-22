@@ -582,3 +582,9 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .answer .citation { font-size: .85em; vertical-align: super; line-height: 0; }
 .fragments .breadcrumb { color: var(--muted); }
 .fragments li { margin-bottom: 4px; }
+.ask-form button[hidden] { display: none; }
+.ask-status { color: var(--muted); margin: 8px 0 0; }
+.ask-status:empty { margin: 0; }
+.ask-form.asking .ask-status::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: 8px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: ask-spin .8s linear infinite; }
+@keyframes ask-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ask-form.asking .ask-status::before { animation: none; } }

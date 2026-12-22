@@ -259,3 +259,14 @@ func TestTheStreamIsProtectedFromOtherSites(t *testing.T) {
 		t.Errorf("status %d, Provider calls %d; want 403 and none", rec.Code, api.count())
 	}
 }
+
+func TestAskPageCarriesWhatTheScriptNeeds(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+
+	page := e.do("GET", "/ask", nil)
+
+	// htmx must not post the form: ask.js reads the reply as it arrives.
+	mustContain(t, page, `<script src="/static/ask.js" defer></script>`, `hx-boost="false"`,
+		`class="ask-stop" hidden`, `class="ask-status" role="status"`, `class="ask-output"`)
+	mustContain(t, e.do("GET", "/static/ask.js", nil), "application/x-ndjson")
+}

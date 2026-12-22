@@ -136,6 +136,8 @@
     window.htmx.onLoad(enhance); // se ejecuta en la carga inicial y tras cada swap
     syncTree();
   });
+  // Contenido que no pinta htmx: la Respuesta mientras se escribe.
+  document.addEventListener("sparck:content", function (e) { enhance(e.target); });
   document.addEventListener("htmx:afterSettle", function () {
     syncTree();
     scrollToHash();

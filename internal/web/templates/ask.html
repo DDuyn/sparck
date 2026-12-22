@@ -7,10 +7,11 @@
 <p>Aún no tiene Proveedor: añade la sección <code>librarian</code> a tu <code>sparck.yaml</code>, con <code>provider</code> y <code>model</code>, y reinicia Sparck. El archivo que se usa aparece en <a href="/settings">Ajustes</a>.</p>
 {{else}}<p class="muted">Responde {{.Model}} ({{.Provider}}), solo con lo que dicen tus Documentos.</p>
 <div class="ask-notice">{{template "notice" $}}</div>
-<form class="ask-form" method="post" action="/ask" hx-disabled-elt="find button">
+<form class="ask-form" method="post" action="/ask" hx-boost="false">
 <label for="question">Tu pregunta</label>
 <textarea id="question" name="question" rows="3" required>{{.Question}}</textarea>
-<p class="actions">{{if .Sources}}<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Ask.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label> {{end}}<button type="submit" class="primary">Preguntar</button></p>
+<p class="actions">{{if .Sources}}<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Ask.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label> {{end}}<button type="submit" class="primary">Preguntar</button> <button type="button" class="ask-stop" hidden>Parar</button></p>
+<p class="ask-status" role="status"></p>
 </form>
 <div class="ask-output">{{if .Asked}}<section class="ask-result" aria-label="Respuesta">{{template "result" $}}</section>{{end}}</div>{{end}}{{end}}
 </main>

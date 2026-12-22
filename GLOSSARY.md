@@ -127,11 +127,11 @@ Quien responde preguntas sobre la Biblioteca: recupera los Fragmentos que hablan
 _Evitar_: chat, bot, asistente.
 
 **Respuesta** · Código: `Answer`
-Lo que el Bibliotecario redacta para una pregunta, con al menos una Cita válida, sin HTML, imágenes ni enlaces que no sean sus Citas. Sin ninguna no hay Respuesta: el Bibliotecario dice que no lo encuentra.
+Lo que el Bibliotecario redacta para una pregunta, con al menos una Cita válida, sin HTML, imágenes ni enlaces que no sean sus Citas. Sin ninguna no hay Respuesta: el Bibliotecario dice que no lo encuentra. Se ve mientras se escribe, a partir de su primera Cita válida; si se para o el Proveedor falla a medias, queda lo escrito, marcado como interrumpido o con la Causa del fallo.
 _Evitar_: resultado (es lo que devuelve la búsqueda).
 
 **Cita** · Código: `Citation`
-La referencia de una Respuesta a uno de los Fragmentos que se enviaron al modelo; enlaza a su Ancla. Una referencia a un Fragmento que no se envió no es una Cita y se descarta.
+La referencia de una Respuesta a uno de los Fragmentos que se enviaron al modelo; enlaza a su Ancla. Una referencia a un Fragmento que no se envió no es una Cita y se descarta. Mientras la Respuesta se escribe, la primera Cita es lo que permite empezar a mostrarla.
 
 **Hilo** · Código: `Conversation`
 Las preguntas y Respuestas seguidas de una página abierta, que permiten repreguntar. No se guarda.

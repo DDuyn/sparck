@@ -1,0 +1,133 @@
+// Preguntar: envía la pregunta sin recargar y pinta la Respuesta mientras el
+// modelo la escribe. Sin JavaScript el formulario se envía entero, como siempre.
+(function () {
+  "use strict";
+  if (!window.fetch || !window.AbortController || !window.TextDecoder) return;
+
+  var STREAM = "application/x-ndjson";
+  var current = null; // la pregunta en curso
+
+  function section(output) {
+    var el = output.querySelector(".ask-result");
+    if (!el) {
+      el = document.createElement("section");
+      el.className = "ask-result";
+      el.setAttribute("aria-label", "Respuesta");
+      output.appendChild(el);
+    }
+    return el;
+  }
+
+  // El HTML es del servidor, que ya lo ha limpiado; htmx y el resaltado tienen
+  // que enterarse de que ha llegado.
+  function paint(ask, update) {
+    ask.notice.innerHTML = update.notice;
+    var el = section(ask.output);
+    el.innerHTML = update.result;
+    if (window.htmx) window.htmx.process(el);
+    el.dispatchEvent(new CustomEvent("sparck:content", { bubbles: true }));
+    if (!update.done && el.querySelector(".answer")) ask.status.textContent = "Escribiendo la respuesta…";
+  }
+
+  // finish deja el formulario listo para otra pregunta. note, si lo hay, queda
+  // bajo lo escrito.
+  function finish(ask, message, note) {
+    if (current !== ask) return;
+    current = null;
+    ask.form.classList.remove("asking");
+    ask.button.disabled = false;
+    if (document.activeElement === ask.stop) ask.button.focus();
+    ask.stop.hidden = true;
+    ask.status.textContent = message;
+    if (note) {
+      var p = document.createElement("p");
+      p.className = "notice notice-warn ask-note";
+      p.textContent = note;
+      section(ask.output).appendChild(p);
+    }
+  }
+
+  // stop abandona la pregunta en curso: al abortar, el servidor cancela también
+  // la petición al Proveedor.
+  function stop() {
+    var ask = current;
+    if (!ask) return;
+    ask.abort.abort();
+    finish(ask, "Respuesta interrumpida.", "Respuesta interrumpida.");
+  }
+
+  function read(ask, response) {
+    var reader = response.body.getReader();
+    var decoder = new TextDecoder();
+    var pending = "";
+    function next() {
+      return reader.read().then(function (chunk) {
+        if (current !== ask) return;
+        if (chunk.done) throw new Error("the stream ended early");
+        pending += decoder.decode(chunk.value, { stream: true });
+        var lines = pending.split("\n");
+        pending = lines.pop();
+        for (var i = 0; i < lines.length; i++) {
+          var update = JSON.parse(lines[i]);
+          paint(ask, update);
+          if (update.done) {
+            var failed = ask.output.querySelector("[role=alert]");
+            return finish(ask, failed ? "La respuesta ha fallado." : "Respuesta terminada.");
+          }
+        }
+        return next();
+      });
+    }
+    return next();
+  }
+
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.classList || !form.classList.contains("ask-form")) return;
+    e.preventDefault();
+    if (current) return;
+    var page = form.parentElement;
+    var ask = current = {
+      form: form,
+      button: form.querySelector("button[type=submit]"),
+      stop: form.querySelector(".ask-stop"),
+      status: form.querySelector(".ask-status"),
+      notice: page.querySelector(".ask-notice"),
+      output: page.querySelector(".ask-output"),
+      abort: new AbortController(),
+    };
+    var body = new URLSearchParams(new FormData(form));
+    ask.output.textContent = "";
+    form.classList.add("asking");
+    ask.button.disabled = true;
+    ask.stop.hidden = false;
+    ask.status.textContent = "Buscando en tus Documentos y esperando al modelo…";
+
+    fetch(form.action, { method: "POST", headers: { Accept: STREAM }, body: body, signal: ask.abort.signal })
+      .then(function (response) {
+        if (current !== ask) return;
+        // Sin flujo (ya no hay Proveedor, o la pregunta está en blanco): que la
+        // pinte el servidor entera.
+        if (response.ok && response.headers.get("Content-Type") !== STREAM) return form.submit();
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return read(ask, response);
+      })
+      .catch(function (err) {
+        if (current !== ask) return; // parada a propósito
+        console.error("ask:", err);
+        ask.abort.abort();
+        finish(ask, "La respuesta ha fallado.", "No se pudo completar la respuesta. Comprueba que Sparck sigue en marcha y vuelve a preguntar.");
+      });
+  });
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest(".ask-stop")) stop();
+  });
+
+  // Ir a otra página de la aplicación también abandona la pregunta (cerrar la
+  // pestaña ya la aborta el navegador), antes de que htmx guarde la instantánea.
+  document.addEventListener("htmx:beforeHistorySave", stop);
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    if (e.detail.target && e.detail.target.id === "page") stop();
+  });
+})();

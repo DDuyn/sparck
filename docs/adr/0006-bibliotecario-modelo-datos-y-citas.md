@@ -42,4 +42,5 @@ Sparck encuentra los Documentos que hablan de un tema, pero la respuesta hay que
 ## Consecuencias
 
 - `internal/generation` habla con los Proveedores de generación e `internal/librarian` orquesta recuperar, preguntar y verificar; la fachada compone y delega (ADR 0002).
-- Una respuesta tiene el tiempo máximo de las demás peticiones a un Proveedor (2 minutos) hasta que llegue el streaming (#45).
+- Con JavaScript, la Respuesta se ve mientras se escribe (`POST /ask` con `Accept: application/x-ndjson`). Cada actualización pasa por el mismo renderizado y la misma regla de Citas: no sale texto del modelo antes de la primera válida.
+- Una respuesta no tiene tiempo máximo total: se da por caído al Proveedor que calla 2 minutos. Parar o cerrar la página cancela la petición.
