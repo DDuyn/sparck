@@ -127,12 +127,15 @@ Quien responde preguntas sobre la Biblioteca: recupera los Fragmentos que hablan
 _Evitar_: chat, bot, asistente.
 
 **Personaje** · Código: `character`
-El dibujo con el que se muestra el Bibliotecario: cuervo (`raven`, por defecto), ratón de biblioteca (`mouse`), búho (`owl`), zorro (`fox`) o tortuga (`turtle`). Lo elige cada persona en Ajustes y se recuerda en su navegador; no cambia cómo responde ni su nombre.
+El dibujo con el que se muestra el Bibliotecario: cuervo (`raven`, por defecto), ratón de biblioteca (`mouse`), búho (`owl`), zorro (`fox`) o tortuga (`turtle`). Lo elige cada persona en Ajustes y se recuerda en su navegador; no cambia cómo responde ni su nombre. Su cara y su postura muestran el estado de la pregunta: reposo, buscando (`searching`), encontrado (`found`) o sin respuesta (`none`).
 _Evitar_: avatar, mascota.
 
 **Respuesta** · Código: `Answer`
 Lo que el Bibliotecario redacta para una pregunta, con al menos una Cita válida, sin HTML, imágenes ni enlaces que no sean sus Citas. Sin ninguna no hay Respuesta: el Bibliotecario dice que no lo encuentra. Se ve mientras se escribe, a partir de su primera Cita válida; si se para o el Proveedor falla a medias, queda lo escrito, marcado como interrumpido o con la Causa del fallo.
 _Evitar_: resultado (es lo que devuelve la búsqueda).
+
+**Desenlace** · Código: `outcome`
+Cómo ha terminado una pregunta del Hilo: encontrada (`found`), sin respuesta (`none`), fallida (`failed`) o interrumpida (`interrupted`). Lo marca el servidor; el Personaje lo traduce a su estado.
 
 **Cita** · Código: `Citation`
 La referencia de una Respuesta a uno de los Fragmentos que se enviaron al modelo; enlaza a su Ancla. Una referencia a un Fragmento que no se envió no es una Cita y se descarta. Mientras la Respuesta se escribe, la primera Cita es lo que permite empezar a mostrarla.
