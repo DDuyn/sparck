@@ -167,7 +167,16 @@ func (l *Library) TestEmbeddings(ctx context.Context, c EmbeddingsConfig, key st
 // EmbeddingModels lista los modelos del Proveedor de c (ErrNoModelList si no los
 // ofrece). key funciona como en TestEmbeddings.
 func (l *Library) EmbeddingModels(ctx context.Context, c EmbeddingsConfig, key string) ([]string, error) {
-	s, keyErr := l.keys().Settings(embeddingsRequest(c, key))
+	return l.models(ctx, embeddingsRequest(c, key))
+}
+
+// LibrarianModels es EmbeddingModels para la sección librarian.
+func (l *Library) LibrarianModels(ctx context.Context, c LibrarianConfig, key string) ([]string, error) {
+	return l.models(ctx, librarianRequest(c, key))
+}
+
+func (l *Library) models(ctx context.Context, r provider.Request) ([]string, error) {
+	s, keyErr := l.keys().Settings(r)
 	if keyErr != nil {
 		return nil, keyErr
 	}

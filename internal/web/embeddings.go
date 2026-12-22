@@ -320,11 +320,19 @@ type checkView struct {
 // embeddingsCheck comprueba que el Proveedor responde listando sus modelos.
 // Nunca muestra el texto del error: la causa y la ayuda salen del catálogo.
 func (s *server) embeddingsCheck(w http.ResponseWriter, r *http.Request) {
+	s.checkProvider(w, r, library.ForEmbeddings)
+}
+
+func (s *server) librarianCheck(w http.ResponseWriter, r *http.Request) {
+	s.checkProvider(w, r, library.ForLibrarian)
+}
+
+func (s *server) checkProvider(w http.ResponseWriter, r *http.Request, purpose library.Purpose) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "formulario no válido", http.StatusBadRequest)
 		return
 	}
-	f, ok := s.readEmbeddings(r)
+	f, ok := s.readProvider(r, purpose)
 	v := f.view
 	if v.Model == "" {
 		v.Model = v.Provider.DefaultModel
@@ -335,7 +343,13 @@ func (s *server) embeddingsCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), probeTimeout)
 	defer cancel()
-	models, err := s.lib.EmbeddingModels(ctx, f.cfg, f.key)
+	list := s.lib.EmbeddingModels
+	if purpose == library.ForLibrarian {
+		list = func(ctx context.Context, c library.EmbeddingsConfig, key string) ([]string, error) {
+			return s.lib.LibrarianModels(ctx, librarianConfig(c), key)
+		}
+	}
+	models, err := list(ctx, f.cfg, f.key)
 	if err != nil {
 		s.renderPartial(w, "embedding-check", checkView{Kind: "warn", Message: describeProbeError(err, f), Detail: v})
 		return

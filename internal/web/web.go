@@ -45,6 +45,7 @@ type Library interface {
 	LibrarianKey(c library.LibrarianConfig, typed string) library.KeyState
 	TestEmbeddings(ctx context.Context, c library.EmbeddingsConfig, key string) error
 	EmbeddingModels(ctx context.Context, c library.EmbeddingsConfig, key string) ([]string, error)
+	LibrarianModels(ctx context.Context, c library.LibrarianConfig, key string) ([]string, error)
 }
 
 func init() {
@@ -101,6 +102,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /settings/embeddings", s.embeddingsCatalog)
 	mux.HandleFunc("GET /settings/embeddings/{provider}", s.embeddingsDetail)
 	mux.HandleFunc("POST /settings/librarian", s.librarianSave)
+	mux.HandleFunc("POST /settings/librarian/check", s.librarianCheck)
 	mux.HandleFunc("GET /settings/librarian", s.librarianCatalog)
 	mux.HandleFunc("GET /settings/librarian/{provider}", s.librarianDetail)
 	mux.HandleFunc("GET /welcome/embeddings", s.welcomeCatalog)

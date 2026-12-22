@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/dduyn/sparck/internal/library"
@@ -159,4 +160,64 @@ func TestTheLibrarianKeyHasItsOwnCredentialAndNoResponseContainsIt(t *testing.T)
 	if rec := e.do("POST", "/settings/librarian", form); rec.Code != http.StatusOK {
 		t.Fatalf("blank key: status = %d", rec.Code)
 	}
+}
+
+func librarianCheck(e *settingsEnv, form url.Values) string {
+	e.t.Helper()
+	rec := e.do("POST", "/settings/librarian/check", form)
+	if rec.Code != http.StatusOK {
+		e.t.Fatalf("check: status = %d: %s", rec.Code, rec.Body)
+	}
+	return rec.Body.String()
+}
+
+// primaryAndRest splits a check response where «Otros modelos» starts.
+func primaryAndRest(t *testing.T, body string) (string, string) {
+	t.Helper()
+	primary, rest, _ := strings.Cut(body, "Otros modelos")
+	return primary, rest
+}
+
+func TestCheckingTheLibrarianListsModelsWithoutOfferingEmbeddingOnesAsPrimary(t *testing.T) {
+	api := ollamaWithModels(t, "nomic-embed-text:latest", "granite4.2:3b", "llama3:8b")
+	e := newSettingsEnv(t)
+	body := librarianCheck(e, librarianForm("ollama", api.URL, ""))
+	primary, rest := primaryAndRest(t, body)
+	mustContain(t, primary, "El Proveedor responde.", `value="granite4.2:3b" checked`, `value="llama3:8b"`, "recomendado")
+	mustNotContain(t, primary, "nomic-embed-text")
+	mustContain(t, rest, `value="nomic-embed-text:latest"`, `name="model_other"`)
+}
+
+func TestAHandTypedLibrarianModelIsTheOneSaved(t *testing.T) {
+	e := newSettingsEnv(t)
+	form := librarianForm("ollama", newChatAPI(t, "unused").URL, "__other")
+	form.Set("model_other", "typed-model")
+	e.do("POST", "/settings/librarian", form)
+	if got := e.lib.Librarian().Model; got != "typed-model" {
+		t.Errorf("model = %q", got)
+	}
+}
+
+func TestCheckingTheLibrarianExplainsHowToGetAModelAndNeverEchoesTheKey(t *testing.T) {
+	e := newSettingsEnv(t)
+	only := ollamaWithModels(t, "nomic-embed-text")
+	mustContain(t, librarianCheck(e, librarianForm("ollama", only.URL, "")), "ningún modelo que responda preguntas", "ollama pull granite4.2:3b")
+
+	only.setStatus(http.StatusUnauthorized)
+	form := librarianForm("other", only.URL, "")
+	form.Set("api_key", "sk-librarian-key-9999")
+	body := librarianCheck(e, form)
+	mustContain(t, body, "El Proveedor rechaza la clave.")
+	mustNotContain(t, body, "sk-librarian-key-9999", "boom")
+}
+
+func TestTheLibrarianCheckIsProtectedAndAsksByItselfWhenItCan(t *testing.T) {
+	e := newSettingsEnv(t)
+	rec := e.do("POST", "/settings/librarian/check", librarianForm("ollama", "", ""), "Origin", "http://evil.example")
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("foreign origin: status = %d, want 403", rec.Code)
+	}
+	auto := `hx-post="/settings/librarian/check" hx-include="closest form" hx-trigger="load"`
+	mustContain(t, librarianDetail(e, "ollama"), auto)
+	mustNotContain(t, librarianDetail(e, "openai"), auto)
 }
