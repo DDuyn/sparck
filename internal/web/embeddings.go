@@ -19,8 +19,8 @@ const (
 	otherModel = "__other"
 )
 
-// embeddingsView son los datos del formulario del Proveedor.
-type embeddingsView struct {
+// providerView son los datos del formulario del Proveedor.
+type providerView struct {
 	Provider    library.Provider
 	Info        providerInfo
 	Endpoint    string
@@ -80,7 +80,7 @@ func (s *server) embeddingsProgress(w http.ResponseWriter, r *http.Request) {
 }
 
 // Base es la ruta del catálogo de Proveedores del contexto.
-func (v *embeddingsView) Base() string { return embeddingsBase(v.Welcome) }
+func (v *providerView) Base() string { return embeddingsBase(v.Welcome) }
 
 func embeddingsBase(welcome bool) string {
 	if welcome {
@@ -96,12 +96,12 @@ func isWelcome(r *http.Request) bool { return r.PostFormValue("context") == "wel
 // de la validación.
 type fieldErr struct{ Field, Code, Message string }
 
-func (s *server) viewFromConfig(c library.EmbeddingsConfig) *embeddingsView {
+func (s *server) viewFromConfig(c library.EmbeddingsConfig) *providerView {
 	p := library.ProviderOf(c)
 	if p.ID == "" {
 		p = library.Providers()[0]
 	}
-	v := s.newEmbeddingsView(p)
+	v := s.newProviderView(p)
 	v.Endpoint, v.Model, v.KeyEnv = c.Endpoint, c.Model, c.APIKeyEnv
 	if !p.AsksEndpoint {
 		v.Endpoint = p.DefaultEndpoint
@@ -109,9 +109,9 @@ func (s *server) viewFromConfig(c library.EmbeddingsConfig) *embeddingsView {
 	return v
 }
 
-// newEmbeddingsView prepara el formulario de un Proveedor con sus valores por defecto.
-func (s *server) newEmbeddingsView(p library.Provider) *embeddingsView {
-	v := &embeddingsView{Provider: p, Info: presentationOf(p), Endpoint: p.DefaultEndpoint, Model: p.DefaultModel, Suggestions: p.Suggestions}
+// newProviderView prepara el formulario de un Proveedor con sus valores por defecto.
+func (s *server) newProviderView(p library.Provider) *providerView {
+	v := &providerView{Provider: p, Info: presentationOf(p), Endpoint: p.DefaultEndpoint, Model: p.DefaultModel, Suggestions: p.Suggestions}
 	if p.Credential != "" {
 		k := s.lib.EmbeddingsKey(library.EmbeddingsConfig{APIKeyRef: p.Credential}, "")
 		v.HasKey, v.KeyHint = k.Saved, k.Hint
@@ -122,7 +122,7 @@ func (s *server) newEmbeddingsView(p library.Provider) *embeddingsView {
 
 // embeddingsForm es lo que el usuario envió.
 type embeddingsForm struct {
-	view *embeddingsView
+	view *providerView
 	cfg  library.EmbeddingsConfig
 	key  string // clave recién escrita (vacía: se conserva la guardada)
 }
@@ -134,7 +134,7 @@ func (s *server) readEmbeddings(r *http.Request) (f embeddingsForm, ok bool) {
 	if !found {
 		p = library.Providers()[0]
 	}
-	f.view = s.newEmbeddingsView(p)
+	f.view = s.newProviderView(p)
 	f.view.Errors = map[string]*fieldErr{}
 	if !found {
 		f.view.Errors["provider"] = &fieldErr{"provider", "unknown", "La opción elegida no es válida."}
@@ -193,7 +193,7 @@ func (s *server) validate(f *embeddingsForm, withKey bool) bool {
 
 // setFieldErrors deja en v los errores de campo que contiene err y dice si no
 // había ninguno.
-func setFieldErrors(v *embeddingsView, err error, withKey bool) bool {
+func setFieldErrors(v *providerView, err error, withKey bool) bool {
 	for _, ee := range library.EmbeddingsErrors(err) {
 		if ee.Field == "key" && !withKey {
 			continue
@@ -270,7 +270,7 @@ func (s *server) embeddingsTest(w http.ResponseWriter, r *http.Request) {
 // rehecho con la lista (o con las sugerencias si falló).
 type checkView struct {
 	Kind, Message string
-	Detail        *embeddingsView
+	Detail        *providerView
 }
 
 // embeddingsCheck comprueba que el Proveedor responde listando sus modelos.

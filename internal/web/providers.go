@@ -177,7 +177,7 @@ func (s *server) renderProviders(w http.ResponseWriter, r *http.Request, status 
 	s.render(w, r, status, "providers", data)
 }
 
-func (s *server) renderProvider(w http.ResponseWriter, r *http.Request, status int, v *embeddingsView) {
+func (s *server) renderProvider(w http.ResponseWriter, r *http.Request, status int, v *providerView) {
 	s.markCheck(v)
 	data := &pageData{Detail: v}
 	s.withTree(r, data, "", "")
@@ -211,7 +211,7 @@ func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, welcome 
 		return
 	}
 	cfg := s.lib.Config().Embeddings
-	v := s.newEmbeddingsView(p)
+	v := s.newProviderView(p)
 	if library.ProviderOf(cfg).ID == p.ID {
 		v = s.viewFromConfig(cfg)
 		v.Configured = p.Adapter != "none"
@@ -224,33 +224,33 @@ func (s *server) providerDetail(w http.ResponseWriter, r *http.Request, welcome 
 // solo los dispone.
 
 // Command devuelve el comando de «Prepáralo» con el modelo recomendado puesto.
-func (v *embeddingsView) Command() string {
+func (v *providerView) Command() string {
 	return strings.ReplaceAll(v.Info.Command, "{model}", v.Provider.DefaultModel)
 }
 
 // PrepareOpen: «Prepáralo» va abierto salvo que el Proveedor ya esté
 // configurado, porque entonces ya se hizo.
-func (v *embeddingsView) PrepareOpen() bool { return !v.Configured }
+func (v *providerView) PrepareOpen() bool { return !v.Configured }
 
 // HasConnection dice si existe el paso «Conexión»: solo si el Proveedor pide
 // dirección o clave.
-func (v *embeddingsView) HasConnection() bool { return v.Provider.AsksEndpoint || v.Provider.AsksKey }
+func (v *providerView) HasConnection() bool { return v.Provider.AsksEndpoint || v.Provider.AsksKey }
 
 // HasModel dice si el Proveedor tiene un modelo que elegir.
-func (v *embeddingsView) HasModel() bool { return v.Provider.Adapter != "none" }
+func (v *providerView) HasModel() bool { return v.Provider.Adapter != "none" }
 
 // EndpointOpen: la dirección va abierta si es obligatoria, si trae un valor
 // distinto del de por defecto o si tiene un error.
-func (v *embeddingsView) EndpointOpen() bool {
+func (v *providerView) EndpointOpen() bool {
 	return v.Provider.EndpointRequired || v.Endpoint != v.Provider.DefaultEndpoint || v.Errors["endpoint"] != nil
 }
 
 // EnvOpen: la variable de entorno va plegada salvo que traiga un valor o un
 // error de la clave.
-func (v *embeddingsView) EnvOpen() bool { return v.KeyEnv != "" || v.Errors["key"] != nil }
+func (v *providerView) EnvOpen() bool { return v.KeyEnv != "" || v.Errors["key"] != nil }
 
 // ModelChoices son el modelo recomendado y las sugerencias del catálogo, sin repetir.
-func (v *embeddingsView) ModelChoices() []string {
+func (v *providerView) ModelChoices() []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, m := range append([]string{v.Provider.DefaultModel}, v.Suggestions...) {
@@ -263,7 +263,7 @@ func (v *embeddingsView) ModelChoices() []string {
 }
 
 // OtherModels son las sugerencias del catálogo menos el modelo recomendado.
-func (v *embeddingsView) OtherModels() []string {
+func (v *providerView) OtherModels() []string {
 	var out []string
 	for _, m := range v.ModelChoices() {
 		if m != v.Provider.DefaultModel {
@@ -276,7 +276,7 @@ func (v *embeddingsView) OtherModels() []string {
 // markCheck decide si la comprobación se pide sola al abrir el detalle: solo si
 // el Proveedor sabe listar y ya tiene dirección y, si exige clave, una clave
 // guardada o una variable de entorno con valor.
-func (s *server) markCheck(v *embeddingsView) {
+func (s *server) markCheck(v *providerView) {
 	p := v.Provider
 	if !p.CanList || v.Endpoint == "" && p.AsksEndpoint {
 		return
@@ -291,16 +291,16 @@ func (s *server) markCheck(v *embeddingsView) {
 }
 
 // OtherValue es el valor de «Otro…» en la plantilla.
-func (v *embeddingsView) OtherValue() string { return otherModel }
+func (v *providerView) OtherValue() string { return otherModel }
 
 // EmbedModels son los modelos listados cuyo nombre contiene «embed» (sin
 // distinguir mayúsculas), en el orden de la lista.
-func (v *embeddingsView) EmbedModels() []string { return v.partition(true) }
+func (v *providerView) EmbedModels() []string { return v.partition(true) }
 
 // RestModels son los demás modelos listados, para «Otros modelos».
-func (v *embeddingsView) RestModels() []string { return v.partition(false) }
+func (v *providerView) RestModels() []string { return v.partition(false) }
 
-func (v *embeddingsView) partition(embed bool) []string {
+func (v *providerView) partition(embed bool) []string {
 	var out []string
 	for _, m := range v.Models {
 		if strings.Contains(strings.ToLower(m), "embed") == embed {
@@ -313,7 +313,7 @@ func (v *embeddingsView) partition(embed bool) []string {
 // Chosen es el modelo de la lista que va marcado; vacío si va «Otro…». Gana el
 // modelo ya elegido si está en la lista; si no, y sin tocar el recomendado, el
 // recomendado o el primero de embeddings.
-func (v *embeddingsView) Chosen() string {
+func (v *providerView) Chosen() string {
 	for _, m := range v.Models {
 		if m == v.Model {
 			return m
@@ -335,7 +335,7 @@ func (v *embeddingsView) Chosen() string {
 }
 
 // OtherText es el nombre escrito a mano que acompaña a «Otro…».
-func (v *embeddingsView) OtherText() string {
+func (v *providerView) OtherText() string {
 	if v.Chosen() == "" && v.Model != v.Provider.DefaultModel {
 		return v.Model
 	}
@@ -343,7 +343,7 @@ func (v *embeddingsView) OtherText() string {
 }
 
 // RestOpen: «Otros modelos» va abierto si el modelo marcado está dentro.
-func (v *embeddingsView) RestOpen() bool {
+func (v *providerView) RestOpen() bool {
 	c := v.Chosen()
 	for _, m := range v.RestModels() {
 		if m == c && c != "" {
@@ -354,4 +354,4 @@ func (v *embeddingsView) RestOpen() bool {
 }
 
 // NoEmbedModels: el Proveedor responde pero no tiene ningún modelo de embeddings.
-func (v *embeddingsView) NoEmbedModels() bool { return v.Listed && len(v.EmbedModels()) == 0 }
+func (v *providerView) NoEmbedModels() bool { return v.Listed && len(v.EmbedModels()) == 0 }

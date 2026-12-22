@@ -140,7 +140,7 @@ type pageData struct {
 	Empty     bool                    // inicio: no hay ningún documento indexado
 	Settings  *settingsView           // /settings y /welcome
 	Catalog   *catalogView            // /settings/embeddings
-	Detail    *embeddingsView         // /settings/embeddings/<proveedor>
+	Detail    *providerView         // /settings/embeddings/<proveedor>
 	Specs     []specView
 	Ask       *askView  // /ask
 	Backlinks []docLink // documento: quién lo enlaza
