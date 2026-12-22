@@ -31,8 +31,9 @@ const ollamaContextSize = 8192
 // Generate devuelve el texto completo con el que el modelo de s contesta a
 // messages. Una respuesta que se corta o que trae un error a medias es un fallo,
 // y también que el Proveedor calle más de silence; no hay máximo para el total.
+// progress, si no es nil, recibe lo escrito hasta el momento tras cada tramo.
 // Los errores se clasifican con provider.Classify.
-func Generate(ctx context.Context, s provider.Settings, messages []Message, silence time.Duration) (string, error) {
+func Generate(ctx context.Context, s provider.Settings, messages []Message, silence time.Duration, progress func(text string)) (string, error) {
 	p, err := provider.Resolve(s)
 	if err != nil {
 		return "", err
@@ -76,7 +77,7 @@ func Generate(ctx context.Context, s provider.Settings, messages []Message, sile
 	text, err := collect(resp.Body, func(line []byte) (string, bool, error) {
 		watchdog.Reset(silence)
 		return read(line)
-	})
+	}, progress)
 	if err != nil {
 		return fail(err)
 	}
@@ -85,7 +86,7 @@ func Generate(ctx context.Context, s provider.Settings, messages []Message, sile
 
 // collect junta los tramos de una respuesta en streaming, línea a línea, hasta
 // la que la da por terminada.
-func collect(r io.Reader, read func([]byte) (string, bool, error)) (string, error) {
+func collect(r io.Reader, read func([]byte) (string, bool, error), progress func(string)) (string, error) {
 	var out strings.Builder
 	lines := bufio.NewScanner(r)
 	lines.Buffer(nil, 1<<20)
@@ -95,6 +96,9 @@ func collect(r io.Reader, read func([]byte) (string, bool, error)) (string, erro
 			return "", err
 		}
 		out.WriteString(delta)
+		if delta != "" && progress != nil {
+			progress(out.String())
+		}
 		if done {
 			return out.String(), nil
 		}

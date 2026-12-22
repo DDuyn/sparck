@@ -34,6 +34,9 @@ type Answer = librarian.Answer
 // Passage es un Fragmento consultado por el Bibliotecario.
 type Passage = model.Passage
 
+// Progress recibe la Respuesta mientras se escribe.
+type Progress = librarian.Progress
+
 // CitationHref es la dirección de la sección exacta de un Fragmento consultado.
 func CitationHref(p Passage) string { return librarian.Href(p) }
 
@@ -54,8 +57,9 @@ func (l *Library) Librarian() LibrarianInfo {
 var ErrNoLibrarian = errors.New("librarian: no provider selected")
 
 // Ask pregunta al Bibliotecario sobre los Documentos que cumplen los filtros.
-// El fallo del Proveedor va en Answer.Cause, no en el error.
-func (l *Library) Ask(ctx context.Context, question string, filters ...Filter) (Answer, error) {
+// El fallo del Proveedor va en Answer.Cause, no en el error. progress, si no es
+// nil, recibe la Respuesta mientras se escribe.
+func (l *Library) Ask(ctx context.Context, question string, progress Progress, filters ...Filter) (Answer, error) {
 	s := l.librarianSettings()
 	if s.Adapter == "none" {
 		return Answer{}, ErrNoLibrarian
@@ -64,7 +68,7 @@ func (l *Library) Ask(ctx context.Context, question string, filters ...Filter) (
 	for _, apply := range filters {
 		apply(&f)
 	}
-	return l.asker.Ask(ctx, s, question, f)
+	return l.asker.Ask(ctx, s, question, f, progress)
 }
 
 func (l *Library) librarianSettings() provider.Settings {

@@ -65,10 +65,16 @@ func New(r Retriever, silence time.Duration) *Librarian {
 	return &Librarian{retriever: r, silence: silence}
 }
 
+// Progress recibe la Respuesta mientras se escribe: primero los Fragmentos
+// consultados y después su HTML cada vez que cambia, que está vacío hasta la
+// primera Cita válida.
+type Progress func(Answer)
+
 // Ask contesta question con el Proveedor y el modelo de s, mirando solo los
 // Fragmentos que cumplen f. El fallo del Proveedor no es un error: va en
-// Answer.Cause y su texto, solo al registro.
-func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, f model.Filters) (Answer, error) {
+// Answer.Cause y su texto, solo al registro. progress puede ser nil. Cancelar
+// ctx cancela la petición al Proveedor y devuelve su error.
+func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, f model.Filters, progress Progress) (Answer, error) {
 	passages, semantic, err := l.retriever.Passages(ctx, question, f, maxPassages)
 	if err != nil {
 		return Answer{}, err
@@ -77,27 +83,63 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	if len(passages) == 0 {
 		return a, nil
 	}
-	reply, err := generation.Generate(ctx, s, messages(question, passages), l.silence)
+	hrefs := make([]string, len(passages))
+	for i, p := range passages {
+		hrefs[i] = Href(p)
+	}
+	var write func(string)
+	if progress != nil {
+		progress(a)
+		shown := a
+		write = func(text string) {
+			html, err := partialHTML(text, hrefs)
+			if err != nil {
+				log.Print(err)
+				return
+			}
+			if html != "" && html != shown.HTML {
+				shown.HTML = html
+				progress(shown)
+			}
+		}
+	}
+	reply, err := generation.Generate(ctx, s, messages(question, passages), l.silence, write)
+	if ctx.Err() != nil {
+		return Answer{}, ctx.Err()
+	}
 	if err != nil {
 		log.Print(err)
 		a.Cause = provider.Classify(err)
 		return a, nil
 	}
-	if saysNotFound(reply) {
-		return a, nil
-	}
-	hrefs := make([]string, len(passages))
-	for i, p := range passages {
-		hrefs[i] = Href(p)
-	}
-	html, cited, err := render.Answer(reply, hrefs)
-	if err != nil {
+	if a.HTML, err = answerHTML(reply, hrefs); err != nil {
 		return Answer{}, err
 	}
-	if cited > 0 {
-		a.HTML = html
-	}
 	return a, nil
+}
+
+// answerHTML es la Respuesta que hay en reply: vacía si el modelo dice que no
+// lo encuentra o no lleva ninguna Cita válida.
+func answerHTML(reply string, hrefs []string) (string, error) {
+	if saysNotFound(reply) {
+		return "", nil
+	}
+	html, cited, err := render.Answer(reply, hrefs)
+	if err != nil || cited == 0 {
+		return "", err
+	}
+	return html, nil
+}
+
+// partialHTML es answerHTML para una Respuesta a medio escribir. Un código en
+// línea sin cerrar todavía no cuenta: sus referencias no serán Citas.
+func partialHTML(text string, hrefs []string) (string, error) {
+	if strings.Count(text, "`")%2 == 1 {
+		if html, err := answerHTML(text+"`", hrefs); err != nil || html == "" {
+			return "", err
+		}
+	}
+	return answerHTML(text, hrefs)
 }
 
 // Href es la dirección de la sección exacta de un Fragmento.

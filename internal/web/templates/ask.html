@@ -6,19 +6,24 @@
 {{with .Ask}}{{if not .Provider}}<p>El Bibliotecario responde preguntas solo con lo que dicen tus Documentos y cita la sección de donde sale cada cosa.</p>
 <p>Aún no tiene Proveedor: añade la sección <code>librarian</code> a tu <code>sparck.yaml</code>, con <code>provider</code> y <code>model</code>, y reinicia Sparck. El archivo que se usa aparece en <a href="/settings">Ajustes</a>.</p>
 {{else}}<p class="muted">Responde {{.Model}} ({{.Provider}}), solo con lo que dicen tus Documentos.</p>
-{{if .TextOnly}}<p class="notice notice-warn">Sin búsqueda por significado, la respuesta puede encontrar menos: solo se buscan las palabras de la pregunta.</p>{{end}}
+<div class="ask-notice">{{template "notice" $}}</div>
 <form class="ask-form" method="post" action="/ask" hx-disabled-elt="find button">
 <label for="question">Tu pregunta</label>
 <textarea id="question" name="question" rows="3" required>{{.Question}}</textarea>
 <p class="actions">{{if .Sources}}<label>Fuente <select name="source"><option value="">Todas</option>{{range .Sources}}<option value="{{.}}"{{if eq . $.Ask.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label> {{end}}<button type="submit" class="primary">Preguntar</button></p>
 </form>
-{{if .Asked}}<section class="ask-result" aria-label="Respuesta">
+<div class="ask-output">{{if .Asked}}<section class="ask-result" aria-label="Respuesta">{{template "result" $}}</section>{{end}}</div>{{end}}{{end}}
+</main>
+</div>{{end}}
+
+{{/* Los trozos que también se envían uno a uno mientras se escribe la Respuesta. */ -}}
+{{define "notice"}}{{if .Ask.TextOnly}}<p class="notice notice-warn">Sin búsqueda por significado, la respuesta puede encontrar menos: solo se buscan las palabras de la pregunta.</p>{{end}}{{end}}
+
+{{define "result"}}{{with .Ask}}
+{{if .Answer}}<div class="answer markdown">{{.Answer}}</div>{{end}}
 {{if .Problem}}<p class="notice notice-warn" role="alert">{{.Problem}}</p>
-{{else if .Answer}}<div class="answer markdown">{{.Answer}}</div>
-{{else}}<p class="answer">No lo encuentro en tus Documentos.</p>{{end}}
+{{else if not (or .Answer .Writing)}}<p class="answer">No lo encuentro en tus Documentos.</p>{{end}}
 {{with .Fragments}}<h2>Fragmentos consultados</h2>
 <ol class="fragments">{{range .}}<li value="{{.Number}}"><a href="{{.Href}}">{{.Title}}</a>{{if .Breadcrumb}} <span class="breadcrumb">{{.Breadcrumb}}</span>{{end}} <span class="muted">{{.Source}} · {{.Path}}</span></li>
 {{end}}</ol>{{end}}
-</section>{{end}}{{end}}{{end}}
-</main>
-</div>{{end}}
+{{end}}{{end}}
