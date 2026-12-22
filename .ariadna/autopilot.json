@@ -1,1 +1,1 @@
-{"enabled": false, "interval": 300, "parallel": 1, "budget_usd": 10, "minutes": 60, "validate": "scripts/check.sh"}
+{"enabled":true,"interval":300,"parallel":1,"budget_usd":10,"minutes":60,"validate":"scripts/check.sh && echo exit=0","setup":"mkdir -p .claude && printf '{\"env\":{\"GOCACHE\":\"%s/.ariadna/sessions/go-build\"}}\\n' \"$PWD\" > .claude/settings.local.json && go mod download","sandbox":{"allowRead":["~/go/pkg/mod"],"allowLocalBinding":true}}
