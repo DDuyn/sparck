@@ -56,6 +56,20 @@
     finish(ask, "Respuesta interrumpida.", "Respuesta interrumpida.");
   }
 
+  // La instantánea del historial de htmx es HTML: lo escrito y elegido en el
+  // formulario tiene que estar en él para volver a verlo junto a su Respuesta.
+  function keepFields() {
+    var form = document.querySelector(".ask-form");
+    if (!form) return;
+    var question = form.elements.question;
+    question.textContent = question.value;
+    var source = form.elements.source;
+    if (!source) return;
+    Array.prototype.forEach.call(source.options, function (o) {
+      o.toggleAttribute("selected", o.selected);
+    });
+  }
+
   function read(ask, response) {
     var reader = response.body.getReader();
     var decoder = new TextDecoder();
@@ -126,7 +140,10 @@
 
   // Ir a otra página de la aplicación también abandona la pregunta (cerrar la
   // pestaña ya la aborta el navegador), antes de que htmx guarde la instantánea.
-  document.addEventListener("htmx:beforeHistorySave", stop);
+  document.addEventListener("htmx:beforeHistorySave", function () {
+    stop();
+    keepFields();
+  });
   document.addEventListener("htmx:beforeSwap", function (e) {
     if (e.detail.target && e.detail.target.id === "page") stop();
   });
