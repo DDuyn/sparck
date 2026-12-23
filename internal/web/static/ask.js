@@ -69,6 +69,20 @@
     if (!update.done && el.querySelector(".answer")) ask.status.textContent = "Escribiendo la respuesta…";
   }
 
+  // keep deja la Conversación guardada en el formulario, para la siguiente pregunta,
+  // y en la página, además, toma su dirección sin recargar.
+  function keep(ask, number) {
+    ask.form.elements.conversation.value = number;
+    // El estado es el de htmx: sin él, ir atrás no restauraría la página.
+    if (ask.form.closest("#page")) history.replaceState(history.state, "", "/ask/" + number);
+  }
+
+  // htmx no se entera de ese cambio de dirección y guardaría la instantánea bajo
+  // /ask, que es la de la conversación vacía.
+  document.addEventListener("htmx:historyItemCreated", function (e) {
+    if (e.detail.item.url === "/ask" && /^\/ask\/\d+$/.test(location.pathname)) e.detail.item.url = location.pathname;
+  });
+
   // finish deja el formulario listo para otra pregunta. note, si lo hay, queda
   // bajo lo escrito.
   function finish(ask, state, message, note) {
@@ -129,6 +143,7 @@
           var update = JSON.parse(lines[i]);
           paint(ask, update);
           ask.painted = true;
+          if (update.conversation) keep(ask, update.conversation);
           if (update.done) {
             var failed = ask.section.querySelector("[role=alert]");
             var mark = ask.section.querySelector("[data-outcome]");
