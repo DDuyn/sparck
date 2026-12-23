@@ -414,10 +414,15 @@ func assertNoFileContains(t *testing.T, dir string, nots ...string) {
 	}
 }
 
+// historyPath is where the conversations file of e lives.
+func (e *askEnv) historyPath() string {
+	return filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db")
+}
+
 // historyBytes is everything on disk of the conversations file.
 func (e *askEnv) historyBytes() []byte {
 	e.t.Helper()
-	files, err := filepath.Glob(filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db*"))
+	files, err := filepath.Glob(e.historyPath() + "*")
 	if err != nil {
 		e.t.Fatal(err)
 	}

@@ -112,7 +112,7 @@ func TestTheConversationsFileSitsBesideTheIndexForItsOwnerOnly(t *testing.T) {
 	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
 	e.askIn(0, question)
 
-	info, err := os.Stat(filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db"))
+	info, err := os.Stat(e.historyPath())
 	if err != nil {
 		t.Fatal(err)
 	}

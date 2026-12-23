@@ -19,7 +19,7 @@ const (
 // unopenableHistory reopens e with a directory where the conversations file goes.
 func (e *askEnv) unopenableHistory() {
 	e.t.Helper()
-	path := filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db")
+	path := e.historyPath()
 	e.reopen(func() {
 		files, err := filepath.Glob(path + "*")
 		if err != nil {
@@ -57,7 +57,7 @@ func TestASavedConversationThatCannotBeReadIsAnnounced(t *testing.T) {
 	logged := captureLog(t)
 	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
 	n := e.askIn(0, question).SavedIn
-	db, err := sql.Open("sqlite", filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db"))
+	db, err := sql.Open("sqlite", e.historyPath())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestASavedConversationThatCannotBeReadIsAnnounced(t *testing.T) {
 // breakHistory makes every statement of the given kind on table fail.
 func (e *askEnv) breakHistory(kind, table string) {
 	e.t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db"))
+	db, err := sql.Open("sqlite", e.historyPath())
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestADamagedConversationsFileIsLeftAsItIs(t *testing.T) {
 			for range 40 {
 				e.askIn(0, "instalar Sparck "+strings.Repeat("zafiro ", 100))
 			}
-			path := filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db")
+			path := e.historyPath()
 			var damaged []byte
 			e.reopen(func() {
 				data, err := os.ReadFile(path)
@@ -238,7 +238,7 @@ func TestADamagedConversationsFileKeepsItsPendingWal(t *testing.T) {
 	for range 40 {
 		e.askIn(0, "instalar Sparck "+strings.Repeat("zafiro ", 100))
 	}
-	path := filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db")
+	path := e.historyPath()
 	read := func(p string) []byte {
 		data, err := os.ReadFile(p)
 		if err != nil {
