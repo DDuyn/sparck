@@ -230,3 +230,50 @@ func TestDeletingWithAHistoryThatCannotBeOpenedSaysItWasNotDone(t *testing.T) {
 	}
 	mustContain(t, rec.Body.String(), notDeleted)
 }
+
+// After a crash the last Answers are still in the -wal: opening a damaged file
+// must not pour them into it.
+func TestADamagedConversationsFileKeepsItsPendingWal(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	for range 40 {
+		e.askIn(0, "instalar Sparck "+strings.Repeat("zafiro ", 100))
+	}
+	path := filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db")
+	read := func(p string) []byte {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	write := func(p string, data []byte) {
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Reopening empties the -wal: only the last Answer is left in it.
+	e.reopen(func() {})
+	e.askIn(0, question)
+	data, wal := read(path), read(path+"-wal")
+	e.reopen(func() {
+		const page = 4096
+		for i := 3 * page; i < 4*page; i++ {
+			data[i] = 0xA5
+		}
+		write(path, data)
+		write(path+"-wal", wal)
+	})
+
+	_, listPage := e.get("/ask")
+	mustContain(t, listPage, unreadable)
+	if err := e.lib.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(read(path), data) {
+		t.Error("the damaged file was rewritten")
+	}
+	if !bytes.Equal(read(path+"-wal"), wal) {
+		t.Error("the -wal was rewritten")
+	}
+}

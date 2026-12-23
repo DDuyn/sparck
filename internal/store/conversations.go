@@ -42,12 +42,11 @@ func OpenConversations(path string) (*Conversations, error) {
 	if err := os.Chmod(path, 0o600); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", dsn(path))
-	if err != nil {
+	if err := checkIntegrity(path); err != nil {
 		return nil, err
 	}
-	if err := checkIntegrity(db); err != nil {
-		db.Close()
+	db, err := sql.Open("sqlite", dsn(path))
+	if err != nil {
 		return nil, err
 	}
 	if err := migrate(db, conversationMigrationFiles, "conversation_migrations"); err != nil {
@@ -57,8 +56,15 @@ func OpenConversations(path string) (*Conversations, error) {
 	return &Conversations{db: db}, nil
 }
 
-// checkIntegrity falla si SQLite no da el archivo por sano.
-func checkIntegrity(db *sql.DB) error {
+// checkIntegrity falla si SQLite no da el archivo por sano. Mira con una
+// conexión de solo lectura: al cerrarse, una de escritura vuelca el -wal pendiente
+// en el archivo y lo borra.
+func checkIntegrity(path string) error {
+	db, err := sql.Open("sqlite", readOnlyDSN(path))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
 	var result string
 	if err := db.QueryRow(query("quick_check")).Scan(&result); err != nil {
 		return err

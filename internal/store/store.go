@@ -64,8 +64,16 @@ func (s *Store) Close() error { return s.db.Close() }
 // empieza leyendo y luego escribe falla con SQLITE_BUSY al instante en WAL si
 // otro escritor confirmó entre medias.
 func dsn(path string) string {
-	escaped := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
-	return "file:" + escaped + "?_txlock=immediate&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
+	return fileURI(path) + "?_txlock=immediate&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
+}
+
+// readOnlyDSN es la cadena de conexión para mirar un archivo sin escribir en él.
+func readOnlyDSN(path string) string {
+	return fileURI(path) + "?mode=ro&_pragma=busy_timeout(10000)"
+}
+
+func fileURI(path string) string {
+	return "file:" + strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.ToSlash(path))
 }
 
 // migrate aplica en orden las migraciones de la carpeta dir con número mayor que
