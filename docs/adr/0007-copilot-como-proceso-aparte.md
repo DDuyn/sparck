@@ -1,6 +1,6 @@
 # ADR 0007: GitHub Copilot responde desde un programa aparte y sin herramientas
 
-Estado: aceptado. Sin comprobar todavía con una cuenta real: se ha probado con un programa simulado que habla el protocolo del SDK.
+Estado: aceptado. Comprobado con una cuenta real en Windows el 23 de diciembre de 2026; los tests usan un programa simulado que habla el protocolo del SDK.
 
 ## Contexto
 
