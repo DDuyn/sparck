@@ -93,6 +93,7 @@ type Answer struct {
 	Cause    provider.Cause
 	Foreign  bool  // la pregunta no es del tema de la biblioteca
 	SavedIn  int64 // conversación en la que se ha guardado; 0 si no se ha guardado
+	Unsaved  bool  // había Respuesta que guardar y no se ha podido
 }
 
 // Librarian responde preguntas.
@@ -191,6 +192,7 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	a.Foreign = saysForeign(reply)
 	if a.HTML != "" {
 		a.SavedIn = l.save(ctx, c.Number, asked, a)
+		a.Unsaved = a.SavedIn == 0
 	}
 	return a, nil
 }

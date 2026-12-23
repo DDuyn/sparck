@@ -23,6 +23,7 @@ pueden coincidir en el documento; por eso los ids llevan prefijo en el panel. */
 <h2 class="ask-question">{{.Question}}</h2>
 <input type="hidden" form="ask-form" name="turn" value="{{.State}}"{{with .Outcome}} data-outcome="{{.}}"{{end}}>
 {{if .Answer}}<div class="answer markdown">{{.Answer}}</div>{{end}}
+{{if .Unsaved}}<p class="notice notice-warn ask-note">Esta conversación no se ha podido guardar.</p>{{end}}
 {{if .Problem}}<p class="notice notice-warn" role="alert">{{.Problem}}</p>
 {{else if .Stopped}}<p class="notice notice-warn ask-note">Respuesta interrumpida.</p>
 {{else if not (or .Answer .Writing)}}<p class="answer">{{if .Foreign}}No es un tema de este proyecto.{{else}}No lo encuentro en tus Documentos.{{end}}</p>{{end}}
