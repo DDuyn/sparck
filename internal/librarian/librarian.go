@@ -78,7 +78,7 @@ type History interface {
 // Retriever recupera los Fragmentos que hablan de una pregunta y dice si un
 // Documento sigue en la biblioteca.
 type Retriever interface {
-	Indexed(ctx context.Context, k model.DocKey) (bool, error)
+	HasDocument(ctx context.Context, k model.DocKey) (bool, error)
 	Passages(ctx context.Context, question string, f model.Filters, limit int) ([]model.Passage, bool, error)
 }
 
@@ -144,7 +144,7 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	if len(passages) == 0 {
 		return a, nil
 	}
-	hrefs := hrefsOf(passages)
+	hrefs := Hrefs(passages)
 	var write func(string)
 	if progress != nil {
 		progress(a)
@@ -253,20 +253,21 @@ func Render(reply string, hrefs []string) (string, error) {
 // CitationHrefs son los destinos de las Citas de una Respuesta ya contestada:
 // vacío el de un Documento que ya no está en la biblioteca.
 func (l *Librarian) CitationHrefs(ctx context.Context, passages []model.Passage) ([]string, error) {
-	hrefs := hrefsOf(passages)
+	hrefs := Hrefs(passages)
 	for i, p := range passages {
-		indexed, err := l.retriever.Indexed(ctx, model.DocKey{Source: p.Source, Path: p.Path})
+		found, err := l.retriever.HasDocument(ctx, model.DocKey{Source: p.Source, Path: p.Path})
 		if err != nil {
 			return nil, err
 		}
-		if !indexed {
+		if !found {
 			hrefs[i] = ""
 		}
 	}
 	return hrefs, nil
 }
 
-func hrefsOf(passages []model.Passage) []string {
+// Hrefs son las direcciones de las secciones de passages, en su orden.
+func Hrefs(passages []model.Passage) []string {
 	hrefs := make([]string, len(passages))
 	for i, p := range passages {
 		hrefs[i] = Href(p)

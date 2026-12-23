@@ -81,8 +81,9 @@ func (l *Library) CitationHrefs(ctx context.Context, passages []Passage) ([]stri
 	return l.asker.CitationHrefs(ctx, passages)
 }
 
-// CitationHref es la dirección de la sección exacta de un Fragmento consultado.
-func CitationHref(p Passage) string { return librarian.Href(p) }
+// RetrievedHrefs son los destinos de las Citas a Fragmentos recién recuperados,
+// cuyos Documentos están todos en la biblioteca.
+func RetrievedHrefs(passages []Passage) []string { return librarian.Hrefs(passages) }
 
 // LibrarianInfo dice quién responde las preguntas.
 type LibrarianInfo struct {

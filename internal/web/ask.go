@@ -163,12 +163,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	n := len(v.Turns)
 	show := func(a library.Answer, writing bool) {
 		v.TextOnly = a.TextOnly
-		// Recién recuperados, todos sus Documentos se pueden enlazar.
-		hrefs := make([]string, len(a.Passages))
-		for i, p := range a.Passages {
-			hrefs[i] = library.CitationHref(p)
-		}
-		v.Turns = append(v.Turns[:n], s.turnOf(answered(question, a), a.HTML, hrefs, writing))
+		v.Turns = append(v.Turns[:n], s.turnOf(answered(question, a), a.HTML, library.RetrievedHrefs(a.Passages), writing))
 	}
 	stream := r.Header.Get("Accept") == streamType
 	var progress library.Progress
