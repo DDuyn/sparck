@@ -75,9 +75,39 @@
   function keep(ask, number) {
     ask.form.elements.conversation.value = number;
     // El estado es el de htmx: sin él, ir atrás no restauraría la página.
-    if (ask.form.closest("#page")) history.replaceState(history.state, "", "/ask/" + number);
-    else document.querySelector("#ask-panel .ask-expand").setAttribute("href", "/ask/" + number);
+    if (ask.form.closest("#page")) {
+      history.replaceState(history.state, "", "/ask/" + number);
+      offerDeletion(ask.form.closest("#page"), number);
+    } else document.querySelector("#ask-panel .ask-expand").setAttribute("href", "/ask/" + number);
   }
+
+  // offerDeletion deja borrar desde la cabecera la conversación recién guardada. htmx
+  // fija el destino de un formulario al verlo por primera vez: se pone uno nuevo.
+  function offerDeletion(page, number) {
+    var old = page.querySelector(".conversation-delete");
+    if (old.dataset.conversation === String(number)) return;
+    var control = old.cloneNode(true);
+    var form = control.querySelector("form");
+    control.dataset.conversation = form.dataset.conversation = number;
+    form.setAttribute("action", "/ask/" + number + "/delete");
+    control.hidden = false;
+    control.open = false;
+    old.replaceWith(control);
+    if (window.htmx) window.htmx.process(control);
+  }
+
+  // Las instantáneas que htmx guarda para ir atrás llevan el texto de lo borrado,
+  // también la de la página desde la que se borra: tras borrar, no queda ninguna.
+  var deleted = false;
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var from = e.detail.requestConfig.elt;
+    deleted = from.classList.contains("delete-form") && e.detail.xhr.status === 200;
+  });
+  document.addEventListener("htmx:afterSettle", function () {
+    if (!deleted) return;
+    deleted = false;
+    localStorage.removeItem("htmx-history-cache");
+  });
 
   // htmx no se entera de ese cambio de dirección y guardaría la instantánea bajo la
   // anterior. La suya la dice el formulario que se guarda: al ir atrás, la barra

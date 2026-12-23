@@ -60,6 +60,17 @@
     if (stop && !stop.hidden) stop.click();
   }
 
+  // Si el panel muestra la conversación que se acaba de borrar, se vacía.
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var from = e.detail.requestConfig.elt;
+    if (!from.classList.contains("delete-form") || e.detail.xhr.status !== 200) return;
+    var field = find("[name=conversation]");
+    var deleted = from.dataset.conversation; // vacío: todas
+    if (!field || !field.value || (deleted && field.value !== deleted)) return;
+    stopAnswer();
+    load();
+  });
+
   // En la captura, antes que los enlaces de htmx.
   document.addEventListener("click", function (e) {
     var t = e.target;

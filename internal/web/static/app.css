@@ -703,3 +703,11 @@ body:has(#page .ask) :is(.librarian-button, .ask-panel) { display: none; }
 .ask-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; font-size: 14px; }
 .ask-nav[hidden] { display: none; }
 .ask .page-head { flex-wrap: wrap; }
+
+/* Borrar: la confirmación se despliega en el sitio. */
+.delete { font-size: 13px; }
+.delete summary { cursor: pointer; color: var(--muted); }
+.delete[open] summary { color: var(--danger); }
+.delete[hidden] { display: none; }
+.delete-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; }
+.delete-form .button { color: var(--danger); cursor: pointer; font: inherit; }
