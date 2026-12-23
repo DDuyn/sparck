@@ -146,9 +146,9 @@ func TestCitationsOnlyHoldForTheFragmentsOfTheirOwnQuestion(t *testing.T) {
 func TestNewConversationAndReloadingEmptyTheConversation(t *testing.T) {
 	api := newChatAPI(t, "Descarga el binario [1].")
 	e := newAskEnv(t, ollamaLibrarian(api))
-	mustContain(t, e.do("GET", "/ask", nil), `class="ask-new" href="/ask" hidden`)
+	mustContain(t, e.do("GET", "/ask", nil), hiddenNav)
 
-	mustContain(t, e.ask(question, ""), `class="ask-new" href="/ask">Nueva conversación`)
+	mustContain(t, e.ask(question, ""), shownNav)
 
 	reloaded := e.do("GET", "/ask", nil)                              // what both lead to
 	mustNotContain(t, reloaded, "Descarga el binario", `name="turn"`) // the question is only listed

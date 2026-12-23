@@ -143,3 +143,32 @@ func TestOnlyThe30NewestAreListedUntilAllAreAskedFor(t *testing.T) {
 	}
 	mustNotContain(t, page, "Ver todas")
 }
+
+const (
+	hiddenNav = `<nav class="ask-nav" aria-label="Conversación" hidden>`
+	shownNav  = `<nav class="ask-nav" aria-label="Conversación">`
+	navLinks  = `<a href="/ask">Nueva conversación</a> <a href="/ask#conversations">Conversaciones</a>`
+)
+
+func TestAnOpenConversationOffersTheWayOutInsteadOfTheList(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+	n := e.askIn(0, question).SavedIn
+
+	_, empty := e.get("/ask")
+	mustContain(t, empty, hiddenNav+navLinks)
+	mustNotContain(t, empty, `class="ask-new"`)
+
+	_, saved := e.get(conversationPath(n))
+	api.reply = "NO LO ENCUENTRO"
+	unsaved := e.ask(question, "") // open, though nothing of it is kept
+	for _, page := range []string{saved, unsaved} {
+		mustContain(t, page, shownNav+navLinks)
+		mustNotContain(t, page, `id="conversations"`, `class="ask-new"`)
+	}
+
+	// The panel keeps its own link beside the button.
+	_, panel := e.get("/ask/panel")
+	mustContain(t, panel, `class="ask-new" href="/ask" hidden`)
+	mustNotContain(t, panel, `id="conversations"`, `class="ask-nav"`)
+}

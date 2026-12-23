@@ -700,3 +700,6 @@ body:has(#page .ask) :is(.librarian-button, .ask-panel) { display: none; }
 .conversation-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .conversation-link { flex: 1 1 16em; min-width: 0; overflow-wrap: anywhere; }
 .conversation-list time { font-size: 13px; white-space: nowrap; }
+.ask-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; font-size: 14px; }
+.ask-nav[hidden] { display: none; }
+.ask .page-head { flex-wrap: wrap; }

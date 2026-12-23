@@ -6,7 +6,7 @@ func TestTheAskPageIsNamedAfterTheLibrarian(t *testing.T) {
 	body := kitServer(t)("GET", "/ask").Body.String()
 
 	mustContain(t, body, `</svg>Bibliotecario</a><a href="/specs">`,
-		`<title>Bibliotecario · Sparck</title>`, `<h1>Bibliotecario</h1></header>`)
+		`<title>Bibliotecario · Sparck</title>`, `<h1>Bibliotecario</h1>`)
 }
 
 func TestTheSendButtonStillSaysAsk(t *testing.T) {

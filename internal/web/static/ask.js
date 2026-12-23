@@ -91,6 +91,19 @@
     }
   });
 
+  // opened deja ver que hay una conversación abierta: en la página, la lista se va
+  // y la cabecera ofrece salir de ella; en el panel, sale «Nueva conversación».
+  function opened(form) {
+    var page = form.closest("#page");
+    if (!page) {
+      form.querySelector(".ask-new").hidden = false;
+      return;
+    }
+    var list = page.querySelector("#conversations");
+    if (list) list.remove();
+    page.querySelector(".ask-nav").hidden = false;
+  }
+
   // finish deja el formulario listo para otra pregunta. note, si lo hay, queda
   // bajo lo escrito.
   function finish(ask, state, message, note) {
@@ -188,7 +201,7 @@
     ask.question = question;
     ask.section = turnSection(form, ask.output, question.trim());
     field.value = "";
-    form.querySelector(".ask-new").hidden = false;
+    opened(form);
     form.classList.add("asking");
     ask.button.disabled = true;
     ask.stop.hidden = false;
