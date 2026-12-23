@@ -267,6 +267,16 @@
       });
   });
 
+  // Intro envía la pregunta y Mayús+Intro cambia de línea. El Intro que acaba una
+  // composición (IME) es del teclado, no del formulario.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    var field = e.target;
+    if (!field.matches || !field.matches(".ask-form [name=question]")) return;
+    e.preventDefault();
+    if (field.value.trim()) field.form.requestSubmit();
+  });
+
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest(".ask-stop")) stop();
   });

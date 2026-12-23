@@ -272,6 +272,17 @@ func TestAskPageCarriesWhatTheScriptNeeds(t *testing.T) {
 	mustContain(t, e.do("GET", "/static/ask.js", nil), "application/x-ndjson")
 }
 
+// Shift+Enter still breaks the line, and an Enter that ends a composition (accents,
+// other scripts) is not meant for the form. The keys themselves are checked by hand.
+func TestEnterSendsTheQuestionOnThePageAndInThePanel(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+
+	for _, path := range []string{"/ask", "/ask/panel"} {
+		mustContain(t, e.do("GET", path, nil), `enterkeyhint="send"`)
+	}
+	mustContain(t, e.do("GET", "/static/ask.js", nil), `"Enter"`, "shiftKey", "isComposing", "requestSubmit")
+}
+
 // Each reply looks cited half way, and turns out not to be once it is complete.
 func TestAReferenceThatMayStillStopBeingACitationSendsNothing(t *testing.T) {
 	cases := map[string][]string{
