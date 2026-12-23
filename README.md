@@ -126,7 +126,7 @@ En **Ajustes → Búsqueda semántica** eliges el Proveedor entre opciones prepa
 
 ### Preguntar a la biblioteca
 
-La página **Preguntar** (`/ask`) responde solo con lo que dicen tus Documentos y cita la sección. Usa un Proveedor aparte del de embeddings, que se elige en **Ajustes → Bibliotecario** y se aplica sin reiniciar: Ollama, OpenAI, otro compatible con OpenAI o GitHub Copilot. Para Copilot, [instala su programa](https://github.com/github/copilot-cli#installation), ábrelo con `copilot` e inicia sesión con `/login`; Sparck lo busca en el `PATH` (o en `COPILOT_CLI_PATH`). En el YAML es la sección `librarian`:
+La página **Bibliotecario** (`/ask`) responde solo con lo que dicen tus Documentos y cita la sección. Usa un Proveedor aparte del de embeddings, que se elige en **Ajustes → Bibliotecario** y se aplica sin reiniciar: Ollama, OpenAI, otro compatible con OpenAI o GitHub Copilot. Para Copilot, [instala su programa](https://github.com/github/copilot-cli#installation), ábrelo con `copilot` e inicia sesión con `/login`; Sparck lo busca en el `PATH` (o en `COPILOT_CLI_PATH`). En el YAML es la sección `librarian`:
 
 ```yaml
 librarian:
