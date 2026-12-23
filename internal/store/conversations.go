@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/dduyn/sparck/internal/model"
@@ -19,7 +20,8 @@ var conversationMigrationFiles embed.FS
 // Conversations es el archivo de las conversaciones guardadas. Va aparte del
 // índice, que se puede borrar y rehacer.
 type Conversations struct {
-	db *sql.DB
+	db      *sql.DB
+	purging sync.Mutex // dos checkpoints a la vez no esperan turno: fallan
 }
 
 // OpenConversations abre (o crea) el archivo en path, legible solo por su dueño,
@@ -143,7 +145,9 @@ func (c *Conversations) DeleteAll(ctx context.Context) error {
 }
 
 // erase ejecuta en una transacción las consultas de borrado y limpia el archivo.
+// Una vez pedido, llega hasta el final aunque quien lo pidió se vaya.
 func (c *Conversations) erase(ctx context.Context, queries []string, args ...any) error {
+	ctx = context.WithoutCancel(ctx)
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -157,13 +161,15 @@ func (c *Conversations) erase(ctx context.Context, queries []string, args ...any
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return c.purge(ctx)
+	return c.Purge(ctx)
 }
 
-// purge quita del disco lo ya borrado: VACUUM rehace el archivo solo con lo que
+// Purge quita del disco lo ya borrado: VACUUM rehace el archivo solo con lo que
 // queda y el checkpoint vuelca y vacía el -wal, que guarda las versiones
 // anteriores de sus páginas.
-func (c *Conversations) purge(ctx context.Context) error {
+func (c *Conversations) Purge(ctx context.Context) error {
+	c.purging.Lock()
+	defer c.purging.Unlock()
 	if _, err := c.db.ExecContext(ctx, query("vacuum")); err != nil {
 		return err
 	}

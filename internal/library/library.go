@@ -199,6 +199,10 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		log.Printf("library: conversations will not be saved: %v", err)
 	} else {
 		history = conversations
+		// Por si un borrado anterior no llegó a limpiar el archivo.
+		if err := conversations.Purge(context.Background()); err != nil {
+			log.Printf("library: cleaning the conversations file: %v", err)
+		}
 	}
 	return &Library{conversations: conversations, cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarianCfg, searcher: searcher, asker: librarian.New(searcher, history, o.silence), engine: eng}, nil
 }

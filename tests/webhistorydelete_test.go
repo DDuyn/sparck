@@ -1,12 +1,15 @@
 package tests
 
 import (
+	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/dduyn/sparck/internal/library"
@@ -235,4 +238,63 @@ func TestAConversationDeletedWhileTheAnswerIsWrittenStartsANewOne(t *testing.T) 
 	if got := e.saved(a.SavedIn); len(got) != 1 || got[0].Question != "instalar Sparck berilo" {
 		t.Errorf("saved turns = %+v, want only the new question", got)
 	}
+}
+
+// Closing the tab must not leave the deletion half done, with the text on disk.
+func TestADeletionGoesThroughEvenIfWhoAskedForItLeaves(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	one := e.askIn(0, "instalar Sparck amatista").SavedIn
+	e.askIn(0, "instalar Sparck berilo")
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if err := e.lib.DeleteConversation(gone, one); err != nil {
+		t.Fatal(err)
+	}
+	assertNoFileContains(t, filepath.Dir(e.cfg.Index.Path), "amatista")
+	if err := e.lib.DeleteConversations(gone); err != nil {
+		t.Fatal(err)
+	}
+	assertNoFileContains(t, filepath.Dir(e.cfg.Index.Path), "berilo")
+}
+
+// A process that dies between deleting and cleaning the file leaves the text in
+// it: opening it again finishes the job.
+func TestOpeningFinishesACleanUpThatWasCutShort(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	e.askIn(0, "instalar Sparck amatista")
+	dir := filepath.Dir(e.cfg.Index.Path)
+
+	e.reopen(func() {
+		db, err := sql.Open("sqlite", filepath.Join(dir, "conversations.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		for _, q := range []string{"DELETE FROM turns", "DELETE FROM conversations"} {
+			if _, err := db.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+
+	assertNoFileContains(t, dir, "amatista")
+}
+
+func TestSeveralDeletionsAtOnceAllSucceed(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	var numbers []int64
+	for range 20 {
+		numbers = append(numbers, e.askIn(0, question).SavedIn)
+	}
+
+	var wg sync.WaitGroup
+	for _, n := range numbers {
+		wg.Go(func() {
+			if err := e.lib.DeleteConversation(t.Context(), n); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
 }
