@@ -149,7 +149,10 @@ func (s *server) deleteConversations(w http.ResponseWriter, r *http.Request) {
 // afterDelete vuelve a /ask, o responde con el fallo del borrado.
 func (s *server) afterDelete(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
-		s.serverError(w, r, err)
+		// htmx dejaría en la barra la dirección del borrado, que solo admite POST.
+		w.Header().Set("HX-Push-Url", "false")
+		// Puede haber borrado a medias (sin limpiar el archivo): no dice cómo ha quedado.
+		s.failure(w, r, err, "No se ha podido completar el borrado.")
 		return
 	}
 	http.Redirect(w, r, "/ask", http.StatusSeeOther)

@@ -325,8 +325,14 @@ func (s *server) renderNotFound(w http.ResponseWriter, r *http.Request, message 
 // serverError registra el error y responde con una página genérica: el detalle
 // no sale del servidor.
 func (s *server) serverError(w http.ResponseWriter, r *http.Request, err error) {
+	s.failure(w, r, err, "")
+}
+
+// failure es serverError diciendo en message qué no se ha podido hacer; vacío,
+// el texto genérico.
+func (s *server) failure(w http.ResponseWriter, r *http.Request, err error, message string) {
 	log.Printf("web: %s %s: %v", r.Method, r.URL.Path, err)
-	s.render(w, r, http.StatusInternalServerError, "error", &pageData{})
+	s.render(w, r, http.StatusInternalServerError, "error", &pageData{Message: message})
 }
 
 // buildTreeView convierte el árbol de la fachada en nodos para pintar y marca

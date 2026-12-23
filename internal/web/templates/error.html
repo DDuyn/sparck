@@ -4,7 +4,7 @@
 <main id="content" class="message">
 <svg class="spark-large" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg>
 <h1>Algo ha fallado</h1>
-<p>Ha ocurrido un error interno. Prueba a recargar; si se repite, mira la salida del servidor.</p>
+<p>{{with .Message}}{{.}} Mira la salida del servidor.{{else}}Ha ocurrido un error interno. Prueba a recargar; si se repite, mira la salida del servidor.{{end}}</p>
 <p><a class="button" href="/">Volver al inicio</a></p>
 </main>
 </div>{{end}}

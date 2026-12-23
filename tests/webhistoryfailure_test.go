@@ -190,3 +190,43 @@ func TestADamagedConversationsFileIsLeftAsItIs(t *testing.T) {
 		})
 	}
 }
+
+const notDeleted = "No se ha podido completar el borrado"
+
+func TestAFailedDeletionIsAnnouncedAndNotReportedAsDone(t *testing.T) {
+	logged := captureLog(t)
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Zafiro turquesa [1].")))
+	n := e.askIn(0, question).SavedIn
+	e.breakHistory("DELETE", "turns")
+
+	for _, path := range []string{deletePath(n), "/ask/delete"} {
+		rec := e.postTo(path)
+
+		if rec.Code != http.StatusInternalServerError || rec.Header().Get("Location") != "" {
+			t.Errorf("POST %s: status %d, Location %q; want 500", path, rec.Code, rec.Header().Get("Location"))
+		}
+		// htmx would otherwise leave the browser on an address that only takes POST.
+		if got := rec.Header().Get("HX-Push-Url"); got != "false" {
+			t.Errorf("POST %s: HX-Push-Url = %q, want false", path, got)
+		}
+		mustContain(t, rec.Body.String(), notDeleted)
+		mustNotContain(t, rec.Body.String(), "disk detail")
+	}
+	if got := e.saved(n); len(got) != 1 {
+		t.Errorf("saved turns = %+v, want it still there", got)
+	}
+	mustContain(t, logged(), "disk detail")
+	mustNotContain(t, logged(), "Zafiro", "instalar Sparck")
+}
+
+func TestDeletingWithAHistoryThatCannotBeOpenedSaysItWasNotDone(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	e.unopenableHistory()
+
+	rec := e.postTo("/ask/delete")
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status %d, want 500", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), notDeleted)
+}
