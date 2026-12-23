@@ -37,7 +37,7 @@ type Passage = model.Passage
 // Progress recibe la Respuesta mientras se escribe.
 type Progress = librarian.Progress
 
-// Turn es una pregunta anterior del Hilo y lo que el modelo contestó.
+// Turn es una pregunta anterior de la Conversación y lo que el modelo contestó.
 type Turn = librarian.Turn
 
 // RenderAnswer es el HTML de una Respuesta ya escrita, con las Citas a passages.
@@ -67,7 +67,7 @@ var ErrNoLibrarian = errors.New("librarian: no provider selected")
 // Ask pregunta al Bibliotecario sobre los Documentos que cumplen los filtros.
 // El fallo del Proveedor va en Answer.Cause, no en el error. progress, si no es
 // nil, recibe la Respuesta mientras se escribe. conversation son las preguntas
-// anteriores del Hilo, que no se guardan.
+// anteriores de la Conversación, que no se guardan.
 func (l *Library) Ask(ctx context.Context, question string, conversation []Turn, progress Progress, filters ...Filter) (Answer, error) {
 	s := l.librarianSettings()
 	if s.Adapter == "none" {

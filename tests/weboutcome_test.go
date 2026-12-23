@@ -66,7 +66,7 @@ func TestAProviderFailureIsMarkedAsFailed(t *testing.T) {
 	mustHaveOutcome(t, last.Result, "failed")
 }
 
-func TestAStoppedQuestionOfTheThreadIsMarkedAsInterrupted(t *testing.T) {
+func TestAStoppedQuestionOfTheConversationIsMarkedAsInterrupted(t *testing.T) {
 	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
 	// What the page's script keeps of a question the reader stopped.
 	turn := base64.StdEncoding.EncodeToString([]byte(`{"q":"` + question + `","stopped":true}`))
@@ -115,7 +115,7 @@ func TestTheStylesheetGivesEveryCharacterTheFourStates(t *testing.T) {
 	}
 	// The greeting is as specific as a state and comes later: it wins over one.
 	mustContain(t, css, "html .librarian-button[data-greeting] .character")
-	// An outcome waiting for the panel is not shown on /ask, another Thread.
+	// An outcome waiting for the panel is not shown on /ask, another conversation.
 	mustContain(t, css, ":where(html:not([data-librarian-held])) .page-head")
 	// With reduced motion nothing moves; the face still changes.
 	mustContain(t, css, "@media (prefers-reduced-motion: reduce)", "animation: none !important")

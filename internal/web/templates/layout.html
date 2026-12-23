@@ -22,7 +22,7 @@
 {{/* Los enlaces del cuerpo navegan con htmx: reemplazan solo #page y actualizan la URL. Sin JavaScript son enlaces normales. */ -}}
 <body hx-boost="true" hx-target="#page" hx-swap="outerHTML">
 {{template "sprite"}}
-{{/* Lo que htmx guarda y restaura al ir atrás. El panel del Bibliotecario va fuera para que su Hilo siga abierto al navegar. */ -}}
+{{/* Lo que htmx guarda y restaura al ir atrás. El panel del Bibliotecario va fuera para que su Conversación siga abierta al navegar. */ -}}
 <div class="layout" hx-history-elt>
 <aside id="sidebar" aria-label="Navegación">
 {{/* Solo se ve en pantallas estrechas con JavaScript: abre el árbol como cajón. */ -}}

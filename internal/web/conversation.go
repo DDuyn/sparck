@@ -9,7 +9,7 @@ import (
 	"github.com/dduyn/sparck/internal/library"
 )
 
-// turnState es una pregunta del Hilo tal como viaja en la página: el navegador
+// turnState es una pregunta de la Conversación tal como viaja en la página: el navegador
 // la devuelve con la siguiente y el servidor no la guarda.
 type turnState struct {
 	Question  string            `json:"q"`
@@ -20,7 +20,7 @@ type turnState struct {
 	Foreign   bool              `json:"foreign,omitempty"` // la pregunta es ajena
 }
 
-// turnView es una pregunta del Hilo y lo contestado.
+// turnView es una pregunta de la Conversación y lo contestado.
 type turnView struct {
 	Question  string
 	State     string        // turnState codificado
@@ -93,7 +93,7 @@ func answered(question string, a library.Answer) turnState {
 	return t
 }
 
-// readConversation lee el Hilo que trae la página: sus estados, para preguntar, y
+// readConversation lee la Conversación que trae la página: sus estados, para preguntar, y
 // sus vistas, para volver a pintarlo. Lo que no se entiende se descarta.
 func (s *server) readConversation(fields []string) (conversation []library.Turn, views []turnView) {
 	for _, field := range fields {

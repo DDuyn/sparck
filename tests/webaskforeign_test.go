@@ -65,14 +65,14 @@ func TestAStreamedForeignQuestionShowsNoModelText(t *testing.T) {
 	mustHaveOutcome(t, last.Result, "none")
 }
 
-func TestTheThreadKeepsWhichQuestionsWereForeign(t *testing.T) {
+func TestTheConversationKeepsWhichQuestionsWereForeign(t *testing.T) {
 	const unrelated = "¿Quién ganó?"
 	api := newChatAPI(t, "")
 	api.replies = []string{"PREGUNTA AJENA", "quién ganó instalando Sparck", "NO LO ENCUENTRO"}
 	e := newAskEnv(t, ollamaLibrarian(api))
 
 	second := e.followUp(e.ask(question, "docs"), unrelated, "docs")
-	// What «Abrir en la página» does with the Thread of the panel.
+	// What «Abrir en la página» does with the conversation of the panel.
 	reopened := e.do("POST", "/ask", url.Values{"question": {""}, "turn": turns(second)})
 
 	for _, page := range []string{second, reopened} {

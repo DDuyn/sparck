@@ -1,6 +1,6 @@
 // El Bibliotecario flotante: su botón abre un panel para preguntar sin salir de la
-// página. El panel vive fuera de lo que htmx cambia al navegar, así que el Hilo
-// sigue abierto mientras se leen los Documentos citados. Preguntar es de ask.js.
+// página. El panel vive fuera de lo que htmx cambia al navegar, así que la Conversación
+// sigue abierta mientras se leen los Documentos citados. Preguntar es de ask.js.
 (function () {
   "use strict";
   if (!window.fetch) return;
@@ -16,7 +16,7 @@
     if (field) field.focus();
   }
 
-  // load pide un Hilo vacío.
+  // load pide una Conversación vacía.
   function load() {
     var body = find(".ask-panel-body");
     return fetch("/ask/panel")
@@ -39,7 +39,7 @@
     button().hidden = true;
     button().setAttribute("aria-expanded", "true");
     document.dispatchEvent(new CustomEvent("sparck:panel-open"));
-    // Con un Hilo o una pregunta a medias se deja como estaba; si no, se pide
+    // Con una Conversación o una pregunta a medias se deja como estaba; si no, se pide
     // otra vez, por si ha cambiado el Proveedor.
     var field = find("[name=question]");
     if (find(".ask-result") || (field && field.value)) return focusQuestion();
@@ -59,7 +59,7 @@
     if (stop && !stop.hidden) stop.click();
   }
 
-  // expand lleva el Hilo a la página: una pregunta vacía solo lo muestra.
+  // expand lleva la Conversación a la página: una pregunta vacía solo la muestra.
   function expand() {
     stopAnswer();
     var form = find(".ask-form");

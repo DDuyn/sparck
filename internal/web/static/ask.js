@@ -36,7 +36,7 @@
     if (held) show("");
   });
 
-  // turnSection abre el sitio de una pregunta al final del Hilo. Hasta que el
+  // turnSection abre el sitio de una pregunta al final de la Conversación. Hasta que el
   // servidor contesta, ya la muestra y la lleva como interrumpida.
   function turnSection(form, output, question) {
     var el = document.createElement("section");
@@ -189,7 +189,7 @@
         if (current !== ask) return; // parada a propósito
         console.error("ask:", err);
         ask.abort.abort();
-        // Si no llegó nada del servidor, la pregunta no entra en el Hilo.
+        // Si no llegó nada del servidor, la pregunta no entra en la Conversación.
         if (!ask.painted) ask.section.querySelector("[name=turn]").remove();
         finish(ask, "none", "La respuesta ha fallado.", "No se pudo completar la respuesta. Comprueba que Sparck sigue en marcha y vuelve a preguntar.");
       });

@@ -92,7 +92,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	if v.Source != "" {
 		filters = append(filters, library.Source(v.Source))
 	}
-	// show pone la pregunta en curso al final del Hilo.
+	// show pone la pregunta en curso al final de la Conversación.
 	n := len(v.Turns)
 	show := func(a library.Answer, writing bool) {
 		v.TextOnly = a.TextOnly
