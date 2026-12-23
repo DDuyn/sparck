@@ -36,5 +36,5 @@ Lo que contesta el Bibliotecario se perdía al recargar la página o cerrar Spar
 
 ## Consecuencias
 
-- Si el archivo no se puede abrir o escribir, Sparck busca y responde igual, y el detalle va al registro.
+- Si el archivo no se puede abrir o escribir, Sparck busca y responde igual, la web lo avisa y el detalle va al registro. Al abrirlo se comprueba su integridad (`quick_check`): uno dañado se trata como uno que no se puede abrir, para que la limpieza (`VACUUM`) no lo rehaga.
 - Al continuar una conversación, sus últimas preguntas y Respuestas se envían al Proveedor vigente, aunque se empezara con otro (ADR 0006).
