@@ -17,7 +17,7 @@ Sparck encuentra los Documentos que hablan de un tema, pero la respuesta hay que
 ### Dónde se ejecuta y qué datos salen
 
 - El modelo se ejecuta donde diga el Proveedor: en el propio equipo con Ollama local; en la máquina de `endpoint` o en OpenAI en otro caso.
-- En cada pregunta salen hacia él la pregunta y, como mucho, 4 Fragmentos (su Título, su breadcrumb y su texto). Desde la segunda pregunta de una Conversación salen además, para reescribirla, las 4 últimas preguntas y Respuestas, recortadas; la Conversación la guarda la página, no el servidor. No sale nada más de la biblioteca, ni el modelo puede pedirlo: no tiene herramientas ni acceso a archivos.
+- En cada pregunta salen hacia él la pregunta y, como mucho, 4 Fragmentos (su Título, su breadcrumb y su texto). Desde la segunda pregunta de una Conversación salen además, para reescribirla, las 4 últimas preguntas y Respuestas, recortadas; la Conversación viaja desde la página, y sus Respuestas se guardan en el equipo (ADR 0008). Al continuar una guardada, esas preguntas y Respuestas salen hacia el Proveedor vigente, aunque se empezara con otro. No sale nada más de la biblioteca, ni el modelo puede pedirlo: no tiene herramientas ni acceso a archivos.
 - Sin Fragmentos no se llama al modelo.
 - Si hay Proveedor de embeddings, la pregunta se envía además a ese Proveedor para buscar por significado, como en la búsqueda.
 

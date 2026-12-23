@@ -114,12 +114,12 @@ func New(r Retriever, h History, silence time.Duration) *Librarian {
 // primera Cita válida.
 type Progress func(Answer)
 
-// Ask contesta question en la conversación c y, si hay Respuesta, la guarda: nada
-// más se guarda, y de c solo su número. Contesta con el Proveedor y el modelo de s, mirando solo los
-// Fragmentos que cumplen f. Con preguntas anteriores en c, el modelo reescribe antes la
-// pregunta para que se entienda sola. El fallo del Proveedor no es un error: va en
-// Answer.Cause y su texto, solo al registro. progress puede ser nil. Cancelar
-// ctx cancela la petición al Proveedor y devuelve su error.
+// Ask contesta question en la conversación c con el Proveedor y el modelo de s,
+// mirando solo los Fragmentos que cumplen f, y guarda la Respuesta si la hay: nada
+// más se guarda, y de c solo su número. Con preguntas anteriores en c, el modelo
+// reescribe antes la pregunta para que se entienda sola. El fallo del Proveedor no
+// es un error: va en Answer.Cause y su texto, solo al registro. progress puede ser
+// nil. Cancelar ctx cancela la petición al Proveedor y devuelve su error.
 func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, c Conversation, f model.Filters, progress Progress) (Answer, error) {
 	asked, conversation := question, c.Turns
 	if len(conversation) > 0 {

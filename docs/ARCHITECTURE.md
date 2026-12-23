@@ -4,7 +4,7 @@ Documento técnico de Sparck: cómo está construida, qué patrones usa y por qu
 
 ## 1. Visión general
 
-Sparck es un **único proceso Go** que cada persona ejecuta en su máquina. No hay servidor central ni servicios auxiliares: el índice es un archivo SQLite local y la interfaz es HTML servido por el propio binario. El único sistema externo, opcional, es el **Proveedor de embeddings** (Ollama local o una API compatible con OpenAI). El del Bibliotecario puede ser además GitHub Copilot, un programa que instala la persona y Sparck arranca en cada pregunta (ADR 0007).
+Sparck es un **único proceso Go** que cada persona ejecuta en su máquina. No hay servidor central ni servicios auxiliares: el índice es un archivo SQLite local, las conversaciones guardadas otro (`conversations.db`, ADR 0008) y la interfaz es HTML servido por el propio binario. El único sistema externo, opcional, es el **Proveedor de embeddings** (Ollama local o una API compatible con OpenAI). El del Bibliotecario puede ser además GitHub Copilot, un programa que instala la persona y Sparck arranca en cada pregunta (ADR 0007).
 
 ```mermaid
 flowchart LR
@@ -138,7 +138,7 @@ La web no es una SPA. Cada ruta devuelve HTML renderizado en el servidor con `ht
 
 - Si la petición trae la cabecera `HX-Request`, se devuelve solo el fragmento de página. Si no, la página completa. Así toda vista tiene URL propia y funciona al recargar o compartir: es mejora progresiva sobre hipermedia [13].
 - El indicador de estado se refresca solo, con sondeo de htmx cada 4 s.
-- La excepción es la Respuesta del Bibliotecario: `ask.js` envía `POST /ask` pidiendo NDJSON y pinta, según llegan, los mismos trozos de plantilla que usa la página sin JavaScript. Hasta la primera línea, el script muestra él la pregunta y su `turn` de la Conversación. htmx solo envía un formulario y espera la respuesta entera.
+- La excepción es la Respuesta del Bibliotecario: `ask.js` envía `POST /ask` pidiendo NDJSON y pinta, según llegan, los mismos trozos de plantilla que usa la página sin JavaScript. Hasta la primera línea, el script muestra él la pregunta y su `turn` de la Conversación. Con la última llega el número de la conversación guardada: el script lo deja en el formulario y, en la página, cambia la dirección con `history.replaceState`. htmx solo envía un formulario y espera la respuesta entera.
 - Plantillas, CSS y JS van incrustados con `go:embed`: no hay build de Node.
 - Un middleware (`internal/web/protect.go`) envuelve todas las rutas. Rechaza con `403` cualquier `Host` que no sea `server.addr` (ni sus alias de bucle local con el mismo puerto), contra el DNS rebinding, y cualquier petición que modifica (no `GET`/`HEAD`/`OPTIONS`) sin `Origin` o `Referer` propio, contra el CSRF. `web.New` recibe por eso la dirección en la que escucha el servidor.
 
@@ -290,6 +290,10 @@ Ajustes de conexión:
 - **`busy_timeout` de 10 s**: si dos escritores coinciden, el segundo espera turno en lugar de fallar con `database is locked`.
 
 Se usa `modernc.org/sqlite`, una traducción a Go puro de SQLite. Así el binario compila **sin cgo** para Linux, macOS y Windows.
+
+### Conversaciones
+
+`conversations.db` es un segundo SQLite, junto al índice y aparte de él porque el índice se puede borrar y rehacer (ADR 0008). Tiene sus propias migraciones (`internal/store/conversation_migrations/`) y sus tablas `conversations` (el número, que no se reutiliza) y `turns`. `librarian` declara la interfaz `History`, que cumple `*store.Conversations`, y es quien decide qué se guarda. Si el archivo no se puede abrir, la biblioteca funciona sin él.
 
 ## 7. Concurrencia
 

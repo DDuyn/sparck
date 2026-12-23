@@ -10,7 +10,7 @@ import (
 )
 
 // turnState es una pregunta de la Conversación tal como viaja en la página: el navegador
-// la devuelve con la siguiente y el servidor no la guarda.
+// la devuelve con la siguiente para que se entienda. Lo que envía no se guarda.
 type turnState struct {
 	Question  string            `json:"q"`
 	Reply     string            `json:"a,omitempty"` // texto del modelo, sin pintar
