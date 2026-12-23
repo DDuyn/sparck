@@ -25,6 +25,10 @@ Lo que contesta el Bibliotecario se perdía al recargar la página o cerrar Spar
 - El texto de los Fragmentos: es de los Documentos, que pueden cambiar o desaparecer.
 - Nada de la conversación va al registro.
 
+### Borrar
+
+- Lo borrado desaparece también del disco: tras cada borrado, `VACUUM` rehace el archivo solo con lo que queda y un checkpoint vacía el `-wal`. El archivo es pequeño y borrar es raro, así que se prefiere a `secure_delete`, que no limpia el `-wal`.
+
 ## Alternativas descartadas
 
 - **Tablas en el índice**: borrar el índice borraría las conversaciones.
