@@ -42,6 +42,28 @@ type conversationView struct {
 	LastAsked time.Time
 }
 
+// deletionView es la confirmación de un borrado.
+type deletionView struct {
+	Conversation            string // la que borra; vacío: todas
+	Action, Warning, Button string
+}
+
+// deletion confirma el borrado de la conversación number. Sin ella (0) no lleva
+// dirección: nunca puede borrar otra cosa.
+func deletion(number int64) deletionView {
+	v := deletionView{Warning: "No se puede deshacer.", Button: "Sí, borrar"}
+	if number != 0 {
+		v.Conversation = strconv.FormatInt(number, 10)
+		v.Action = "/ask/" + v.Conversation + "/delete"
+	}
+	return v
+}
+
+// fullDeletion confirma el borrado de todas.
+func fullDeletion() deletionView {
+	return deletionView{Action: "/ask/delete", Warning: "Se borran todas y no se puede deshacer.", Button: "Sí, borrarlas todas"}
+}
+
 // recentLimit es cuántas conversaciones se enseñan sin pedirlas todas.
 const recentLimit = 30
 
@@ -102,6 +124,30 @@ func (s *server) savedConversation(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Number = number
 	s.renderAsk(w, r, v)
+}
+
+// deleteConversation borra una conversación.
+func (s *server) deleteConversation(w http.ResponseWriter, r *http.Request) {
+	number, err := strconv.ParseInt(r.PathValue("number"), 10, 64)
+	if err != nil {
+		s.renderNotFound(w, r, "Esta conversación no existe.")
+		return
+	}
+	s.afterDelete(w, r, s.lib.DeleteConversation(r.Context(), number))
+}
+
+// deleteConversations borra todas las conversaciones.
+func (s *server) deleteConversations(w http.ResponseWriter, r *http.Request) {
+	s.afterDelete(w, r, s.lib.DeleteConversations(r.Context()))
+}
+
+// afterDelete vuelve a /ask, o responde con el fallo del borrado.
+func (s *server) afterDelete(w http.ResponseWriter, r *http.Request, err error) {
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/ask", http.StatusSeeOther)
 }
 
 // askPanel es el contenido del panel flotante: preguntar, sin la página.

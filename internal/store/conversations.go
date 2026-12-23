@@ -130,3 +130,49 @@ func (c *Conversations) List(ctx context.Context) ([]model.ConversationSummary, 
 	}
 	return out, rows.Err()
 }
+
+// Delete borra la conversación number, sin dejar su texto en disco; si no
+// existe, no pasa nada.
+func (c *Conversations) Delete(ctx context.Context, number int64) error {
+	return c.erase(ctx, []string{"delete_turns", "delete_conversation"}, number)
+}
+
+// DeleteAll borra todas las conversaciones, sin dejar su texto en disco.
+func (c *Conversations) DeleteAll(ctx context.Context) error {
+	return c.erase(ctx, []string{"delete_all_turns", "delete_all_conversations"})
+}
+
+// erase ejecuta en una transacción las consultas de borrado y limpia el archivo.
+func (c *Conversations) erase(ctx context.Context, queries []string, args ...any) error {
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, name := range queries {
+		if _, err := tx.ExecContext(ctx, query(name), args...); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return c.purge(ctx)
+}
+
+// purge quita del disco lo ya borrado: VACUUM rehace el archivo solo con lo que
+// queda y el checkpoint vuelca y vacía el -wal, que guarda las versiones
+// anteriores de sus páginas.
+func (c *Conversations) purge(ctx context.Context) error {
+	if _, err := c.db.ExecContext(ctx, query("vacuum")); err != nil {
+		return err
+	}
+	var busy, frames, moved int
+	if err := c.db.QueryRowContext(ctx, query("truncate_wal")).Scan(&busy, &frames, &moved); err != nil {
+		return err
+	}
+	if busy != 0 {
+		return fmt.Errorf("store: the deleted text is still in the file: it is in use")
+	}
+	return nil
+}

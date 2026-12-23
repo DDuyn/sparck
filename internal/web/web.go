@@ -40,6 +40,8 @@ type Library interface {
 	Ask(ctx context.Context, question string, c library.Conversation, progress library.Progress, filters ...library.Filter) (library.Answer, error)
 	SavedTurns(ctx context.Context, number int64) ([]library.SavedTurn, error)
 	Conversations(ctx context.Context) ([]library.ConversationSummary, error)
+	DeleteConversation(ctx context.Context, number int64) error
+	DeleteConversations(ctx context.Context) error
 	CitationHrefs(ctx context.Context, passages []library.Passage) ([]string, error)
 	Config() library.Config
 	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
@@ -76,7 +78,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 		opt(s)
 	}
 	for _, page := range []string{"doc", "home", "specs", "search", "notfound", "error", "status", "settings", "welcome", "providers", "provider", "ask"} {
-		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon, "card": newCard, "select": newSelect, "characters": func() []character { return characters }}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/card.html", "templates/characters.html", "templates/select.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/askform.html", "templates/"+page+".html")
+		t, err := template.New(page).Funcs(template.FuncMap{"version": func() string { return version.Version }, "deletion": deletion, "fullDeletion": fullDeletion, "typeIcon": typeIcon, "typeClass": typeClass, "nodeIcon": nodeIcon, "card": newCard, "select": newSelect, "characters": func() []character { return characters }}).ParseFS(assets, "templates/layout.html", "templates/icons.html", "templates/tree.html", "templates/card.html", "templates/characters.html", "templates/select.html", "templates/sourcerow.html", "templates/embeddings.html", "templates/askform.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("web: templates: %w", err)
 		}
@@ -97,6 +99,8 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /ask/panel", s.askPanel)
 	mux.HandleFunc("GET /ask/{number}", s.savedConversation)
 	mux.HandleFunc("POST /ask", s.ask)
+	mux.HandleFunc("POST /ask/{number}/delete", s.deleteConversation)
+	mux.HandleFunc("POST /ask/delete", s.deleteConversations)
 	mux.HandleFunc("GET /welcome", s.welcome)
 	mux.HandleFunc("POST /welcome", s.welcomeSave)
 	mux.HandleFunc("GET /settings", s.settings)

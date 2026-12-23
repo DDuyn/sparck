@@ -69,6 +69,23 @@ func (l *Library) Conversations(ctx context.Context) ([]ConversationSummary, err
 	return l.conversations.List(ctx)
 }
 
+// DeleteConversation borra lo guardado de la conversación number; si no existe,
+// no es un error.
+func (l *Library) DeleteConversation(ctx context.Context, number int64) error {
+	if l.conversations == nil {
+		return errNoHistory
+	}
+	return l.conversations.Delete(ctx, number)
+}
+
+// DeleteConversations borra todas las conversaciones guardadas.
+func (l *Library) DeleteConversations(ctx context.Context) error {
+	if l.conversations == nil {
+		return errNoHistory
+	}
+	return l.conversations.DeleteAll(ctx)
+}
+
 // RenderAnswer es el HTML de una Respuesta ya escrita, con las Citas a hrefs
 // (ver CitationHrefs).
 func RenderAnswer(reply string, hrefs []string) (string, error) {
