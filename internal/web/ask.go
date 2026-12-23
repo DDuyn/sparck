@@ -31,7 +31,11 @@ type askView struct {
 // historyView es la lista de conversaciones guardadas.
 type historyView struct {
 	Items []library.ConversationSummary // con el nombre ya recortado
+	More  bool                          // hay más de las que se enseñan
 }
+
+// recentLimit es cuántas conversaciones se enseñan sin pedirlas todas.
+const recentLimit = 30
 
 // nameLimit es cuántos caracteres de su primera pregunta nombran una conversación.
 const nameLimit = 120
@@ -232,10 +236,14 @@ func (s *server) history(r *http.Request) *historyView {
 		log.Printf("web: conversations: %v", err)
 		return nil
 	}
-	for i, c := range items {
+	v := &historyView{Items: items}
+	if len(items) > recentLimit && r.URL.Query().Get("all") == "" {
+		v.Items, v.More = items[:recentLimit], true
+	}
+	for i, c := range v.Items {
 		if name := []rune(c.Question); len(name) > nameLimit {
-			items[i].Question = string(name[:nameLimit]) + "…"
+			v.Items[i].Question = string(name[:nameLimit]) + "…"
 		}
 	}
-	return &historyView{Items: items}
+	return v
 }

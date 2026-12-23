@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,4 +111,35 @@ func TestAHistoryThatCannotBeListedDoesNotStopThePage(t *testing.T) {
 	mustContain(t, page, `name="question"`)
 	mustNotContain(t, page, `id="conversations"`, onlyHere, "disk detail")
 	mustContain(t, logged(), "disk detail")
+}
+
+func TestOnlyThe30NewestAreListedUntilAllAreAskedFor(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	var first int64
+	for i := range 30 {
+		n := e.askIn(0, "instalar Sparck").SavedIn
+		if i == 0 {
+			first = n
+		}
+	}
+	_, page := e.get("/ask")
+	if paths, _ := listed(page); len(paths) != 30 {
+		t.Fatalf("listed %d, want 30", len(paths))
+	}
+	mustNotContain(t, page, "Ver todas")
+
+	newest := e.askIn(0, "instalar Sparck").SavedIn
+
+	_, page = e.get("/ask")
+	paths, _ := listed(page)
+	if len(paths) != 30 || paths[0] != conversationPath(newest) || slices.Contains(paths, conversationPath(first)) {
+		t.Fatalf("listed %v, want the 30 newest", paths)
+	}
+	mustContain(t, page, `href="/ask?all=1#conversations">Ver todas</a>`)
+
+	_, page = e.get("/ask?all=1")
+	if paths, _ := listed(page); len(paths) != 31 || paths[30] != conversationPath(first) {
+		t.Errorf("listed %v, want all 31", paths)
+	}
+	mustNotContain(t, page, "Ver todas")
 }
