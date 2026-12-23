@@ -67,11 +67,16 @@ func (s *server) turnOf(t turnState, html string, hrefs []string, writing bool) 
 		p, _ := library.Lookup(info.Provider)
 		v.Problem = failureText(t.Cause, p, info.Model)
 	}
-	for i, p := range t.Fragments {
-		v.Fragments = append(v.Fragments, fragmentView{
-			Number: i + 1, Title: p.Title, Breadcrumb: p.Breadcrumb, Source: p.Source, Path: p.Path,
-			Href: hrefs[i],
-		})
+	// Los de una pregunta ajena no tienen que ver con ella: no se enseñan. Sin
+	// Respuesta y sin haber terminado, aún puede resultar ajena.
+	undecided := html == "" && (writing || t.Stopped)
+	if !t.Foreign && !undecided {
+		for i, p := range t.Fragments {
+			v.Fragments = append(v.Fragments, fragmentView{
+				Number: i + 1, Title: p.Title, Breadcrumb: p.Breadcrumb, Source: p.Source, Path: p.Path,
+				Href: hrefs[i],
+			})
+		}
 	}
 	if !writing {
 		v.Outcome = v.outcome()

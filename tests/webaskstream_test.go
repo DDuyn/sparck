@@ -150,7 +150,7 @@ func TestTheAnswerArrivesBeforeTheProviderFinishes(t *testing.T) {
 			e, api := gatedEnv(t, adapter)
 			s := e.stream(question)
 
-			mustContain(t, s.next().Result, "Fragmentos consultados")
+			mustContain(t, s.next().Result, question)
 			api.write(t, "Descarga el binario [1]. ")
 			u := s.next()
 			mustContain(t, u.Result, "Descarga el binario", `class="citation"`)

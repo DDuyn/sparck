@@ -80,7 +80,7 @@ func TestNoOutcomeIsSentWhileTheAnswerIsBeingWritten(t *testing.T) {
 	e, api := gatedEnv(t, "ollama")
 	s := e.stream(question)
 
-	mustHaveOutcome(t, s.next().Result) // only the Fragments
+	mustHaveOutcome(t, s.next().Result) // only the question
 	api.write(t, "Descarga el binario [1]. ")
 	mustHaveOutcome(t, s.next().Result)
 	api.write(t, "Y ejecútalo.")

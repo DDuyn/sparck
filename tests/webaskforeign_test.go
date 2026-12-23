@@ -9,6 +9,9 @@ import (
 // foreignMessage is what the page says of a question that is not about the library.
 const foreignMessage = "No es un tema de este proyecto"
 
+// consultedHeading opens the list of Fragments the reply was looked for in.
+const consultedHeading = "Fragmentos consultados"
+
 func TestAForeignQuestionIsSaidToBeOneInsteadOfTheModelText(t *testing.T) {
 	cases := map[string]string{
 		"the mark alone":            "PREGUNTA AJENA",
@@ -63,6 +66,42 @@ func TestAStreamedForeignQuestionShowsNoModelText(t *testing.T) {
 	mustContain(t, last.Result, foreignMessage)
 	mustNotContain(t, last.Result, "Gana", "No lo encuentro")
 	mustHaveOutcome(t, last.Result, "none")
+}
+
+func TestAForeignQuestionListsNoConsultedFragments(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"PREGUNTA AJENA", "NO LO ENCUENTRO"}
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	page := e.ask(question, "docs")
+	reopened := e.do("POST", "/ask", url.Values{"question": {""}, "turn": turns(page)})
+
+	for _, body := range []string{page, reopened} {
+		mustContain(t, result(t, body), foreignMessage)
+		mustNotContain(t, result(t, body), consultedHeading)
+	}
+	// Not finding it is about the library: where it was looked for still helps.
+	mustContain(t, result(t, e.ask(question, "docs")), consultedHeading)
+}
+
+// Until there is an Answer the question may still turn out to be foreign.
+func TestTheConsultedFragmentsWaitForTheAnswer(t *testing.T) {
+	e, api := gatedEnv(t, "ollama")
+	s := e.stream(question)
+	mustNotContain(t, s.next().Result, consultedHeading)
+	api.write(t, "Descarga el binario [1]. ")
+	mustContain(t, s.next().Result, consultedHeading)
+	close(api.parts)
+	last, _ := s.rest()
+	mustContain(t, last.Result, consultedHeading)
+
+	e, api = gatedEnv(t, "ollama")
+	s = e.stream(question)
+	api.write(t, "PREGUNTA AJENA")
+	close(api.parts)
+	last, seen := s.rest()
+	mustContain(t, last.Result, foreignMessage)
+	mustNotContain(t, seen, consultedHeading)
 }
 
 func TestTheConversationKeepsWhichQuestionsWereForeign(t *testing.T) {
