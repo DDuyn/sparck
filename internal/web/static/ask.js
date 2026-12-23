@@ -101,7 +101,8 @@
   var deleted = false;
   document.addEventListener("htmx:beforeSwap", function (e) {
     var from = e.detail.requestConfig.elt;
-    deleted = from.classList.contains("delete-form") && e.detail.xhr.status === 200;
+    // Otro intercambio entre medias (el del estado) no la olvida.
+    if (from.classList.contains("delete-form") && e.detail.xhr.status === 200) deleted = true;
   });
   document.addEventListener("htmx:afterSettle", function () {
     if (!deleted) return;
