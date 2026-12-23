@@ -4,7 +4,7 @@
 <main id="content" class="settings ask">
 <header class="page-head">{{template "character" .Character}}<h1>Bibliotecario</h1>
 {{/* Solo con una conversación abierta; ask.js lo enseña al preguntar. */ -}}
-<nav class="ask-nav" aria-label="Conversación"{{if not .Ask.Turns}} hidden{{end}}><a href="/ask">Nueva conversación</a> <a href="/ask#conversations">Conversaciones</a></nav></header>
+<nav class="ask-nav" aria-label="Conversación"{{if not .Ask.Turns}} hidden{{end}}><a href="/ask">Nueva conversación</a> <a href="/ask?view=list#conversations">Conversaciones</a></nav></header>
 {{template "ask-body" .}}
 {{with .Ask.History}}{{template "history" .}}{{end}}
 </main>

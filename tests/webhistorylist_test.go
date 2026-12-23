@@ -147,7 +147,7 @@ func TestOnlyThe30NewestAreListedUntilAllAreAskedFor(t *testing.T) {
 const (
 	hiddenNav = `<nav class="ask-nav" aria-label="Conversación" hidden>`
 	shownNav  = `<nav class="ask-nav" aria-label="Conversación">`
-	navLinks  = `<a href="/ask">Nueva conversación</a> <a href="/ask#conversations">Conversaciones</a>`
+	navLinks  = `<a href="/ask">Nueva conversación</a> <a href="/ask?view=list#conversations">Conversaciones</a>`
 )
 
 func TestAnOpenConversationOffersTheWayOutInsteadOfTheList(t *testing.T) {
@@ -203,5 +203,21 @@ func TestAQuestionWithHTMLIsShownAsText(t *testing.T) {
 		_, page := e.get(path)
 		mustContain(t, page, "instalar &lt;img src=x onerror=")
 		mustNotContain(t, page, "<img src=x")
+	}
+}
+
+// A link that differs from the current address only in its fragment does not
+// load anything: after an unsaved Answer, without JavaScript, that address is /ask.
+func TestTheWayToTheListLoadsThePageEvenFromAsk(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "NO LO ENCUENTRO")))
+
+	page := e.ask(question, "")
+
+	m := regexp.MustCompile(`<a href="([^"]*)">Conversaciones</a>`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatalf("the page does not lead to the list\n%s", page)
+	}
+	if address, _, _ := strings.Cut(m[1], "#"); address == "/ask" {
+		t.Errorf("link %q only moves within /ask", m[1])
 	}
 }
