@@ -600,6 +600,9 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .ask-form label[for$="question"] { display: block; margin-bottom: 4px; }
 .ask-result { margin-top: 24px; }
 .ask-output:not(:empty) + .ask-form { margin-top: 32px; }
+.answer { line-height: 1.6; }
+.answer :is(ul, ol) { padding-left: 1.4em; }
+.answer li + li { margin-top: 6px; }
 .answer .citation { font-size: .85em; vertical-align: super; line-height: 0; }
 .fragments .breadcrumb { color: var(--muted); }
 .fragments li { margin-bottom: 4px; }
@@ -659,7 +662,7 @@ html .librarian-button[data-greeting] .character .happy { display: inline; }
 #content { padding-bottom: 112px; }
 .ask-panel {
   position: fixed; right: 24px; bottom: 24px; z-index: 20; display: flex; flex-direction: column;
-  width: min(420px, calc(100vw - 48px)); height: min(640px, calc(100dvh - 48px)); overflow: hidden;
+  width: min(500px, calc(100vw - 48px)); height: min(780px, calc(100dvh - 48px)); overflow: hidden;
   border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow);
 }
 .ask-panel[hidden], .librarian-button[hidden] { display: none; }
@@ -680,6 +683,8 @@ body:has(#page .ask) :is(.librarian-button, .ask-panel) { display: none; }
 .ask-panel-body .fragments { margin: 0; padding-left: 1.6em; font-size: 13px; }
 .ask-panel-body .ask-form { margin-top: 10px; }
 .ask-panel-body .ask-form label[for$="question"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ask-panel-body .answer :is(p, ul, ol, pre, table, blockquote) { margin-bottom: 12px; }
+.ask-panel-body .ask-status:empty { margin: 0; }
 .ask-panel-body .ask-form textarea { display: block; height: 60px; padding: 7px 10px; }
 .ask-panel-body .ask-status { margin: 4px 0 0; font-size: 13px; }
 .ask-panel-body .actions label { font-size: 14px; }

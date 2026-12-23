@@ -22,7 +22,7 @@ pueden coincidir en el documento; por eso los ids llevan prefijo en el panel. */
 {{define "result"}}
 <h2 class="ask-question">{{.Question}}</h2>
 <input type="hidden" form="ask-form" name="turn" value="{{.State}}"{{with .Outcome}} data-outcome="{{.}}"{{end}}>
-{{if .Answer}}<div class="answer markdown">{{.Answer}}</div>{{end}}
+{{if .Answer}}<div class="answer markdown-body">{{.Answer}}</div>{{end}}
 {{if .Unsaved}}<p class="notice notice-warn ask-note">Esta conversación no se ha podido guardar.</p>{{end}}
 {{if .Problem}}<p class="notice notice-warn" role="alert">{{.Problem}}</p>
 {{else if .Stopped}}<p class="notice notice-warn ask-note">Respuesta interrumpida.</p>
