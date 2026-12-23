@@ -39,6 +39,7 @@ type Library interface {
 	Librarian() library.LibrarianInfo
 	Ask(ctx context.Context, question string, c library.Conversation, progress library.Progress, filters ...library.Filter) (library.Answer, error)
 	SavedTurns(ctx context.Context, number int64) ([]library.SavedTurn, error)
+	Conversations(ctx context.Context) ([]library.ConversationSummary, error)
 	Config() library.Config
 	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
 	ValidateProvider(id string, c library.EmbeddingsConfig, key string) error

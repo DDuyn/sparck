@@ -54,6 +54,21 @@ func (l *Library) SavedTurns(ctx context.Context, number int64) ([]SavedTurn, er
 	return l.conversations.Turns(ctx, number)
 }
 
+// ConversationSummary es una conversación guardada tal como se lista.
+type ConversationSummary = model.ConversationSummary
+
+// errNoHistory indica que el archivo de conversaciones no se ha podido abrir.
+var errNoHistory = errors.New("library: conversations file is not open")
+
+// Conversations devuelve las conversaciones guardadas, la de Respuesta más
+// reciente primero.
+func (l *Library) Conversations(ctx context.Context) ([]ConversationSummary, error) {
+	if l.conversations == nil {
+		return nil, errNoHistory
+	}
+	return l.conversations.List(ctx)
+}
+
 // RenderAnswer es el HTML de una Respuesta ya escrita, con las Citas a passages.
 func RenderAnswer(reply string, passages []Passage) (string, error) {
 	return librarian.Render(reply, passages)

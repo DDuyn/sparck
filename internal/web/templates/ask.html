@@ -4,5 +4,13 @@
 <main id="content" class="settings ask">
 <header class="page-head">{{template "character" .Character}}<h1>Bibliotecario</h1></header>
 {{template "ask-body" .}}
+{{with .Ask.History}}{{template "history" .}}{{end}}
 </main>
 </div>{{end}}
+
+{{define "history"}}<section id="conversations" class="conversations" aria-label="Conversaciones">
+{{if .Items}}<h2>Conversaciones</h2>
+<ul class="conversation-list">{{range .Items}}<li><a class="conversation-link" href="/ask/{{.Number}}">{{.Question}}</a> <time class="muted" datetime="{{.LastAsked.UTC.Format "2006-01-02T15:04:05Z"}}">{{.LastAsked.Format "2006-01-02 15:04"}}</time></li>
+{{end}}</ul>{{end}}
+<p class="muted">Las conversaciones se guardan solo en este equipo.</p>
+</section>{{end}}

@@ -150,8 +150,8 @@ func TestNewConversationAndReloadingEmptyTheConversation(t *testing.T) {
 
 	mustContain(t, e.ask(question, ""), `class="ask-new" href="/ask">Nueva conversación`)
 
-	reloaded := e.do("GET", "/ask", nil) // what both lead to
-	mustNotContain(t, reloaded, "Descarga el binario", question, `name="turn"`)
+	reloaded := e.do("GET", "/ask", nil)                              // what both lead to
+	mustNotContain(t, reloaded, "Descarga el binario", `name="turn"`) // the question is only listed
 }
 
 func TestOnlyWhatTheServerAnsweredIsSavedAndNoneOfItIsLogged(t *testing.T) {

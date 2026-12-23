@@ -24,8 +24,17 @@ type askView struct {
 	SavedIn  int64  // en la que se acaba de guardar la Respuesta; 0 si no se ha guardado
 	TextOnly bool   // sin búsqueda por significado
 	Turns    []turnView
-	IDPrefix string // de los ids del formulario: el panel y la página pueden coincidir
+	IDPrefix string       // de los ids del formulario: el panel y la página pueden coincidir
+	History  *historyView // las conversaciones anteriores; nil: no se enseñan
 }
+
+// historyView es la lista de conversaciones guardadas.
+type historyView struct {
+	Items []library.ConversationSummary // con el nombre ya recortado
+}
+
+// nameLimit es cuántos caracteres de su primera pregunta nombran una conversación.
+const nameLimit = 120
 
 // fragmentView es un Fragmento consultado.
 type fragmentView struct {
@@ -206,7 +215,27 @@ func (s *server) sendUpdate(w http.ResponseWriter, r *http.Request, v *askView) 
 }
 
 func (s *server) renderAsk(w http.ResponseWriter, r *http.Request, v *askView) {
+	// Solo la página sin ninguna conversación abierta las lista.
+	if len(v.Turns) == 0 {
+		v.History = s.history(r)
+	}
 	data := &pageData{Ask: v}
 	s.withTree(r, data, "", "")
 	s.render(w, r, http.StatusOK, "ask", data)
+}
+
+// history lee las conversaciones guardadas. Un fallo no impide preguntar: la
+// página sale sin ellas y el detalle va al registro.
+func (s *server) history(r *http.Request) *historyView {
+	items, err := s.lib.Conversations(r.Context())
+	if err != nil {
+		log.Printf("web: conversations: %v", err)
+		return nil
+	}
+	for i, c := range items {
+		if name := []rune(c.Question); len(name) > nameLimit {
+			items[i].Question = string(name[:nameLimit]) + "…"
+		}
+	}
+	return &historyView{Items: items}
 }

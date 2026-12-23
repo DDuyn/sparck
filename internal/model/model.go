@@ -118,6 +118,13 @@ type SavedTurn struct {
 	Passages []Passage // Fragmentos consultados, sin su contenido
 }
 
+// ConversationSummary es una conversación guardada tal como se lista.
+type ConversationSummary struct {
+	Number    int64
+	Question  string    // la primera que tuvo Respuesta
+	LastAsked time.Time // cuándo tuvo la última
+}
+
 // ChunkVector es el embedding de un Fragmento.
 type ChunkVector struct {
 	ChunkID int64

@@ -110,3 +110,23 @@ func (c *Conversations) Turns(ctx context.Context, number int64) ([]model.SavedT
 	}
 	return out, nil
 }
+
+// List devuelve las conversaciones, la de Respuesta más reciente primero.
+func (c *Conversations) List(ctx context.Context) ([]model.ConversationSummary, error) {
+	rows, err := c.db.QueryContext(ctx, query("list_conversations"))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.ConversationSummary
+	for rows.Next() {
+		var s model.ConversationSummary
+		var asked int64
+		if err := rows.Scan(&s.Number, &s.Question, &asked); err != nil {
+			return nil, err
+		}
+		s.LastAsked = time.Unix(asked, 0)
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

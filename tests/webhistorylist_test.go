@@ -1,0 +1,113 @@
+package tests
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/web"
+)
+
+var conversationLink = regexp.MustCompile(`<a class="conversation-link" href="(/ask/\d+)">([^<]*)</a>`)
+
+// listed returns the addresses and names of the conversations the page lists, in order.
+func listed(page string) (paths, names []string) {
+	for _, m := range conversationLink.FindAllStringSubmatch(page, -1) {
+		paths, names = append(paths, m[1]), append(names, m[2])
+	}
+	return paths, names
+}
+
+func conversationPath(number int64) string { return "/ask/" + strconv.FormatInt(number, 10) }
+
+func TestTheAskPageListsSavedConversationsNewestFirst(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+	older := e.askIn(0, "instalar Sparck").SavedIn
+	newer := e.askIn(0, "instalar otra herramienta").SavedIn
+
+	_, page := e.get("/ask")
+
+	paths, names := listed(page)
+	if want := []string{conversationPath(newer), conversationPath(older)}; strings.Join(paths, " ") != strings.Join(want, " ") {
+		t.Fatalf("listed %v, want %v", paths, want)
+	}
+	if names[0] != "instalar otra herramienta" || names[1] != "instalar Sparck" {
+		t.Errorf("names = %q", names)
+	}
+	asked := e.saved(newer)[0].Asked
+	mustContain(t, page, `>`+asked.Format("2006-01-02 15:04")+`</time>`)
+}
+
+func TestContinuingAConversationMovesItUpAndKeepsItsFirstName(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+	older := e.askIn(0, "instalar Sparck").SavedIn
+	newer := e.askIn(0, "instalar otra herramienta").SavedIn
+
+	e.askIn(older, "instalar de nuevo")
+
+	_, page := e.get("/ask")
+	paths, names := listed(page)
+	if len(paths) != 2 || paths[0] != conversationPath(older) || paths[1] != conversationPath(newer) {
+		t.Fatalf("listed %v, want the continued one first, once", paths)
+	}
+	if names[0] != "instalar Sparck" {
+		t.Errorf("name = %q, want the first question", names[0])
+	}
+}
+
+func TestALongNameIsTrimmedInTheList(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	long := "instalar " + strings.Repeat("ñ", 200) + " Sparck"
+	e.askIn(0, long)
+
+	_, page := e.get("/ask")
+
+	_, names := listed(page)
+	if want := "instalar " + strings.Repeat("ñ", 111) + "…"; len(names) != 1 || names[0] != want {
+		t.Errorf("names = %q, want %q", names, want)
+	}
+}
+
+const onlyHere = "Las conversaciones se guardan solo en este equipo."
+
+func TestWithoutConversationsThereIsNoListOnlyWhereTheyAreKept(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+
+	_, page := e.get("/ask")
+
+	mustContain(t, page, onlyHere)
+	mustNotContain(t, page, `class="conversation-list"`, "Ver todas")
+}
+
+// unlistable is a library whose conversations cannot be read.
+type unlistable struct{ *library.Library }
+
+func (unlistable) Conversations(context.Context) ([]library.ConversationSummary, error) {
+	return nil, errors.New("disk detail")
+}
+
+func TestAHistoryThatCannotBeListedDoesNotStopThePage(t *testing.T) {
+	logged := captureLog(t)
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	h, err := web.New(unlistable{e.lib}, testAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.h = h
+
+	status, page := e.get("/ask")
+
+	if status != http.StatusOK {
+		t.Fatalf("status %d, want 200", status)
+	}
+	mustContain(t, page, `name="question"`)
+	mustNotContain(t, page, `id="conversations"`, onlyHere, "disk detail")
+	mustContain(t, logged(), "disk detail")
+}
