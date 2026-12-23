@@ -6,6 +6,7 @@ pueden coincidir en el documento; por eso los ids llevan prefijo en el panel. */
 <div class="ask-notice">{{template "notice" $}}</div>
 <div class="ask-output">{{range .Turns}}<section class="ask-result" aria-label="Respuesta">{{template "result" .}}</section>{{end}}</div>
 <form id="{{.IDPrefix}}ask-form" class="ask-form" method="post" action="/ask" hx-boost="false">
+<input type="hidden" name="conversation" value="{{with .Number}}{{.}}{{end}}">
 <label for="{{.IDPrefix}}question">Tu pregunta</label>
 <textarea id="{{.IDPrefix}}question" name="question" rows="3" required>{{.Question}}</textarea>
 <p class="actions">{{if .Sources}}{{template "select" (select "Fuente" "source" "Todas" .Sources .Source)}} {{end}}<button type="submit" class="primary">Preguntar</button> <button type="button" class="ask-stop" hidden>Parar</button> <a class="ask-new" href="/ask"{{if not .Turns}} hidden{{end}}>Nueva conversación</a></p>

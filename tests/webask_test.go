@@ -160,6 +160,9 @@ func (e *askEnv) do(method, path string, form url.Values) string {
 	}
 	rec := httptest.NewRecorder()
 	e.h.ServeHTTP(rec, req)
+	if rec.Code == http.StatusSeeOther && method == "POST" && path == "/ask" {
+		return e.do("GET", rec.Header().Get("Location"), nil)
+	}
 	if rec.Code != http.StatusOK {
 		e.t.Fatalf("%s %s: status %d\n%s", method, path, rec.Code, rec.Body)
 	}
@@ -337,7 +340,8 @@ func TestAskWarnsWhenThereAreNoEmbeddings(t *testing.T) {
 	mustNotContain(t, with.ask(question, ""), warning)
 
 	down := newFake("fake-v1")
-	broken := newAskEnv(t, ollamaLibrarian(api), library.WithEmbedder(down))
+	// Without an Answer there is no redirect: the warning is of that question.
+	broken := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "NO LO ENCUENTRO")), library.WithEmbedder(down))
 	waitEmbeddings(t, broken.lib)
 	down.fail.Store(true)
 	mustContain(t, broken.ask(question, ""), warning)

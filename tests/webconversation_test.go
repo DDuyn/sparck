@@ -20,10 +20,14 @@ func turns(page string) []string {
 	return out
 }
 
-// followUp asks again from a page, sending its Conversation as the browser does.
+// followUp asks again from a page, sending its conversation as the browser does.
 func (e *askEnv) followUp(page, question, source string) string {
 	e.t.Helper()
-	return e.do("POST", "/ask", url.Values{"question": {question}, "source": {source}, "turn": turns(page)})
+	form := url.Values{"question": {question}, "source": {source}, "turn": turns(page)}
+	if m := conversationField.FindStringSubmatch(page); m != nil {
+		form.Set("conversation", m[1])
+	}
+	return e.do("POST", "/ask", form)
 }
 
 const followUpQuestion = "¿Y eso cómo se configura?"

@@ -75,9 +75,10 @@ func (g *gatedChat) write(t *testing.T, part string) {
 
 // update is one line of the stream the page reads while the Answer is written.
 type update struct {
-	Result string `json:"result"` // inner HTML of the answer section
-	Notice string `json:"notice"` // warnings about the search
-	Done   bool   `json:"done"`
+	Result       string `json:"result"` // inner HTML of the answer section
+	Notice       string `json:"notice"` // warnings about the search
+	Done         bool   `json:"done"`
+	Conversation int64  `json:"conversation"`
 }
 
 type askStream struct {

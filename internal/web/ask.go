@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -19,6 +20,7 @@ type askView struct {
 	Sources  []string
 	Source   string // Fuente a la que se limita la pregunta
 	Question string // la que queda por preguntar
+	Number   int64  // conversación guardada en la que se pregunta; 0 si no hay
 	TextOnly bool   // sin búsqueda por significado
 	Turns    []turnView
 	IDPrefix string // de los ids del formulario: el panel y la página pueden coincidir
@@ -71,6 +73,7 @@ func (s *server) savedConversation(w http.ResponseWriter, r *http.Request) {
 	for _, t := range saved {
 		v.Turns = append(v.Turns, s.savedTurn(t))
 	}
+	v.Number = number
 	s.renderAsk(w, r, v)
 }
 
@@ -103,6 +106,8 @@ type askUpdate struct {
 	Result string `json:"result"` // interior de la sección de la respuesta
 	Notice string `json:"notice"` // avisos sobre la búsqueda
 	Done   bool   `json:"done"`
+	// Conversation es la guardada; solo en la última línea y si la hay.
+	Conversation int64 `json:"conversation,omitempty"`
 }
 
 func (s *server) ask(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +118,8 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	question := strings.TrimSpace(r.PostFormValue("question"))
 	conversation, turns := s.readConversation(r.PostForm["turn"])
 	v.Turns = turns
+	// Lo que no sea un número no es ninguna conversación: se empieza otra.
+	v.Number, _ = strconv.ParseInt(r.PostFormValue("conversation"), 10, 64)
 	if v.Provider == "" || question == "" {
 		s.renderAsk(w, r, v)
 		return
@@ -137,7 +144,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 			s.sendUpdate(w, r, v)
 		}
 	}
-	a, err := s.lib.Ask(r.Context(), question, library.Conversation{Turns: conversation}, progress, filters...)
+	a, err := s.lib.Ask(r.Context(), question, library.Conversation{Number: v.Number, Turns: conversation}, progress, filters...)
 	if r.Context().Err() != nil {
 		return // quien preguntaba ha parado o se ha ido
 	}
@@ -151,8 +158,20 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 		v.Question = question // para volver a preguntarla
 	}
 	show(a, false)
+	if a.SavedIn != 0 {
+		v.Number = a.SavedIn
+	}
 	if stream {
 		s.sendUpdate(w, r, v)
+		return
+	}
+	if a.SavedIn != 0 {
+		// Con su dirección, recargar no vuelve a preguntar.
+		to := "/ask/" + strconv.FormatInt(a.SavedIn, 10)
+		if v.Source != "" {
+			to += "?" + url.Values{"source": {v.Source}}.Encode()
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
 	s.renderAsk(w, r, v)
@@ -162,6 +181,10 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 func (s *server) sendUpdate(w http.ResponseWriter, r *http.Request, v *askView) {
 	turn := v.Turns[len(v.Turns)-1]
 	u := askUpdate{Done: !turn.Writing}
+	// Una pregunta sin guardar en una conversación ya guardada la conserva.
+	if u.Done {
+		u.Conversation = v.Number
+	}
 	for _, part := range []struct {
 		name string
 		data any

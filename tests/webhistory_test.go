@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -252,5 +254,108 @@ func TestAnUnknownConversationIsNotFound(t *testing.T) {
 			t.Errorf("GET %s: status %d, want 404", path, status)
 		}
 		mustContain(t, page, "Esta conversación no existe")
+	}
+}
+
+// post sends the ask form and returns the response as it is, redirects included.
+func (e *askEnv) post(form url.Values) *httptest.ResponseRecorder {
+	e.t.Helper()
+	req := httptest.NewRequest("POST", "/ask", strings.NewReader(form.Encode()))
+	req.Host = testAddr
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "http://"+testAddr)
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	return rec
+}
+
+var conversationField = regexp.MustCompile(`name="conversation" value="([^"]*)"`)
+
+func conversationOf(t *testing.T, page string) string {
+	t.Helper()
+	m := conversationField.FindStringSubmatch(page)
+	if m == nil {
+		t.Fatalf("the form carries no conversation\n%s", page)
+	}
+	return m[1]
+}
+
+func TestWithoutJavaScriptASavedAnswerRedirectsToItsConversation(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	rec := e.post(url.Values{"question": {question}, "source": {"other"}})
+
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/ask/1?source=other" {
+		t.Fatalf("status %d, Location %q; want 303 to /ask/1?source=other", rec.Code, rec.Header().Get("Location"))
+	}
+	_, page := e.get(rec.Header().Get("Location"))
+	mustContain(t, page, `<option value="other" selected`, question)
+	if got := conversationOf(t, page); got != "1" {
+		t.Errorf("the form carries conversation %q, want 1", got)
+	}
+	if rec := e.post(url.Values{"question": {question}}); rec.Header().Get("Location") != "/ask/2" {
+		t.Errorf("Location = %q, want /ask/2 without a Source", rec.Header().Get("Location"))
+	}
+}
+
+func TestAQuestionInASavedConversationIsAddedToItAndUnderstoodWithIt(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "instalar Sparck", "Ejecútalo [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+	page := e.ask(question, "docs")
+
+	page = e.do("POST", "/ask", url.Values{"question": {followUpQuestion}, "source": {"docs"},
+		"conversation": {conversationOf(t, page)}, "turn": turns(page)})
+
+	mustContain(t, api.message(t, 1), question, "Descarga el binario", followUpQuestion)
+	if got := e.saved(1); len(got) != 2 {
+		t.Errorf("saved turns = %+v, want 2", got)
+	}
+	if got := conversationOf(t, page); got != "1" {
+		t.Errorf("the form carries conversation %q, want 1", got)
+	}
+}
+
+func TestWhatWasNotSavedStillCountsForTheFollowUp(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "instalar Sparck", "NO LO ENCUENTRO", "instalar Sparck", "Así [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+	page := e.ask(question, "docs")
+
+	// Nothing saved: no redirect, the page as before, still in the conversation.
+	rec := e.post(url.Values{"question": {"¿Y el zafiro?"}, "conversation": {"1"}, "turn": turns(page)})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, want 200 for an unsaved answer", rec.Code)
+	}
+	page = rec.Body.String()
+	mustContain(t, page, "No lo encuentro", "Descarga el binario")
+	if got := conversationOf(t, page); got != "1" {
+		t.Errorf("the form carries conversation %q, want 1", got)
+	}
+	e.post(url.Values{"question": {followUpQuestion}, "conversation": {"1"}, "turn": turns(page)})
+
+	mustContain(t, api.message(t, 3), "¿Y el zafiro?")
+	if got := e.saved(1); len(got) != 2 {
+		t.Errorf("saved turns = %+v, want the two answered ones", got)
+	}
+}
+
+func TestTheStreamCarriesTheConversationOnlyInItsLastLine(t *testing.T) {
+	e, api := gatedEnv(t, "ollama")
+	s := e.stream(question)
+	if n := s.next().Conversation; n != 0 {
+		t.Errorf("conversation %d before the Answer", n)
+	}
+	api.write(t, "Descarga el binario [1].")
+	if n := s.next().Conversation; n != 0 {
+		t.Errorf("conversation %d before the last line", n)
+	}
+	close(api.parts)
+
+	last, _ := s.rest()
+
+	if last.Conversation != 1 {
+		t.Errorf("last line carries conversation %d, want 1", last.Conversation)
 	}
 }
