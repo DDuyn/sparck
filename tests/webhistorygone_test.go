@@ -170,7 +170,7 @@ func TestAnEarlierCitationStaysUnlinkedWhenTheConversationIsPaintedAgain(t *test
 	}
 	e.reindex()
 
-	// «Abrir en la página»: la Conversación vuelve a pintarse con lo que trae el navegador.
+	// Con la pregunta vacía, la Conversación vuelve a pintarse con lo que trae el navegador.
 	page = e.do("POST", "/ask", url.Values{"turn": carried})
 
 	mustBeGone(t, page)

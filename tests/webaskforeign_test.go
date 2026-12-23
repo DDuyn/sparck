@@ -72,7 +72,7 @@ func TestTheConversationKeepsWhichQuestionsWereForeign(t *testing.T) {
 	e := newAskEnv(t, ollamaLibrarian(api))
 
 	second := e.followUp(e.ask(question, "docs"), unrelated, "docs")
-	// What «Abrir en la página» does with the conversation of the panel.
+	// The page painted again with what the browser carries, asking nothing.
 	reopened := e.do("POST", "/ask", url.Values{"question": {""}, "turn": turns(second)})
 
 	for _, page := range []string{second, reopened} {

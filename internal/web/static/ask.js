@@ -69,12 +69,14 @@
     if (!update.done && el.querySelector(".answer")) ask.status.textContent = "Escribiendo la respuesta…";
   }
 
-  // keep deja la Conversación guardada en el formulario, para la siguiente pregunta,
-  // y en la página, además, toma su dirección sin recargar.
+  // keep deja la Conversación guardada en el formulario, para la siguiente pregunta.
+  // La página, además, toma su dirección sin recargar; en el panel, a ella lleva
+  // «Abrir en la página».
   function keep(ask, number) {
     ask.form.elements.conversation.value = number;
     // El estado es el de htmx: sin él, ir atrás no restauraría la página.
     if (ask.form.closest("#page")) history.replaceState(history.state, "", "/ask/" + number);
+    else document.querySelector("#ask-panel .ask-expand").setAttribute("href", "/ask/" + number);
   }
 
   // htmx no se entera de ese cambio de dirección y guardaría la instantánea bajo la
@@ -91,14 +93,11 @@
     }
   });
 
-  // showOpenConversation deja ver que hay una conversación abierta: en la página, la lista se va
-  // y la cabecera ofrece salir de ella; en el panel, sale «Nueva conversación».
+  // showOpenConversation deja ver que hay una conversación abierta en la página: la lista
+  // se va y la cabecera ofrece salir de ella. La del panel la ofrece siempre.
   function showOpenConversation(form) {
     var page = form.closest("#page");
-    if (!page) {
-      form.querySelector(".ask-new").hidden = false;
-      return;
-    }
+    if (!page) return;
     var list = page.querySelector("#conversations");
     if (list) list.remove();
     page.querySelector(".ask-nav").hidden = false;

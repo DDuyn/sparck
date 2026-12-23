@@ -665,10 +665,10 @@ html .librarian-button[data-greeting] .character .happy { display: inline; }
 .ask-panel[hidden], .librarian-button[hidden] { display: none; }
 /* En la página de preguntar ya se está con él. */
 body:has(#page .ask) :is(.librarian-button, .ask-panel) { display: none; }
-.ask-panel-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.ask-panel-head { display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
 .ask-panel-head h2 { flex: 1; margin: 0; font-size: 20px; font-style: italic; }
-.ask-expand, .ask-close { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
-.ask-expand:hover, .ask-close:hover { background: var(--accent-soft); color: var(--accent); }
+.ask-new, .ask-history, .ask-expand, .ask-close { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.ask-new:hover, .ask-history:hover, .ask-expand:hover, .ask-close:hover { background: var(--accent-soft); color: var(--accent); }
 .ask-panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; font-size: 15px; overflow-wrap: anywhere; }
 .ask-panel-body > p { margin: 0 0 8px; }
 .ask-panel-body > .muted { font-size: 13px; }
@@ -682,7 +682,7 @@ body:has(#page .ask) :is(.librarian-button, .ask-panel) { display: none; }
 .ask-panel-body .ask-form label[for$="question"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ask-panel-body .ask-form textarea { display: block; height: 60px; padding: 7px 10px; }
 .ask-panel-body .ask-status { margin: 4px 0 0; font-size: 13px; }
-.ask-panel-body .actions label, .ask-panel-body .ask-new { font-size: 14px; }
+.ask-panel-body .actions label { font-size: 14px; }
 .ask-panel-body .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
 .ask-panel-body button.primary, .ask-panel-body .ask-stop {
   padding: 5px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer;

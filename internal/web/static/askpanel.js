@@ -16,8 +16,9 @@
     if (field) field.focus();
   }
 
-  // load pide una Conversación vacía.
+  // load pide una Conversación vacía: sin nada guardado, «Abrir en la página» lleva a /ask.
   function load() {
+    find(".ask-expand").setAttribute("href", "/ask");
     var body = find(".ask-panel-body");
     return fetch("/ask/panel")
       .then(function (response) {
@@ -59,14 +60,6 @@
     if (stop && !stop.hidden) stop.click();
   }
 
-  // expand lleva la Conversación a la página: una pregunta vacía solo la muestra.
-  function expand() {
-    stopAnswer();
-    var form = find(".ask-form");
-    form.elements.question.value = "";
-    form.submit();
-  }
-
   // En la captura, antes que los enlaces de htmx.
   document.addEventListener("click", function (e) {
     var t = e.target;
@@ -74,8 +67,9 @@
     var action = null;
     if (t.closest("#librarian-button")) action = open;
     else if (t.closest("#ask-panel .ask-close")) action = close;
-    else if (t.closest("#ask-panel .ask-expand") && find(".ask-result")) action = expand;
     else if (t.closest("#ask-panel .ask-new")) action = function () { stopAnswer(); load().then(focusQuestion); };
+    // «Abrir en la página» es un enlace: antes de seguirlo, se para la Respuesta.
+    if (t.closest("#ask-panel .ask-expand")) stopAnswer();
     if (action) {
       e.preventDefault();
       e.stopPropagation();
