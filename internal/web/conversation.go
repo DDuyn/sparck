@@ -93,6 +93,21 @@ func answered(question string, a library.Answer) turnState {
 	return t
 }
 
+// savedTurn pinta una pregunta guardada.
+func (s *server) savedTurn(t library.SavedTurn) turnView {
+	state := turnState{Question: t.Question, Reply: t.Reply, Fragments: t.Passages}
+	return s.turnOf(state, renderedReply(state), false)
+}
+
+// renderedReply es el HTML de la Respuesta de un estado; vacío si no la hay.
+func renderedReply(t turnState) string {
+	html, err := library.RenderAnswer(t.Reply, t.Fragments)
+	if err != nil {
+		log.Printf("web: turn: %v", err)
+	}
+	return html
+}
+
 // readConversation lee la Conversación que trae la página: sus estados, para preguntar, y
 // sus vistas, para volver a pintarlo. Lo que no se entiende se descarta.
 func (s *server) readConversation(fields []string) (conversation []library.Turn, views []turnView) {
@@ -102,12 +117,8 @@ func (s *server) readConversation(fields []string) (conversation []library.Turn,
 		if err != nil || json.Unmarshal(raw, &t) != nil || t.Question == "" {
 			continue
 		}
-		html, err := library.RenderAnswer(t.Reply, t.Fragments)
-		if err != nil {
-			log.Printf("web: turn: %v", err)
-		}
 		conversation = append(conversation, library.Turn{Question: t.Question, Reply: t.Reply})
-		views = append(views, s.turnOf(t, html, false))
+		views = append(views, s.turnOf(t, renderedReply(t), false))
 	}
 	return conversation, views
 }

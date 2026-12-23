@@ -2,14 +2,18 @@ package tests
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/dduyn/sparck/internal/library"
+	"github.com/dduyn/sparck/internal/web"
 )
 
 // askIn asks through the façade, in the saved conversation number (0: none yet).
@@ -168,5 +172,85 @@ func TestAHistoryThatCannotBeOpenedDoesNotStopAsking(t *testing.T) {
 
 	if err != nil || a.HTML == "" || a.SavedIn != 0 || !strings.Contains(a.HTML, "Así") {
 		t.Errorf("Answer %+v, err %v; want an unsaved Answer", a, err)
+	}
+}
+
+// get requests path and returns the status and the page.
+func (e *askEnv) get(path string) (int, string) {
+	e.t.Helper()
+	req := httptest.NewRequest("GET", path, nil)
+	req.Host = testAddr
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	return rec.Code, rec.Body.String()
+}
+
+// reopen closes the library and opens it again, with its web.
+func (e *askEnv) reopen(between func()) {
+	e.t.Helper()
+	if err := e.lib.Close(); err != nil {
+		e.t.Fatal(err)
+	}
+	between()
+	lib, err := library.Open(e.cfg)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { lib.Close() })
+	mustIndex(e.t, lib)
+	h, err := web.New(lib, testAddr)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.lib, e.h = lib, h
+}
+
+func TestASavedConversationHasItsOwnAddress(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "instalar Sparck", "Ejecútalo después [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+	n := e.askIn(0, question).SavedIn
+	if _, err := e.lib.Ask(t.Context(), followUpQuestion, library.Conversation{Number: n, Turns: []library.Turn{{Question: question}}}, nil, library.Source("docs")); err != nil {
+		t.Fatal(err)
+	}
+	path := "/ask/" + strconv.FormatInt(n, 10)
+
+	check := func() {
+		t.Helper()
+		status, page := e.get(path)
+		if status != http.StatusOK {
+			t.Fatalf("GET %s: status %d", path, status)
+		}
+		mustContain(t, page, question, "Descarga el binario", followUpQuestion, "Ejecútalo después",
+			`<a class="citation" href="/doc/docs/guia.md#instalaci%C3%B3n-de-sparck">[1]</a>`, "Fragmentos consultados")
+		if strings.Index(page, "Descarga el binario") > strings.Index(page, "Ejecútalo después") {
+			t.Error("the Answers are not in the order they were asked")
+		}
+		if got := len(turns(page)); got != 2 {
+			t.Errorf("the page carries %d turns, want 2", got)
+		}
+	}
+	check()
+	e.reopen(func() {})
+	check()
+	e.reopen(func() {
+		files, _ := filepath.Glob(e.cfg.Index.Path + "*")
+		for _, f := range files {
+			if err := os.Remove(f); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	check()
+}
+
+func TestAnUnknownConversationIsNotFound(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	for _, path := range []string{"/ask/99", "/ask/abc", "/ask/0", "/ask/-1", "/ask/99999999999999999999"} {
+		status, page := e.get(path)
+		if status != http.StatusNotFound {
+			t.Errorf("GET %s: status %d, want 404", path, status)
+		}
+		mustContain(t, page, "Esta conversación no existe")
 	}
 }

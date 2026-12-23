@@ -3,8 +3,10 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/dduyn/sparck/internal/library"
@@ -43,6 +45,33 @@ func (s *server) askPage(w http.ResponseWriter, r *http.Request) {
 	if v, ok := s.newAsk(w, r, r.URL.Query().Get("source")); ok {
 		s.renderAsk(w, r, v)
 	}
+}
+
+// savedConversation es /ask/<número>: lo guardado, para leerlo y seguir.
+func (s *server) savedConversation(w http.ResponseWriter, r *http.Request) {
+	var saved []library.SavedTurn
+	number, err := strconv.ParseInt(r.PathValue("number"), 10, 64)
+	if err != nil {
+		err = library.ErrNotFound
+	} else {
+		saved, err = s.lib.SavedTurns(r.Context(), number)
+	}
+	if errors.Is(err, library.ErrNotFound) {
+		s.renderNotFound(w, r, "Esta conversación no existe.")
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	v, ok := s.newAsk(w, r, r.URL.Query().Get("source"))
+	if !ok {
+		return
+	}
+	for _, t := range saved {
+		v.Turns = append(v.Turns, s.savedTurn(t))
+	}
+	s.renderAsk(w, r, v)
 }
 
 // askPanel es el contenido del panel flotante: preguntar, sin la página.

@@ -38,6 +38,7 @@ type Library interface {
 	Status(ctx context.Context) (library.Status, error)
 	Librarian() library.LibrarianInfo
 	Ask(ctx context.Context, question string, c library.Conversation, progress library.Progress, filters ...library.Filter) (library.Answer, error)
+	SavedTurns(ctx context.Context, number int64) ([]library.SavedTurn, error)
 	Config() library.Config
 	Apply(ctx context.Context, cfg library.Config, o library.ApplyOptions) (library.IndexReport, error)
 	ValidateProvider(id string, c library.EmbeddingsConfig, key string) error
@@ -92,6 +93,7 @@ func New(lib Library, addr string, opts ...Option) (http.Handler, error) {
 	mux.HandleFunc("GET /status", s.status)
 	mux.HandleFunc("GET /ask", s.askPage)
 	mux.HandleFunc("GET /ask/panel", s.askPanel)
+	mux.HandleFunc("GET /ask/{number}", s.savedConversation)
 	mux.HandleFunc("POST /ask", s.ask)
 	mux.HandleFunc("GET /welcome", s.welcome)
 	mux.HandleFunc("POST /welcome", s.welcomeSave)
