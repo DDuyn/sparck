@@ -10,3 +10,13 @@ func TestTheAnswerIsStyledLikeADocument(t *testing.T) {
 	mustContain(t, result(t, e.ask(question, "docs")), `class="answer markdown-body"`, "<code>sparck serve</code>", "<table>")
 	mustContain(t, e.do("GET", "/static/app.css", nil), ".markdown-body code", ".markdown-body table")
 }
+
+// Without this, models write everything in a single paragraph.
+func TestTheModelIsToldToSplitALongAnswer(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	e.ask(question, "docs")
+
+	mustContain(t, api.sent(t), "Empieza por la respuesta directa", "párrafos cortos o en una lista", "cada uno con su referencia")
+}
