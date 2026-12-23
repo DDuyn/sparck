@@ -6,6 +6,7 @@ package retrieval
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -33,6 +34,7 @@ type Store interface {
 	ChunkContents(ctx context.Context, ids []int64) (map[int64]string, error)
 	Vectors(ctx context.Context, model string, f model.Filters) ([]model.ChunkVector, error)
 	ChunkHits(ctx context.Context, ids []int64) (map[int64]model.ChunkHit, error)
+	Get(ctx context.Context, k model.DocKey) (model.Document, error)
 }
 
 // Embedder convierte textos en vectores: es lo que la búsqueda necesita del
@@ -52,6 +54,15 @@ type Searcher struct {
 // búsqueda; con nil, o si devuelve nil, la búsqueda es solo de texto.
 func New(st Store, embedder func() Embedder) *Searcher {
 	return &Searcher{store: st, embedder: embedder}
+}
+
+// Indexed dice si el Documento k está en el índice.
+func (s *Searcher) Indexed(ctx context.Context, k model.DocKey) (bool, error) {
+	_, err := s.store.Get(ctx, k)
+	if errors.Is(err, model.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // Search devuelve, del más relevante al menos, los Documentos que cumplen los

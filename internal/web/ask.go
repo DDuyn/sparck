@@ -93,7 +93,12 @@ func (s *server) savedConversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, t := range saved {
-		v.Turns = append(v.Turns, s.savedTurn(t))
+		turn, err := s.savedTurn(r.Context(), t)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		v.Turns = append(v.Turns, turn)
 	}
 	v.Number = number
 	s.renderAsk(w, r, v)
@@ -138,7 +143,11 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	question := strings.TrimSpace(r.PostFormValue("question"))
-	conversation, turns := s.readConversation(r.PostForm["turn"])
+	conversation, turns, err := s.readConversation(r.Context(), r.PostForm["turn"])
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	v.Turns = turns
 	// Lo que no sea un número no es ninguna conversación: se empieza otra.
 	v.Number, _ = strconv.ParseInt(r.PostFormValue("conversation"), 10, 64)
@@ -154,7 +163,12 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	n := len(v.Turns)
 	show := func(a library.Answer, writing bool) {
 		v.TextOnly = a.TextOnly
-		v.Turns = append(v.Turns[:n], s.turnOf(answered(question, a), a.HTML, writing))
+		// Recién recuperados, todos sus Documentos se pueden enlazar.
+		hrefs := make([]string, len(a.Passages))
+		for i, p := range a.Passages {
+			hrefs[i] = library.CitationHref(p)
+		}
+		v.Turns = append(v.Turns[:n], s.turnOf(answered(question, a), a.HTML, hrefs, writing))
 	}
 	stream := r.Header.Get("Accept") == streamType
 	var progress library.Progress

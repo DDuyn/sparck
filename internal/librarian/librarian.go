@@ -75,8 +75,10 @@ type History interface {
 	Append(ctx context.Context, number int64, t model.SavedTurn) (int64, error)
 }
 
-// Retriever recupera los Fragmentos que hablan de una pregunta.
+// Retriever recupera los Fragmentos que hablan de una pregunta y dice si un
+// Documento sigue en la biblioteca.
 type Retriever interface {
+	Indexed(ctx context.Context, k model.DocKey) (bool, error)
 	Passages(ctx context.Context, question string, f model.Filters, limit int) ([]model.Passage, bool, error)
 }
 
@@ -242,10 +244,26 @@ func truncate(text string, limit int) string {
 	return text
 }
 
-// Render es el HTML de una Respuesta ya escrita, con las Citas de sus propios
-// Fragmentos; vacío si no la hay.
-func Render(reply string, passages []model.Passage) (string, error) {
-	return answerHTML(reply, hrefsOf(passages))
+// Render es el HTML de una Respuesta ya escrita, con las Citas a hrefs, los
+// destinos de sus propios Fragmentos; vacío si no la hay.
+func Render(reply string, hrefs []string) (string, error) {
+	return answerHTML(reply, hrefs)
+}
+
+// CitationHrefs son los destinos de las Citas de una Respuesta ya contestada:
+// vacío el de un Documento que ya no está en la biblioteca.
+func (l *Librarian) CitationHrefs(ctx context.Context, passages []model.Passage) ([]string, error) {
+	hrefs := hrefsOf(passages)
+	for i, p := range passages {
+		indexed, err := l.retriever.Indexed(ctx, model.DocKey{Source: p.Source, Path: p.Path})
+		if err != nil {
+			return nil, err
+		}
+		if !indexed {
+			hrefs[i] = ""
+		}
+	}
+	return hrefs, nil
 }
 
 func hrefsOf(passages []model.Passage) []string {

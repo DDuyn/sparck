@@ -69,9 +69,16 @@ func (l *Library) Conversations(ctx context.Context) ([]ConversationSummary, err
 	return l.conversations.List(ctx)
 }
 
-// RenderAnswer es el HTML de una Respuesta ya escrita, con las Citas a passages.
-func RenderAnswer(reply string, passages []Passage) (string, error) {
-	return librarian.Render(reply, passages)
+// RenderAnswer es el HTML de una Respuesta ya escrita, con las Citas a hrefs
+// (ver CitationHrefs).
+func RenderAnswer(reply string, hrefs []string) (string, error) {
+	return librarian.Render(reply, hrefs)
+}
+
+// CitationHrefs son los destinos de las Citas de una Respuesta ya contestada:
+// vacío el de un Documento que ya no está en la biblioteca.
+func (l *Library) CitationHrefs(ctx context.Context, passages []Passage) ([]string, error) {
+	return l.asker.CitationHrefs(ctx, passages)
 }
 
 // CitationHref es la dirección de la sección exacta de un Fragmento consultado.

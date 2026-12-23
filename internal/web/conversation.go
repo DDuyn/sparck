@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"html/template"
@@ -54,8 +55,9 @@ func (v turnView) outcome() string {
 	return outcomeNone
 }
 
-// turnOf pinta un estado. html es el de su Respuesta.
-func (s *server) turnOf(t turnState, html string, writing bool) turnView {
+// turnOf pinta un estado. html es el de su Respuesta y hrefs, los destinos de sus
+// Fragmentos, vacío el que ya no se puede enlazar.
+func (s *server) turnOf(t turnState, html string, hrefs []string, writing bool) turnView {
 	// html sale de render.Answer, que no deja HTML, imágenes ni enlaces del modelo.
 	v := turnView{Question: t.Question, Answer: template.HTML(html), Writing: writing, Stopped: t.Stopped && !writing, Foreign: t.Foreign}
 	if t.Cause != "" {
@@ -66,7 +68,7 @@ func (s *server) turnOf(t turnState, html string, writing bool) turnView {
 	for i, p := range t.Fragments {
 		v.Fragments = append(v.Fragments, fragmentView{
 			Number: i + 1, Title: p.Title, Breadcrumb: p.Breadcrumb, Source: p.Source, Path: p.Path,
-			Href: library.CitationHref(p),
+			Href: hrefs[i],
 		})
 	}
 	if !writing {
@@ -93,32 +95,40 @@ func answered(question string, a library.Answer) turnState {
 	return t
 }
 
-// savedTurn pinta una pregunta guardada.
-func (s *server) savedTurn(t library.SavedTurn) turnView {
-	state := turnState{Question: t.Question, Reply: t.Reply, Fragments: t.Passages}
-	return s.turnOf(state, renderedReply(state), false)
-}
-
-// renderedReply es el HTML de la Respuesta de un estado; vacío si no la hay.
-func renderedReply(t turnState) string {
-	html, err := library.RenderAnswer(t.Reply, t.Fragments)
+// pastTurn pinta una pregunta ya contestada: sus Citas a Documentos que ya no
+// están salen sin enlace.
+func (s *server) pastTurn(ctx context.Context, t turnState) (turnView, error) {
+	hrefs, err := s.lib.CitationHrefs(ctx, t.Fragments)
+	if err != nil {
+		return turnView{}, err
+	}
+	html, err := library.RenderAnswer(t.Reply, hrefs)
 	if err != nil {
 		log.Printf("web: turn: %v", err)
 	}
-	return html
+	return s.turnOf(t, html, hrefs, false), nil
+}
+
+// savedTurn pinta una pregunta guardada.
+func (s *server) savedTurn(ctx context.Context, t library.SavedTurn) (turnView, error) {
+	return s.pastTurn(ctx, turnState{Question: t.Question, Reply: t.Reply, Fragments: t.Passages})
 }
 
 // readConversation lee la Conversación que trae la página: sus estados, para preguntar, y
 // sus vistas, para volver a pintarlo. Lo que no se entiende se descarta.
-func (s *server) readConversation(fields []string) (conversation []library.Turn, views []turnView) {
+func (s *server) readConversation(ctx context.Context, fields []string) (conversation []library.Turn, views []turnView, err error) {
 	for _, field := range fields {
 		var t turnState
 		raw, err := base64.StdEncoding.DecodeString(field)
 		if err != nil || json.Unmarshal(raw, &t) != nil || t.Question == "" {
 			continue
 		}
+		view, err := s.pastTurn(ctx, t)
+		if err != nil {
+			return nil, nil, err
+		}
 		conversation = append(conversation, library.Turn{Question: t.Question, Reply: t.Reply})
-		views = append(views, s.turnOf(t, renderedReply(t), false))
+		views = append(views, view)
 	}
-	return conversation, views
+	return conversation, views, nil
 }

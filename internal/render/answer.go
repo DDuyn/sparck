@@ -78,6 +78,10 @@ func (r *citationRenderer) render(w util.BufWriter, _ []byte, n ast.Node, enteri
 			continue
 		}
 		r.cited++
+		if r.hrefs[i-1] == "" {
+			fmt.Fprintf(w, `<span class="citation">[%d]</span>`, i)
+			continue
+		}
 		fmt.Fprintf(w, `<a class="citation" href="%s">[%d]</a>`, util.EscapeHTML([]byte(r.hrefs[i-1])), i)
 	}
 	return ast.WalkContinue, nil
@@ -85,8 +89,8 @@ func (r *citationRenderer) render(w util.BufWriter, _ []byte, n ast.Node, enteri
 
 // Answer convierte en HTML seguro el texto que escribió un modelo: sin HTML
 // crudo, imágenes ni enlaces, salvo las Citas. hrefs son las direcciones de los
-// Fragmentos que se le enviaron («[1]» es hrefs[0]); cited, cuántas Citas
-// válidas quedan.
+// Fragmentos que se le enviaron («[1]» es hrefs[0]), vacía la del que ya no se
+// puede enlazar, cuya Cita queda sin enlace; cited, cuántas Citas válidas quedan.
 func Answer(content string, hrefs []string) (html string, cited int, err error) {
 	cr := &citationRenderer{hrefs: hrefs}
 	md := goldmark.New(
