@@ -63,6 +63,18 @@ type Turn struct {
 	Reply    string // vacío si no hubo Respuesta
 }
 
+// Conversation es la conversación en la que se pregunta.
+type Conversation struct {
+	Number int64  // la guardada; 0 si aún no se ha guardado ninguna de sus Respuestas
+	Turns  []Turn // lo anterior que se ve, guardado o no, para entender la pregunta
+}
+
+// History guarda las Respuestas. Append crea otra conversación si number no
+// existe y devuelve en cuál ha quedado.
+type History interface {
+	Append(ctx context.Context, number int64, t model.SavedTurn) (int64, error)
+}
+
 // Retriever recupera los Fragmentos que hablan de una pregunta.
 type Retriever interface {
 	Passages(ctx context.Context, question string, f model.Filters, limit int) ([]model.Passage, bool, error)
@@ -77,22 +89,24 @@ type Answer struct {
 	Passages []model.Passage // Fragmentos consultados, en el orden de sus referencias
 	TextOnly bool            // no se pudo buscar por significado
 	Cause    provider.Cause
-	Foreign  bool // la pregunta no es del tema de la biblioteca
+	Foreign  bool  // la pregunta no es del tema de la biblioteca
+	SavedIn  int64 // conversación en la que se ha guardado; 0 si no se ha guardado
 }
 
 // Librarian responde preguntas.
 type Librarian struct {
 	retriever Retriever
+	history   History // nil: no se guarda
 	silence   time.Duration
 }
 
-// New crea un Librarian sobre r. silence es cuánto puede callar el Proveedor;
+// New crea un Librarian sobre r que guarda en h, que puede ser nil. silence es cuánto puede callar el Proveedor;
 // cero, el valor por defecto.
-func New(r Retriever, silence time.Duration) *Librarian {
+func New(r Retriever, h History, silence time.Duration) *Librarian {
 	if silence == 0 {
 		silence = defaultSilence
 	}
-	return &Librarian{retriever: r, silence: silence}
+	return &Librarian{retriever: r, history: h, silence: silence}
 }
 
 // Progress recibe la Respuesta mientras se escribe: primero los Fragmentos
@@ -100,12 +114,14 @@ func New(r Retriever, silence time.Duration) *Librarian {
 // primera Cita válida.
 type Progress func(Answer)
 
-// Ask contesta question con el Proveedor y el modelo de s, mirando solo los
-// Fragmentos que cumplen f. Con una Conversación en conversation, el modelo reescribe antes la
+// Ask contesta question en la conversación c y, si hay Respuesta, la guarda: nada
+// más se guarda, y de c solo su número. Contesta con el Proveedor y el modelo de s, mirando solo los
+// Fragmentos que cumplen f. Con preguntas anteriores en c, el modelo reescribe antes la
 // pregunta para que se entienda sola. El fallo del Proveedor no es un error: va en
 // Answer.Cause y su texto, solo al registro. progress puede ser nil. Cancelar
 // ctx cancela la petición al Proveedor y devuelve su error.
-func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, conversation []Turn, f model.Filters, progress Progress) (Answer, error) {
+func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, c Conversation, f model.Filters, progress Progress) (Answer, error) {
+	asked, conversation := question, c.Turns
 	if len(conversation) > 0 {
 		rewritten, err := l.rewrite(ctx, s, conversation, question)
 		if ctx.Err() != nil {
@@ -156,7 +172,7 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	}
 	if err != nil {
 		a.Cause = provider.Classify(err)
-		if len(conversation) > 0 {
+		if len(conversation) > 0 || c.Number != 0 {
 			// La pregunta sale de la Conversación y el Proveedor puede repetirla en su error.
 			log.Printf("librarian: answering failed (%s)", a.Cause)
 		} else {
@@ -171,7 +187,29 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 		a.Reply = reply
 	}
 	a.Foreign = saysForeign(reply)
+	if a.HTML != "" {
+		a.SavedIn = l.save(ctx, c.Number, asked, a)
+	}
 	return a, nil
+}
+
+// save guarda la Respuesta a y devuelve su conversación; 0 si no se ha podido,
+// que no impide contestar.
+func (l *Librarian) save(ctx context.Context, number int64, question string, a Answer) int64 {
+	if l.history == nil {
+		return 0
+	}
+	t := model.SavedTurn{Question: question, Reply: a.Reply, Asked: time.Now()}
+	for _, p := range a.Passages {
+		p.Content = ""
+		t.Passages = append(t.Passages, p)
+	}
+	saved, err := l.history.Append(ctx, number, t)
+	if err != nil {
+		log.Printf("librarian: saving the conversation failed: %v", err)
+		return 0
+	}
+	return saved
 }
 
 // rewrite devuelve question reescrita con conversation; vacía si el modelo no da nada.

@@ -110,6 +110,14 @@ type Passage struct {
 	Content    string
 }
 
+// SavedTurn es una pregunta guardada de una conversación y su Respuesta.
+type SavedTurn struct {
+	Question string // como se escribió
+	Reply    string // el texto del modelo del que sale la Respuesta
+	Asked    time.Time
+	Passages []Passage // Fragmentos consultados, sin su contenido
+}
+
 // ChunkVector es el embedding de un Fragmento.
 type ChunkVector struct {
 	ChunkID int64

@@ -5,7 +5,9 @@ package library
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"path/filepath"
 	"sync"
 
@@ -135,9 +137,13 @@ func ConfigHasComments(path string) (bool, error) { return config.HasComments(pa
 // IndexReport resume el resultado de indexar.
 type IndexReport = indexer.Report
 
+// conversationsFile guarda las conversaciones, en la carpeta del índice.
+const conversationsFile = "conversations.db"
+
 // Library es una biblioteca abierta sobre un índice.
 type Library struct {
-	store *store.Store
+	store         *store.Store
+	conversations *store.Conversations // nil si no se ha podido abrir
 
 	mu         sync.RWMutex // protege cfg y classifier, la vista que usan Tree, Specs y Overview
 	cfg        Config
@@ -186,13 +192,25 @@ func Open(cfg Config, opts ...Option) (*Library, error) {
 		return nil, err
 	}
 	searcher := retrieval.New(st, func() retrieval.Embedder { return eng.Embedder() })
-	return &Library{cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarianCfg, searcher: searcher, asker: librarian.New(searcher, o.silence), engine: eng}, nil
+	// Sin historial se busca y se responde igual.
+	var history librarian.History // nunca un puntero nil dentro de la interfaz
+	conversations, err := store.OpenConversations(filepath.Join(filepath.Dir(cfg.Index.Path), conversationsFile))
+	if err != nil {
+		log.Printf("library: conversations will not be saved: %v", err)
+	} else {
+		history = conversations
+	}
+	return &Library{conversations: conversations, cfg: cfg, store: st, classifier: cls, credsPath: credsPath, getenv: o.env(), librarian: librarianCfg, searcher: searcher, asker: librarian.New(searcher, history, o.silence), engine: eng}, nil
 }
 
 // Close detiene el cálculo de embeddings, si lo hay, y libera el índice.
 func (l *Library) Close() error {
 	l.engine.Close()
-	return l.store.Close()
+	var err error
+	if l.conversations != nil {
+		err = l.conversations.Close()
+	}
+	return errors.Join(err, l.store.Close())
 }
 
 // Index sincroniza el índice con el disco, en una única transacción: solo se

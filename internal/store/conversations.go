@@ -1,0 +1,112 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/dduyn/sparck/internal/model"
+)
+
+//go:embed conversation_migrations/*.sql
+var conversationMigrationFiles embed.FS
+
+// Conversations es el archivo de las conversaciones guardadas. Va aparte del
+// índice, que se puede borrar y rehacer.
+type Conversations struct {
+	db *sql.DB
+}
+
+// OpenConversations abre (o crea) el archivo en path, legible solo por su dueño,
+// y aplica sus migraciones pendientes.
+func OpenConversations(path string) (*Conversations, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	// Se crea antes que SQLite, que además copia estos permisos a sus -wal y -shm.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", dsn(path))
+	if err != nil {
+		return nil, err
+	}
+	if err := migrate(db, conversationMigrationFiles, "conversation_migrations"); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Conversations{db: db}, nil
+}
+
+// Close libera el archivo.
+func (c *Conversations) Close() error { return c.db.Close() }
+
+// Append añade t a la conversación number y devuelve su número. Si no existe
+// (number 0 o ya borrada), crea otra.
+func (c *Conversations) Append(ctx context.Context, number int64, t model.SavedTurn) (int64, error) {
+	passages, err := json.Marshal(t.Passages)
+	if err != nil {
+		return 0, fmt.Errorf("store: passages: %w", err)
+	}
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var exists bool
+	if err := tx.QueryRowContext(ctx, query("conversation_exists"), number).Scan(&exists); err != nil {
+		return 0, err
+	}
+	if !exists {
+		if err := tx.QueryRowContext(ctx, query("insert_conversation")).Scan(&number); err != nil {
+			return 0, err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, query("insert_turn"), number, t.Question, t.Reply, string(passages), t.Asked.Unix()); err != nil {
+		return 0, err
+	}
+	return number, tx.Commit()
+}
+
+// Turns devuelve las preguntas de la conversación number en su orden, o
+// model.ErrNotFound si no existe.
+func (c *Conversations) Turns(ctx context.Context, number int64) ([]model.SavedTurn, error) {
+	rows, err := c.db.QueryContext(ctx, query("list_turns"), number)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.SavedTurn
+	for rows.Next() {
+		var t model.SavedTurn
+		var passages string
+		var asked int64
+		if err := rows.Scan(&t.Question, &t.Reply, &passages, &asked); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(passages), &t.Passages); err != nil {
+			return nil, fmt.Errorf("store: passages: %w", err)
+		}
+		t.Asked = time.Unix(asked, 0)
+		out = append(out, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return nil, model.ErrNotFound
+	}
+	return out, nil
+}

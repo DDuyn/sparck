@@ -1,0 +1,172 @@
+package tests
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dduyn/sparck/internal/library"
+)
+
+// askIn asks through the façade, in the saved conversation number (0: none yet).
+func (e *askEnv) askIn(number int64, question string) library.Answer {
+	e.t.Helper()
+	a, err := e.lib.Ask(e.t.Context(), question, library.Conversation{Number: number}, nil, library.Source("docs"))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return a
+}
+
+// saved returns what is kept of the conversation number.
+func (e *askEnv) saved(number int64) []library.SavedTurn {
+	e.t.Helper()
+	turns, err := e.lib.SavedTurns(e.t.Context(), number)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return turns
+}
+
+// historyBytes is everything on disk of the conversations file.
+func (e *askEnv) historyBytes() []byte {
+	e.t.Helper()
+	files, err := filepath.Glob(filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db*"))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	var all []byte
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		all = append(all, data...)
+	}
+	return all
+}
+
+func TestAFinishedAnswerIsSavedWithTheQuestionAsTypedAndItsFragments(t *testing.T) {
+	api := newChatAPI(t, "")
+	api.replies = []string{"Descarga el binario [1].", "¿Cómo instalar Sparck?", "Ejecútalo [1]."}
+	e := newAskEnv(t, ollamaLibrarian(api))
+	before := time.Now().Truncate(time.Second)
+
+	first := e.askIn(0, question)
+	a, err := e.lib.Ask(t.Context(), followUpQuestion, library.Conversation{
+		Number: first.SavedIn, Turns: []library.Turn{{Question: question, Reply: first.Reply}},
+	}, nil, library.Source("docs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if first.SavedIn == 0 || a.SavedIn != first.SavedIn {
+		t.Fatalf("saved in %d and %d, want the same conversation", first.SavedIn, a.SavedIn)
+	}
+	got := e.saved(a.SavedIn)
+	if len(got) != 2 {
+		t.Fatalf("saved turns = %+v, want 2", got)
+	}
+	if got[0].Question != question || got[1].Question != followUpQuestion || got[1].Reply != "Ejecútalo [1]." {
+		t.Errorf("saved %+v, want the questions as typed and the replies", got)
+	}
+	if got[0].Asked.Before(before) || got[0].Asked.After(time.Now()) {
+		t.Errorf("Asked = %v", got[0].Asked)
+	}
+	p := got[0].Passages[0]
+	if p.Source != "docs" || p.Path != "guia.md" || p.Anchor == "" || p.Title != "Guía" || p.Breadcrumb == "" || p.Content != "" {
+		t.Errorf("saved Fragment = %+v, want its name and link without its text", p)
+	}
+	if bytes.Contains(e.historyBytes(), []byte("para instalar Sparck.")) {
+		t.Error("the conversations file holds the text of a Fragment")
+	}
+}
+
+func TestOnlyAFinishedAnswerCreatesAConversation(t *testing.T) {
+	cases := map[string]func(*chatAPI){
+		"not found":       func(c *chatAPI) { c.reply = "NO LO ENCUENTRO" },
+		"foreign":         func(c *chatAPI) { c.reply = "PREGUNTA AJENA" },
+		"no citations":    func(c *chatAPI) { c.reply = "Zafiro turquesa." },
+		"failed":          func(c *chatAPI) { c.status = 500 },
+		"failed half way": func(c *chatAPI) { c.body = `{"message":{"content":"Medias [1]."}}` + "\n" },
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			api := newChatAPI(t, "")
+			setup(api)
+			e := newAskEnv(t, ollamaLibrarian(api))
+
+			if a := e.askIn(0, question); a.SavedIn != 0 {
+				t.Errorf("saved in %d, want nothing saved", a.SavedIn)
+			}
+			if _, err := e.lib.SavedTurns(t.Context(), 1); err == nil {
+				t.Error("there is a conversation, want none")
+			}
+		})
+	}
+}
+
+func TestAStoppedQuestionIsNotSaved(t *testing.T) {
+	e, api := gatedEnv(t, "ollama")
+	s := e.stream(question)
+	api.write(t, "Descarga el binario [1].")
+	s.cancel()
+	<-api.cancelled
+
+	if _, err := e.lib.SavedTurns(t.Context(), 1); err == nil {
+		t.Error("the stopped question was saved")
+	}
+}
+
+func TestTheConversationsFileSitsBesideTheIndexForItsOwnerOnly(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	e.askIn(0, question)
+
+	info, err := os.Stat(filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("permissions = %v, want 0600", info.Mode().Perm())
+	}
+}
+
+func TestAConversationThatIsGoneStartsANewOneWithOnlyTheNewQuestion(t *testing.T) {
+	api := newChatAPI(t, "Así [1].")
+	e := newAskEnv(t, ollamaLibrarian(api))
+
+	a := e.askIn(77, question)
+
+	if a.SavedIn == 0 || a.SavedIn == 77 {
+		t.Fatalf("saved in %d, want a new conversation", a.SavedIn)
+	}
+	if got := e.saved(a.SavedIn); len(got) != 1 {
+		t.Errorf("saved turns = %+v, want only the new one", got)
+	}
+}
+
+func TestAHistoryThatCannotBeOpenedDoesNotStopAsking(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "conversations.db"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := e.cfg
+	cfg.Index.Path = filepath.Join(dir, "i.db")
+	lib, err := library.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { lib.Close() })
+	mustIndex(t, lib)
+
+	a, err := lib.Ask(t.Context(), question, library.Conversation{}, nil)
+
+	if err != nil || a.HTML == "" || a.SavedIn != 0 || !strings.Contains(a.HTML, "Así") {
+		t.Errorf("Answer %+v, err %v; want an unsaved Answer", a, err)
+	}
+}

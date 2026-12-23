@@ -40,6 +40,20 @@ type Progress = librarian.Progress
 // Turn es una pregunta anterior de la Conversación y lo que el modelo contestó.
 type Turn = librarian.Turn
 
+// Conversation es la conversación en la que se pregunta.
+type Conversation = librarian.Conversation
+
+// SavedTurn es una pregunta guardada de una conversación y su Respuesta.
+type SavedTurn = model.SavedTurn
+
+// SavedTurns devuelve lo guardado de la conversación number, o ErrNotFound.
+func (l *Library) SavedTurns(ctx context.Context, number int64) ([]SavedTurn, error) {
+	if l.conversations == nil {
+		return nil, ErrNotFound
+	}
+	return l.conversations.Turns(ctx, number)
+}
+
 // RenderAnswer es el HTML de una Respuesta ya escrita, con las Citas a passages.
 func RenderAnswer(reply string, passages []Passage) (string, error) {
 	return librarian.Render(reply, passages)
@@ -66,9 +80,9 @@ var ErrNoLibrarian = errors.New("librarian: no provider selected")
 
 // Ask pregunta al Bibliotecario sobre los Documentos que cumplen los filtros.
 // El fallo del Proveedor va en Answer.Cause, no en el error. progress, si no es
-// nil, recibe la Respuesta mientras se escribe. conversation son las preguntas
-// anteriores de la Conversación, que no se guardan.
-func (l *Library) Ask(ctx context.Context, question string, conversation []Turn, progress Progress, filters ...Filter) (Answer, error) {
+// nil, recibe la Respuesta mientras se escribe. La Respuesta terminada se guarda
+// en la conversación c (ver Answer.SavedIn).
+func (l *Library) Ask(ctx context.Context, question string, c Conversation, progress Progress, filters ...Filter) (Answer, error) {
 	s := l.librarianSettings()
 	if s.Adapter == "none" {
 		return Answer{}, ErrNoLibrarian
@@ -77,7 +91,7 @@ func (l *Library) Ask(ctx context.Context, question string, conversation []Turn,
 	for _, apply := range filters {
 		apply(&f)
 	}
-	return l.asker.Ask(ctx, s, question, conversation, f, progress)
+	return l.asker.Ask(ctx, s, question, c, f, progress)
 }
 
 func (l *Library) librarianSettings() provider.Settings {

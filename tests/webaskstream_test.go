@@ -320,7 +320,7 @@ func TestAReaderThatFallsBehindIsNotTheProviderGoingSilent(t *testing.T) {
 	api := slowChat(t, 20*time.Millisecond, "Descarga el binario [1]. ", "Y ya.")
 	e := newAskEnv(t, library.LibrarianConfig{Provider: "ollama", Endpoint: api.URL, Model: "m"}, library.WithAnswerSilence(100*time.Millisecond))
 
-	a, err := e.lib.Ask(t.Context(), question, nil, func(library.Answer) { time.Sleep(300 * time.Millisecond) })
+	a, err := e.lib.Ask(t.Context(), question, library.Conversation{}, func(library.Answer) { time.Sleep(300 * time.Millisecond) })
 
 	if err != nil || a.Cause != "" || a.HTML == "" {
 		t.Errorf("Cause %q, HTML %q, err %v; want the whole Answer", a.Cause, a.HTML, err)

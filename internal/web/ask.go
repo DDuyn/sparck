@@ -108,7 +108,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 			s.sendUpdate(w, r, v)
 		}
 	}
-	a, err := s.lib.Ask(r.Context(), question, conversation, progress, filters...)
+	a, err := s.lib.Ask(r.Context(), question, library.Conversation{Turns: conversation}, progress, filters...)
 	if r.Context().Err() != nil {
 		return // quien preguntaba ha parado o se ha ido
 	}
