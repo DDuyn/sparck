@@ -172,3 +172,36 @@ func TestAnOpenConversationOffersTheWayOutInsteadOfTheList(t *testing.T) {
 	mustContain(t, panel, `class="ask-new" href="/ask" hidden`)
 	mustNotContain(t, panel, `id="conversations"`, `class="ask-nav"`)
 }
+
+func TestWithoutProviderConversationsAreStillListedAndRead(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Descarga el binario [1].")))
+	n := e.askIn(0, question).SavedIn
+	e.cfg.Librarian = library.LibrarianConfig{}
+	e.reopen(func() {})
+
+	_, list := e.get("/ask")
+	paths, _ := listed(list)
+	if len(paths) != 1 || paths[0] != conversationPath(n) {
+		t.Errorf("listed %v", paths)
+	}
+	status, page := e.get(conversationPath(n))
+	if status != http.StatusOK {
+		t.Fatalf("status %d", status)
+	}
+	mustContain(t, page, question, "Descarga el binario", `class="citation"`, "Fragmentos consultados", shownNav)
+	for _, body := range []string{list, page} {
+		mustContain(t, body, `href="/settings/librarian"`)
+		mustNotContain(t, body, `name="question"`)
+	}
+}
+
+func TestAQuestionWithHTMLIsShownAsText(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	n := e.askIn(0, `instalar <img src=x onerror="alert(1)">`).SavedIn
+
+	for _, path := range []string{"/ask", conversationPath(n)} {
+		_, page := e.get(path)
+		mustContain(t, page, "instalar &lt;img src=x onerror=")
+		mustNotContain(t, page, "<img src=x")
+	}
+}

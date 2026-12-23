@@ -1,10 +1,11 @@
 {{/* Preguntar al Bibliotecario: lo mismo en su página y en el panel flotante, que
 pueden coincidir en el documento; por eso los ids llevan prefijo en el panel. */ -}}
-{{define "ask-body"}}{{with .Ask}}{{if not .Provider}}<p>El Bibliotecario responde preguntas solo con lo que dicen tus Documentos y cita la sección de donde sale cada cosa.</p>
+{{define "ask-body"}}{{with .Ask}}{{if not .Provider}}{{/* Una conversación guardada se lee sin Proveedor. */ -}}
+{{if .Turns}}{{template "turns" .}}{{else}}<p>El Bibliotecario responde preguntas solo con lo que dicen tus Documentos y cita la sección de donde sale cada cosa.</p>{{end}}
 <p>Aún no tiene Proveedor. <a href="/settings/librarian">Elígelo en Ajustes</a>.</p>
 {{else}}<p class="muted">Responde {{.Model}} ({{.Provider}}), solo con lo que dicen tus Documentos.</p>
 <div class="ask-notice">{{template "notice" $}}</div>
-<div class="ask-output">{{range .Turns}}<section class="ask-result" aria-label="Respuesta">{{template "result" .}}</section>{{end}}</div>
+{{template "turns" .}}
 <form id="{{.IDPrefix}}ask-form" class="ask-form" method="post" action="/ask" hx-boost="false">
 <input type="hidden" name="conversation" value="{{with .Number}}{{.}}{{end}}">
 <label for="{{.IDPrefix}}question">Tu pregunta</label>
@@ -12,6 +13,8 @@ pueden coincidir en el documento; por eso los ids llevan prefijo en el panel. */
 <p class="actions">{{if .Sources}}{{template "select" (select "Fuente" "source" "Todas" .Sources .Source)}} {{end}}<button type="submit" class="primary">Preguntar</button> <button type="button" class="ask-stop" hidden>Parar</button> {{/* En la página va en la cabecera. */}}{{if .IDPrefix}}<a class="ask-new" href="/ask"{{if not .Turns}} hidden{{end}}>Nueva conversación</a>{{end}}</p>
 <p class="ask-status" role="status"></p>
 </form>{{end}}{{end}}{{end}}
+
+{{define "turns"}}<div class="ask-output">{{range .Turns}}<section class="ask-result" aria-label="Respuesta">{{template "result" .}}</section>{{end}}</div>{{end}}
 
 {{/* Los trozos que también se envían uno a uno mientras se escribe la Respuesta. */ -}}
 {{define "notice"}}{{if .Ask.TextOnly}}<p class="notice notice-warn">Sin búsqueda por significado, la respuesta puede encontrar menos: solo se buscan las palabras de la pregunta.</p>{{end}}{{end}}
