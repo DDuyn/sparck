@@ -42,7 +42,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := migrate(db); err != nil {
+	if err := migrate(db, migrationFiles, "migrations"); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -68,14 +68,14 @@ func dsn(path string) string {
 	return "file:" + escaped + "?_txlock=immediate&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
 }
 
-// migrate aplica en orden las migraciones con número mayor que
+// migrate aplica en orden las migraciones de la carpeta dir con número mayor que
 // PRAGMA user_version, cada una en su propia transacción.
-func migrate(db *sql.DB) error {
+func migrate(db *sql.DB, files embed.FS, dir string) error {
 	var current int
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&current); err != nil {
 		return err
 	}
-	entries, err := migrationFiles.ReadDir("migrations")
+	entries, err := files.ReadDir(dir)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func migrate(db *sql.DB) error {
 		if n <= current {
 			continue
 		}
-		body, err := migrationFiles.ReadFile("migrations/" + name)
+		body, err := files.ReadFile(dir + "/" + name)
 		if err != nil {
 			return err
 		}
