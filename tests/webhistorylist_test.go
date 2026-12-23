@@ -106,7 +106,8 @@ func TestAHistoryThatCannotBeListedDoesNotStopThePage(t *testing.T) {
 		t.Fatalf("status %d, want 200", status)
 	}
 	mustContain(t, page, `name="question"`)
-	mustNotContain(t, page, `id="conversations"`, onlyHere, "disk detail")
+	mustContain(t, page, unreadable)
+	mustNotContain(t, page, `class="conversation-list"`, onlyHere, "disk detail")
 	mustContain(t, logged(), "disk detail")
 }
 

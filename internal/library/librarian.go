@@ -49,7 +49,7 @@ type SavedTurn = model.SavedTurn
 // SavedTurns devuelve lo guardado de la conversación number, o ErrNotFound.
 func (l *Library) SavedTurns(ctx context.Context, number int64) ([]SavedTurn, error) {
 	if l.conversations == nil {
-		return nil, ErrNotFound
+		return nil, errNoHistory
 	}
 	return l.conversations.Turns(ctx, number)
 }

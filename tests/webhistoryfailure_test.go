@@ -4,12 +4,75 @@ import (
 	"database/sql"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-const notSaved = "Esta conversación no se ha podido guardar"
+const (
+	notSaved   = "Esta conversación no se ha podido guardar"
+	unreadable = "Las conversaciones no se pueden leer ni guardar"
+)
+
+// unopenableHistory reopens e with a directory where the conversations file goes.
+func (e *askEnv) unopenableHistory() {
+	e.t.Helper()
+	path := filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db")
+	e.reopen(func() {
+		files, err := filepath.Glob(path + "*")
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		for _, f := range files {
+			if err := os.Remove(f); err != nil {
+				e.t.Fatal(err)
+			}
+		}
+		if err := os.Mkdir(path, 0o755); err != nil {
+			e.t.Fatal(err)
+		}
+	})
+}
+
+func TestAHistoryThatCannotBeOpenedIsAnnouncedInsteadOfTheList(t *testing.T) {
+	logged := captureLog(t)
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	e.unopenableHistory()
+
+	for _, path := range []string{"/ask", "/ask/1"} {
+		status, page := e.get(path)
+		if status != http.StatusOK {
+			t.Fatalf("GET %s: status %d, want 200", path, status)
+		}
+		mustContain(t, page, unreadable, `name="question"`)
+		mustNotContain(t, page, "no existe", `class="conversation-list"`, "is a directory")
+	}
+	mustContain(t, logged(), "is a directory")
+	mustContain(t, e.ask(question, ""), "Así", notSaved)
+}
+
+func TestASavedConversationThatCannotBeReadIsAnnounced(t *testing.T) {
+	logged := captureLog(t)
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+	n := e.askIn(0, question).SavedIn
+	db, err := sql.Open("sqlite", filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("UPDATE turns SET passages = 'broken'"); err != nil {
+		t.Fatal(err)
+	}
+
+	status, page := e.get(conversationPath(n))
+
+	if status != http.StatusOK {
+		t.Fatalf("status %d, want 200", status)
+	}
+	mustContain(t, page, unreadable, `name="question"`)
+	mustContain(t, logged(), "passages")
+}
 
 // breakHistory makes every statement of the given kind on table fail.
 func (e *askEnv) breakHistory(kind, table string) {

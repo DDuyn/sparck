@@ -31,8 +31,9 @@ type askView struct {
 
 // historyView es la lista de conversaciones guardadas.
 type historyView struct {
-	Items []conversationView
-	More  bool // hay más de las que se enseñan
+	Unreadable bool // no se pueden leer: se avisa en lugar de la lista
+	Items      []conversationView
+	More       bool // hay más de las que se enseñan
 }
 
 // conversationView es una conversación de la lista.
@@ -106,12 +107,16 @@ func (s *server) savedConversation(w http.ResponseWriter, r *http.Request) {
 		s.renderNotFound(w, r, "Esta conversación no existe.")
 		return
 	}
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
+	readErr := err
 	v, ok := s.newAsk(w, r, r.URL.Query().Get("source"))
 	if !ok {
+		return
+	}
+	if readErr != nil {
+		// No se sabe si existe: se avisa como en la lista, y se puede preguntar.
+		log.Printf("web: conversation: %v", readErr)
+		v.History = &historyView{Unreadable: true}
+		s.renderAsk(w, r, v)
 		return
 	}
 	for _, t := range saved {
@@ -283,7 +288,7 @@ func (s *server) sendUpdate(w http.ResponseWriter, r *http.Request, v *askView) 
 
 func (s *server) renderAsk(w http.ResponseWriter, r *http.Request, v *askView) {
 	// Solo la página sin ninguna conversación abierta las lista.
-	if len(v.Turns) == 0 {
+	if len(v.Turns) == 0 && v.History == nil {
 		v.History = s.history(r)
 	}
 	data := &pageData{Ask: v}
@@ -292,12 +297,12 @@ func (s *server) renderAsk(w http.ResponseWriter, r *http.Request, v *askView) {
 }
 
 // history lee las conversaciones guardadas. Un fallo no impide preguntar: la
-// página sale sin ellas y el detalle va al registro.
+// página avisa en su lugar y el detalle va al registro.
 func (s *server) history(r *http.Request) *historyView {
 	items, err := s.lib.Conversations(r.Context())
 	if err != nil {
 		log.Printf("web: conversations: %v", err)
-		return nil
+		return &historyView{Unreadable: true}
 	}
 	v := &historyView{}
 	if len(items) > recentLimit && r.URL.Query().Get("all") == "" {
