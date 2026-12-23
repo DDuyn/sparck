@@ -710,4 +710,4 @@ body:has(#page .ask) :is(.librarian-button, .ask-panel) { display: none; }
 .delete[open] summary { color: var(--danger); }
 .delete[hidden] { display: none; }
 .delete-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; }
-.delete-form .button { color: var(--danger); cursor: pointer; font: inherit; }
+.delete-form .button { cursor: pointer; font: inherit; }

@@ -110,6 +110,12 @@
     localStorage.removeItem("htmx-history-cache");
   });
 
+  // Sin instantánea, ir atrás pide la página; si la conversación ya no está, htmx no
+  // pinta el 404: se carga entera.
+  document.addEventListener("htmx:historyCacheMissLoadError", function (e) {
+    if (/^\/ask\/\d+/.test(e.detail.path)) location.reload();
+  });
+
   // htmx no se entera de ese cambio de dirección y guardaría la instantánea bajo la
   // anterior. La suya la dice el formulario que se guarda: al ir atrás, la barra
   // de direcciones ya es la de otra página. Sobra la que hubiera de esa dirección.
