@@ -359,3 +359,20 @@ func TestTheStreamCarriesTheConversationOnlyInItsLastLine(t *testing.T) {
 		t.Errorf("last line carries conversation %d, want 1", last.Conversation)
 	}
 }
+
+// The page takes the address the last line gives: a conversation that is gone
+// must not travel back in it.
+func TestAnUnsavedAnswerCarriesNoConversationInTheStream(t *testing.T) {
+	e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "NO LO ENCUENTRO")))
+	req := httptest.NewRequest("POST", "/ask", strings.NewReader(url.Values{"question": {question}, "conversation": {"77"}}.Encode()))
+	req.Host = testAddr
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "http://"+testAddr)
+	req.Header.Set("Accept", "application/x-ndjson")
+	rec := httptest.NewRecorder()
+
+	e.h.ServeHTTP(rec, req)
+
+	mustContain(t, rec.Body.String(), `"done":true`)
+	mustNotContain(t, rec.Body.String(), `"conversation":`)
+}

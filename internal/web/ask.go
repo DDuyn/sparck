@@ -21,6 +21,7 @@ type askView struct {
 	Source   string // Fuente a la que se limita la pregunta
 	Question string // la que queda por preguntar
 	Number   int64  // conversación guardada en la que se pregunta; 0 si no hay
+	SavedIn  int64  // en la que se acaba de guardar la Respuesta; 0 si no se ha guardado
 	TextOnly bool   // sin búsqueda por significado
 	Turns    []turnView
 	IDPrefix string // de los ids del formulario: el panel y la página pueden coincidir
@@ -106,7 +107,7 @@ type askUpdate struct {
 	Result string `json:"result"` // interior de la sección de la respuesta
 	Notice string `json:"notice"` // avisos sobre la búsqueda
 	Done   bool   `json:"done"`
-	// Conversation es la guardada; solo en la última línea y si la hay.
+	// Conversation es en la que se ha guardado la Respuesta; solo en la última línea.
 	Conversation int64 `json:"conversation,omitempty"`
 }
 
@@ -159,7 +160,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 	}
 	show(a, false)
 	if a.SavedIn != 0 {
-		v.Number = a.SavedIn
+		v.Number, v.SavedIn = a.SavedIn, a.SavedIn
 	}
 	if stream {
 		s.sendUpdate(w, r, v)
@@ -181,9 +182,8 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request) {
 func (s *server) sendUpdate(w http.ResponseWriter, r *http.Request, v *askView) {
 	turn := v.Turns[len(v.Turns)-1]
 	u := askUpdate{Done: !turn.Writing}
-	// Una pregunta sin guardar en una conversación ya guardada la conserva.
 	if u.Done {
-		u.Conversation = v.Number
+		u.Conversation = v.SavedIn
 	}
 	for _, part := range []struct {
 		name string
