@@ -134,7 +134,7 @@ librarian:
   model: granite4.2:3b      # ollama pull granite4.2:3b
 ```
 
-Admite `endpoint`, `api_key_env` y `api_key_ref` como `embeddings`. Con un Proveedor que no esté en tu equipo, la pregunta y hasta 4 fragmentos de tus Documentos salen hacia él. Puedes repreguntar: entonces salen también las últimas preguntas y respuestas de la página. Las conversaciones con respuesta se guardan solo en tu equipo, en `conversations.db` junto al índice.
+Admite `endpoint`, `api_key_env` y `api_key_ref` como `embeddings`. Con un Proveedor que no esté en tu equipo, la pregunta y hasta 4 fragmentos de tus Documentos salen hacia él. Puedes repreguntar: entonces salen también las últimas preguntas y respuestas de la página. Las conversaciones con respuesta se guardan solo en tu equipo, en `conversations.db` junto al índice; aparecen bajo la caja de preguntar y se pueden leer también sin Proveedor.
 
 ## Uso
 

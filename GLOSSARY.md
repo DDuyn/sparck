@@ -141,7 +141,7 @@ Cómo ha terminado una pregunta de la Conversación: encontrada (`found`), sin r
 La referencia de una Respuesta a uno de los Fragmentos que se enviaron al modelo; enlaza a su Ancla. Una referencia a un Fragmento que no se envió no es una Cita y se descarta. Mientras la Respuesta se escribe, la primera Cita es lo que permite empezar a mostrarla.
 
 **Conversación** · Código: `Conversation`; `Turn`, cada una de sus preguntas con lo contestado; `SavedTurn`, una guardada
-Las preguntas y Respuestas seguidas de una página abierta, que permiten repreguntar: desde la segunda pregunta, el modelo la reescribe con la Conversación para que se entienda sola, y con eso se busca y se responde. Sus preguntas con Respuesta terminada se guardan en el equipo y la conversación tiene un número y una dirección, `/ask/<número>`, con la que se vuelve a ella y se sigue; lo demás solo dura mientras se ve. Lo anterior que se ve viaja desde el navegador en cada pregunta. «Nueva conversación» empieza otra, vacía. Ver ADR 0008.
+Las preguntas y Respuestas seguidas de una página abierta, que permiten repreguntar: desde la segunda pregunta, el modelo la reescribe con la Conversación para que se entienda sola, y con eso se busca y se responde. Sus preguntas con Respuesta terminada se guardan en el equipo y la conversación tiene un número y una dirección, `/ask/<número>`, con la que se vuelve a ella y se sigue; la página «Bibliotecario» las lista con su primera pregunta guardada y la fecha de la última (`ConversationSummary`); lo demás solo dura mientras se ve. Lo anterior que se ve viaja desde el navegador en cada pregunta. «Nueva conversación» empieza otra, vacía. Ver ADR 0008.
 _Evitar_: Hilo.
 
 ## Lectura

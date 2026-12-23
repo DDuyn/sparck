@@ -293,7 +293,7 @@ Se usa `modernc.org/sqlite`, una traducción a Go puro de SQLite. Así el binari
 
 ### Conversaciones
 
-`conversations.db` es un segundo SQLite, junto al índice y aparte de él porque el índice se puede borrar y rehacer (ADR 0008). Tiene sus propias migraciones (`internal/store/conversation_migrations/`) y sus tablas `conversations` (el número, que no se reutiliza) y `turns`. `librarian` declara la interfaz `History`, que cumple `*store.Conversations`, y es quien decide qué se guarda. Si el archivo no se puede abrir, la biblioteca funciona sin él.
+`conversations.db` es un segundo SQLite, junto al índice y aparte de él porque el índice se puede borrar y rehacer (ADR 0008). Tiene sus propias migraciones (`internal/store/conversation_migrations/`) y sus tablas `conversations` (el número, que no se reutiliza) y `turns`. `librarian` declara la interfaz `History`, que cumple `*store.Conversations`, y es quien decide qué se guarda. La lista de `/ask` (`Conversations` en la fachada) trae todas; el límite de 30 y el recorte del nombre son de la web. Si el archivo no se puede abrir, la biblioteca funciona sin él.
 
 ## 7. Concurrencia
 
