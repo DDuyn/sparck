@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dduyn/sparck/internal/library"
 )
@@ -30,8 +31,15 @@ type askView struct {
 
 // historyView es la lista de conversaciones guardadas.
 type historyView struct {
-	Items []library.ConversationSummary // con el nombre ya recortado
-	More  bool                          // hay más de las que se enseñan
+	Items []conversationView
+	More  bool // hay más de las que se enseñan
+}
+
+// conversationView es una conversación de la lista.
+type conversationView struct {
+	Number    int64
+	Name      string // su primera pregunta, recortada
+	LastAsked time.Time
 }
 
 // recentLimit es cuántas conversaciones se enseñan sin pedirlas todas.
@@ -236,14 +244,16 @@ func (s *server) history(r *http.Request) *historyView {
 		log.Printf("web: conversations: %v", err)
 		return nil
 	}
-	v := &historyView{Items: items}
+	v := &historyView{}
 	if len(items) > recentLimit && r.URL.Query().Get("all") == "" {
-		v.Items, v.More = items[:recentLimit], true
+		items, v.More = items[:recentLimit], true
 	}
-	for i, c := range v.Items {
-		if name := []rune(c.Question); len(name) > nameLimit {
-			v.Items[i].Question = string(name[:nameLimit]) + "…"
+	for _, c := range items {
+		name := c.Question
+		if r := []rune(name); len(r) > nameLimit {
+			name = string(r[:nameLimit]) + "…"
 		}
+		v.Items = append(v.Items, conversationView{Number: c.Number, Name: name, LastAsked: c.LastAsked})
 	}
 	return v
 }

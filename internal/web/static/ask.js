@@ -91,9 +91,9 @@
     }
   });
 
-  // opened deja ver que hay una conversación abierta: en la página, la lista se va
+  // showOpenConversation deja ver que hay una conversación abierta: en la página, la lista se va
   // y la cabecera ofrece salir de ella; en el panel, sale «Nueva conversación».
-  function opened(form) {
+  function showOpenConversation(form) {
     var page = form.closest("#page");
     if (!page) {
       form.querySelector(".ask-new").hidden = false;
@@ -201,7 +201,7 @@
     ask.question = question;
     ask.section = turnSection(form, ask.output, question.trim());
     field.value = "";
-    opened(form);
+    showOpenConversation(form);
     form.classList.add("asking");
     ask.button.disabled = true;
     ask.stop.hidden = false;

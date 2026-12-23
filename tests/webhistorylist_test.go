@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -23,8 +22,6 @@ func listed(page string) (paths, names []string) {
 	}
 	return paths, names
 }
-
-func conversationPath(number int64) string { return "/ask/" + strconv.FormatInt(number, 10) }
 
 func TestTheAskPageListsSavedConversationsNewestFirst(t *testing.T) {
 	api := newChatAPI(t, "Así [1].")
@@ -144,11 +141,7 @@ func TestOnlyThe30NewestAreListedUntilAllAreAskedFor(t *testing.T) {
 	mustNotContain(t, page, "Ver todas")
 }
 
-const (
-	hiddenNav = `<nav class="ask-nav" aria-label="Conversación" hidden>`
-	shownNav  = `<nav class="ask-nav" aria-label="Conversación">`
-	navLinks  = `<a href="/ask">Nueva conversación</a> <a href="/ask?view=list#conversations">Conversaciones</a>`
-)
+const navLinks = `<a href="/ask">Nueva conversación</a> <a href="/ask?view=list#conversations">Conversaciones</a>`
 
 func TestAnOpenConversationOffersTheWayOutInsteadOfTheList(t *testing.T) {
 	api := newChatAPI(t, "Así [1].")

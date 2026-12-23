@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -432,3 +433,12 @@ func (e *askEnv) historyBytes() []byte {
 }
 
 var conversationField = regexp.MustCompile(`name="conversation" value="([^"]*)"`)
+
+// conversationPath is the address of a saved conversation.
+func conversationPath(number int64) string { return "/ask/" + strconv.FormatInt(number, 10) }
+
+// The header of an open conversation: its way out, hidden while there is none.
+const (
+	hiddenNav = `<nav class="ask-nav" aria-label="Conversación" hidden>`
+	shownNav  = `<nav class="ask-nav" aria-label="Conversación">`
+)

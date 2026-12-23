@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -196,7 +195,7 @@ func TestASavedConversationHasItsOwnAddress(t *testing.T) {
 	if _, err := e.lib.Ask(t.Context(), followUpQuestion, library.Conversation{Number: n, Turns: []library.Turn{{Question: question}}}, nil, library.Source("docs")); err != nil {
 		t.Fatal(err)
 	}
-	path := "/ask/" + strconv.FormatInt(n, 10)
+	path := conversationPath(n)
 
 	check := func() {
 		t.Helper()
