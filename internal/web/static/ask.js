@@ -77,10 +77,18 @@
     if (ask.form.closest("#page")) history.replaceState(history.state, "", "/ask/" + number);
   }
 
-  // htmx no se entera de ese cambio de dirección y guardaría la instantánea bajo
-  // /ask, que es la de la conversación vacía.
+  // htmx no se entera de ese cambio de dirección y guardaría la instantánea bajo la
+  // anterior. La suya la dice el formulario que se guarda: al ir atrás, la barra
+  // de direcciones ya es la de otra página. Sobra la que hubiera de esa dirección.
   document.addEventListener("htmx:historyItemCreated", function (e) {
-    if (e.detail.item.url === "/ask" && /^\/ask\/\d+$/.test(location.pathname)) e.detail.item.url = location.pathname;
+    var item = e.detail.item;
+    var field = document.querySelector("#page .ask-form [name=conversation]");
+    if (!field || !field.value || !/^\/ask(\/\d+)?(\?|$)/.test(item.url)) return;
+    item.url = "/ask/" + field.value;
+    var cache = e.detail.cache;
+    for (var i = cache.length - 1; i >= 0; i--) {
+      if (cache[i].url === item.url) cache.splice(i, 1);
+    }
   });
 
   // finish deja el formulario listo para otra pregunta. note, si lo hay, queda
