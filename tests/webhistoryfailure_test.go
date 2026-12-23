@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"bytes"
 	"database/sql"
 	"net/http"
 	"net/url"
@@ -130,6 +131,62 @@ func TestNothingToSaveCarriesNoNotice(t *testing.T) {
 			e.breakHistory("INSERT", "turns")
 
 			mustNotContain(t, e.ask(question, ""), notSaved)
+		})
+	}
+}
+
+func TestADamagedConversationsFileIsLeftAsItIs(t *testing.T) {
+	cases := map[string]func(data []byte) []byte{
+		"not a database": func([]byte) []byte { return []byte(strings.Repeat("garbage ", 1024)) },
+		// The header and the schema stay readable: only opening it goes well.
+		"broken pages": func(data []byte) []byte {
+			const page = 4096
+			for i := len(data) - page; i < len(data); i++ {
+				data[i] = 0xA5
+			}
+			return data
+		},
+	}
+	for name, damage := range cases {
+		t.Run(name, func(t *testing.T) {
+			logged := captureLog(t)
+			e := newAskEnv(t, ollamaLibrarian(newChatAPI(t, "Así [1].")))
+			for range 40 {
+				e.askIn(0, "instalar Sparck "+strings.Repeat("zafiro ", 100))
+			}
+			path := filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db")
+			var damaged []byte
+			e.reopen(func() {
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				damaged = damage(data)
+				if err := os.WriteFile(path, damaged, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			})
+
+			_, page := e.get("/ask")
+			mustContain(t, page, unreadable)
+			mustContain(t, e.ask(question, ""), "Así", notSaved)
+			if got := searchPaths(t, e.lib, "zafiro"); len(got) == 0 {
+				t.Error("search finds nothing")
+			}
+			e.postTo("/ask/delete")
+			if err := e.lib.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			after, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(after, damaged) {
+				t.Error("the damaged file was rewritten")
+			}
+			mustContain(t, logged(), "conversations will not be saved")
+			mustNotContain(t, logged(), "zafiro")
 		})
 	}
 }

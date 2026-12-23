@@ -25,7 +25,8 @@ type Conversations struct {
 }
 
 // OpenConversations abre (o crea) el archivo en path, legible solo por su dueño,
-// y aplica sus migraciones pendientes.
+// y aplica sus migraciones pendientes. Un archivo dañado se rechaza sin tocarlo:
+// la limpieza posterior lo reharía.
 func OpenConversations(path string) (*Conversations, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
@@ -45,11 +46,27 @@ func OpenConversations(path string) (*Conversations, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkIntegrity(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := migrate(db, conversationMigrationFiles, "conversation_migrations"); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return &Conversations{db: db}, nil
+}
+
+// checkIntegrity falla si SQLite no da el archivo por sano.
+func checkIntegrity(db *sql.DB) error {
+	var result string
+	if err := db.QueryRow(query("quick_check")).Scan(&result); err != nil {
+		return err
+	}
+	if result != "ok" {
+		return fmt.Errorf("store: damaged file: %s", result)
+	}
+	return nil
 }
 
 // Close libera el archivo.
