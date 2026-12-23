@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -411,3 +412,23 @@ func assertNoFileContains(t *testing.T, dir string, nots ...string) {
 		t.Fatal(err)
 	}
 }
+
+// historyBytes is everything on disk of the conversations file.
+func (e *askEnv) historyBytes() []byte {
+	e.t.Helper()
+	files, err := filepath.Glob(filepath.Join(filepath.Dir(e.cfg.Index.Path), "conversations.db*"))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	var all []byte
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		all = append(all, data...)
+	}
+	return all
+}
+
+var conversationField = regexp.MustCompile(`name="conversation" value="([^"]*)"`)

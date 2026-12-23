@@ -121,9 +121,9 @@ type Progress func(Answer)
 // es un error: va en Answer.Cause y su texto, solo al registro. progress puede ser
 // nil. Cancelar ctx cancela la petición al Proveedor y devuelve su error.
 func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question string, c Conversation, f model.Filters, progress Progress) (Answer, error) {
-	asked, conversation := question, c.Turns
-	if len(conversation) > 0 {
-		rewritten, err := l.rewrite(ctx, s, conversation, question)
+	asked, turns := question, c.Turns
+	if len(turns) > 0 {
+		rewritten, err := l.rewrite(ctx, s, turns, question)
 		if ctx.Err() != nil {
 			return Answer{}, ctx.Err()
 		}
@@ -172,7 +172,7 @@ func (l *Librarian) Ask(ctx context.Context, s provider.Settings, question strin
 	}
 	if err != nil {
 		a.Cause = provider.Classify(err)
-		if len(conversation) > 0 || c.Number != 0 {
+		if len(turns) > 0 || c.Number != 0 {
 			// La pregunta sale de la Conversación y el Proveedor puede repetirla en su error.
 			log.Printf("librarian: answering failed (%s)", a.Cause)
 		} else {

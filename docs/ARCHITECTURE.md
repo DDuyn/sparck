@@ -89,7 +89,7 @@ Prueba de borrado: si se borra `indexer`, el recorrido source → classify → m
 ### 3.2 Fachada y raíz de composición
 
 - **Fachada** (patrón *Facade* [4]): el paquete `library` es la única puerta de entrada para la CLI y la web.
-- **Raíz de composición** [5]: `library.Open` es el único lugar donde se construyen los objetos concretos (`store.Open`, `embedding.New`, `indexer.New`, `retrieval.New`) y se conectan entre sí. El resto del código recibe sus dependencias; no las crea.
+- **Raíz de composición** [5]: `library.Open` es el único lugar donde se construyen los objetos concretos (`store.Open`, `store.OpenConversations`, `embedding.New`, `indexer.New`, `retrieval.New`) y se conectan entre sí. El resto del código recibe sus dependencias; no las crea.
 
 ### 3.3 Interfaces definidas por quien las consume
 
